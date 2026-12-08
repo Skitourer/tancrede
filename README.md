@@ -48,6 +48,8 @@ uv run pytest
 The `dev` profile only reads `fixtures/synthetic/` and only uses mock models. The `real` profile
 refuses to start from a VS Code or Claude Code terminal.
 
+Conventions: [`AGENTS.md`](AGENTS.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md).
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Developed with the help of Claude.
