@@ -17,7 +17,7 @@ A desktop assistant for notes, projects and cognitive load.
 - **`enclave`**: for sensitive environments. Only allowed endpoints can be reached, classification filtering is mandatory, no telemetry, no outbound network beyond your model.
 - **`open`**: no restriction; you are clearly warned that data may leave your machine.
 
-## Try it (waves W0–W2: model connection, indexing, sourced answers)
+## Try it (waves W0–W3: model connection, indexing, sourced answers, desktop app)
 
 Works on Windows and Linux.
 
@@ -27,12 +27,19 @@ uv run tancrede check-gateway                    # dev profile, mock model
 uv run tancrede index                            # dev profile, synthetic corpus
 uv run tancrede search "Orion prototype review"   # lexical search, no model needed
 uv run tancrede ask "When is the Orion prototype review?"
+uv run tancrede ui                               # desktop app (conversation, notes, projects)
 ```
 
 `ask` answers only from retrieved excerpts, checks every citation, shows contradictions
 between sources and abstains when nothing is found. Without any reachable model it falls
 back to a degraded mode that still lists the sources. Set `eval_journal = true` in the
 configuration to keep each model call in the local evaluation journal (off by default).
+
+The desktop app keeps the mode visible at all times. Notes are versioned (older versions stay
+readable) and searchable without a model. Project and task changes are proposals: nothing is
+written until you confirm, and a proposal whose target changed meanwhile is replaced by a new
+one instead of being applied. Switching from `enclave` to `open` asks for a blocking
+confirmation; without it Tancrède stays in `enclave`.
 
 To test your own model, copy [`docs/config.example.toml`](docs/config.example.toml) to
 `config.toml` in your user data directory (`%LOCALAPPDATA%\Tancrede` on Windows,

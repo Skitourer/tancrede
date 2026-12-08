@@ -47,8 +47,13 @@ class IndexRepository:
         ).fetchone()
         return SourceRecord(**dict(row)) if row else None
 
-    def known_paths(self) -> set[str]:
-        return {r[0] for r in self._conn.execute("SELECT path_ref FROM sources")}
+    def known_paths(self, kind: str | None = None, *, exclude_kind: str | None = None) -> set[str]:
+        rows = self._conn.execute("SELECT path_ref, kind FROM sources").fetchall()
+        return {
+            r[0]
+            for r in rows
+            if (kind is None or r[1] == kind) and (exclude_kind is None or r[1] != exclude_kind)
+        }
 
     def upsert(
         self,

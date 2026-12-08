@@ -16,6 +16,7 @@ from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
 from tancrede.domain.task_kind import TaskKind
 from tancrede.i18n import t
 from tancrede.models import ModelRequest
+from tancrede.policy.mode_switch import ModePrompt
 
 REPLY_PREVIEW_CHARS = 60
 EXCERPT_CHARS = 160
@@ -34,6 +35,7 @@ def _parser() -> argparse.ArgumentParser:
     search.add_argument("query", help=t("cli.query_help"))
     ask = sub.add_parser("ask", help=t("cli.ask_help"))
     ask.add_argument("question", help=t("cli.question_help"))
+    sub.add_parser("ui", help=t("cli.ui_help"))
     return parser
 
 
@@ -141,6 +143,15 @@ def _ask(ctx: AppContext, question: str) -> int:
     return 0
 
 
+def confirm_in_terminal(prompt: ModePrompt) -> bool:
+    """Blocking mode question (T-MODE-05/06); refused when nobody can answer."""
+    print(t(f"mode.{prompt.value}"))
+    if not sys.stdin.isatty():
+        print(t("mode.non_interactive"))
+        return False
+    return input(t("mode.confirm_question")).strip().lower() in {"oui", "o", "yes", "y"}
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     raw_profile = args.profile or os.environ.get("TANCREDE_PROFILE", Profile.DEV.value)
@@ -152,8 +163,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.config is not None and profile is not Profile.DEV:
         print(t("error.config_only_dev"), file=sys.stderr)
         return 2
+    if args.command == "ui":
+        from tancrede.ui.app import run_ui  # Qt is loaded only for the desktop app
+
+        return run_ui(profile, args.config)
     try:
-        ctx = bootstrap(profile, config_path=args.config)
+        ctx = bootstrap(profile, config_path=args.config, confirm_mode=confirm_in_terminal)
+        if ctx.mode_overridden:
+            print(t("mode.stays_enclave"))
         try:
             if args.command == "check-gateway":
                 return _check_gateway(ctx, args.gateway)
