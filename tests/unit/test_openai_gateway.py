@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from typing import Any
 
 import httpx
 import pytest
@@ -14,7 +16,9 @@ from tancrede.policy.network import is_loopback
 PROMPT = "fictitious question about Orion"
 
 
-def _gateway(handler, **kwargs) -> OpenAICompatibleGateway:
+def _gateway(
+    handler: Callable[[httpx.Request], httpx.Response], **kwargs: Any
+) -> OpenAICompatibleGateway:
     return OpenAICompatibleGateway(
         "local",
         "http://localhost:11434/v1",
@@ -25,7 +29,7 @@ def _gateway(handler, **kwargs) -> OpenAICompatibleGateway:
 
 
 def test_sends_chat_completion_and_parses_answer() -> None:
-    seen: dict = {}
+    seen: dict[str, Any] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen["url"] = str(request.url)
@@ -57,7 +61,7 @@ def test_sends_chat_completion_and_parses_answer() -> None:
     ],
 )
 def test_errors_become_model_unavailable_without_content(response: httpx.Response) -> None:
-    gw = _gateway(lambda _req: response)
+    gw = _gateway(lambda _req: response)  # pyright: ignore[reportUnknownLambdaType]
     with pytest.raises(ModelUnavailable) as info:
         gw.complete(ModelRequest(TaskKind.ANSWER, PROMPT))
     assert "Orion" not in str(info.value)

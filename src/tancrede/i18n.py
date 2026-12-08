@@ -5,6 +5,7 @@ from __future__ import annotations
 import tomllib
 from functools import cache
 from importlib.resources import files
+from typing import cast
 
 
 @cache
@@ -12,11 +13,11 @@ def _strings(locale: str) -> dict[str, str]:
     data = tomllib.loads(files("tancrede").joinpath(f"locales/{locale}.toml").read_text("utf-8"))
     flat: dict[str, str] = {}
 
-    def walk(prefix: str, node: dict) -> None:
+    def walk(prefix: str, node: dict[str, object]) -> None:
         for key, value in node.items():
             full = f"{prefix}.{key}" if prefix else key
             if isinstance(value, dict):
-                walk(full, value)
+                walk(full, cast(dict[str, object], value))
             else:
                 flat[full] = str(value)
 

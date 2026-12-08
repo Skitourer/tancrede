@@ -62,7 +62,8 @@ def test_file_changes_bump_version(folder: Path) -> None:
     service.refresh()
     (folder / "a.md").write_text("Orion bench moved", encoding="utf-8")
     assert service.refresh().indexed == 1
-    assert repo.get(str((folder / "a.md").resolve())).version == 2
+    entry = repo.get(str((folder / "a.md").resolve()))
+    assert entry is not None and entry.version == 2
     assert repo.search("moved") and not repo.search("booked")
 
 

@@ -52,7 +52,7 @@ def make_text_pdf(path: Path, text: str, keywords: str | None = None) -> Path:
         info.encode(),
     ]
     out = bytearray(b"%PDF-1.4\n")
-    offsets = []
+    offsets: list[int] = []
     for number, body in enumerate(objects, start=1):
         offsets.append(len(out))
         out += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from importlib.metadata import EntryPoint
+from typing import cast
 
 import pytest
 
@@ -9,6 +10,7 @@ from tancrede.domain.errors import ConfigError
 from tancrede.models import plugins
 from tancrede.models.factory import build_router
 from tancrede.models.mock import MockModelGateway
+from tancrede.models.plugins import GatewayFactory
 
 
 def make_gateway(name: str, config: GatewayConfig) -> MockModelGateway:
@@ -24,7 +26,11 @@ def _fake_entry_points(monkeypatch: pytest.MonkeyPatch) -> None:
         EntryPoint("acme", f"{__name__}:make_gateway", plugins.GATEWAY_GROUP),
         EntryPoint("other", f"{__name__}:make_gateway", plugins.GATEWAY_GROUP),
     ]
-    monkeypatch.setattr(plugins, "entry_points", lambda group: eps)
+
+    def fake_entry_points(group: str) -> list[EntryPoint]:
+        return eps
+
+    monkeypatch.setattr(plugins, "entry_points", fake_entry_points)
 
 
 def test_discovers_all_plugins_in_open_mode(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -53,4 +59,6 @@ def test_missing_plugin_is_refused() -> None:
 
 def test_invalid_plugin_gateway_is_refused() -> None:
     with pytest.raises(ConfigError, match="invalid gateway"):
-        build_router(_settings("acme"), plugin_factories={"acme": make_invalid})
+        build_router(
+            _settings("acme"), plugin_factories={"acme": cast(GatewayFactory, make_invalid)}
+        )

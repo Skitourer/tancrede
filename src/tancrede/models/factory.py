@@ -7,6 +7,7 @@ gateway classes (T-LLM-01).
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import cast
 
 from tancrede.config.settings import GatewayConfig, Settings
 from tancrede.domain.errors import ConfigError
@@ -35,7 +36,8 @@ def build_gateway(
     factory = plugin_factories.get(config.type)
     if factory is None:
         raise ConfigError(f"gateway {name}: no plugin named '{config.type}' is available")
-    gateway = factory(name, config)
+    # Plugins are third-party code: their return type is checked at runtime.
+    gateway = cast(object, factory(name, config))
     if not isinstance(gateway, ModelGateway):
         raise ConfigError(f"gateway {name}: plugin '{config.type}' returned an invalid gateway")
     return gateway
