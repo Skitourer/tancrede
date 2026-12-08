@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
@@ -7,6 +8,9 @@ from pathlib import Path
 import pytest
 
 from tancrede.persistence.database import open_database
+
+# Headless Qt for UI tests (pytest-qt), locally and in CI.
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 REPO = Path(__file__).resolve().parents[1]
 SYNTHETIC = REPO / "fixtures" / "synthetic"

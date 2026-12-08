@@ -294,6 +294,7 @@ uv run pytest
 uv run tancrede check-gateway   # dev profile, mock model
 uv run tancrede index           # dev profile, synthetic corpus
 uv run tancrede ask "When is the Orion prototype review?"
+uv run tancrede ui              # desktop app; tests run it headless (QT_QPA_PLATFORM=offscreen)
 ```
 
 ### Answers to the start-of-project questions

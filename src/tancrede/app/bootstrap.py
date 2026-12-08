@@ -29,11 +29,19 @@ from tancrede.models.plugins import GatewayFactory, discover_gateway_factories
 from tancrede.persistence.database import open_database
 from tancrede.persistence.eval_repository import EvalRepository
 from tancrede.persistence.index_repository import IndexRepository
+from tancrede.persistence.mode_repository import ModeRepository
+from tancrede.persistence.note_repository import NoteRepository
+from tancrede.persistence.project_repository import ProjectRepository
+from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.policy.allowed_folders import AllowedFolders
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.policy.mode_guard import ModeGuard, check_settings
+from tancrede.policy.mode_switch import ConfirmMode, refuse, resolve_mode
 from tancrede.services.conversation_service import ConversationService
 from tancrede.services.index_service import IndexService
+from tancrede.services.note_service import NoteService
+from tancrede.services.project_service import ProjectService
+from tancrede.services.proposal_service import ProposalService
 from tancrede.services.search_service import SearchService
 
 log = logging.getLogger(__name__)
@@ -49,6 +57,14 @@ class AppContext:
     index: IndexService
     search: SearchService
     conversation: ConversationService
+    notes: NoteService
+    projects: ProjectService
+    proposals: ProposalService
+    mode_overridden: bool  # configured `open` not confirmed: running in `enclave`
+
+    @property
+    def mode(self) -> str:
+        return self.settings.mode
 
     def close(self) -> None:
         self.database.close()
@@ -72,7 +88,9 @@ def bootstrap(
     *,
     environ: Mapping[str, str] = os.environ,
     config_path: Path | None = None,
+    confirm_mode: ConfirmMode = refuse,
 ) -> AppContext:
+    """`confirm_mode` answers the blocking mode questions (T-MODE-05/06); default: no."""
     repo = repo_root()
     if profile is Profile.REAL:
         ensure_real_allowed_here(environ)  # before reading anything real (T-DEV-02)
@@ -84,13 +102,9 @@ def bootstrap(
     paths.root.mkdir(parents=True, exist_ok=True)
     configure_logging(profile, paths)
 
-    factories: dict[str, GatewayFactory] = {}
-    if settings.plugin_gateway_types:
-        allowed = settings.enclave.allowed_plugins if settings.mode == "enclave" else None
-        factories = discover_gateway_factories(allowed)  # T-MODE-04
     database = open_database(paths.database)
     try:
-        return _wire(profile, paths, settings, factories, database)
+        return _wire(profile, paths, settings, database, confirm_mode)
     except BaseException:
         database.close()
         raise
@@ -99,10 +113,19 @@ def bootstrap(
 def _wire(
     profile: Profile,
     paths: ProfilePaths,
-    settings: Settings,
-    factories: Mapping[str, GatewayFactory],
+    configured: Settings,
     database: sqlite3.Connection,
+    confirm_mode: ConfirmMode,
 ) -> AppContext:
+    modes = ModeRepository(database)
+    resolution = resolve_mode(configured.mode, modes.current(), confirm_mode)
+    settings = configured.model_copy(update={"mode": resolution.effective})
+    check_settings(settings)  # T-MODE-03 again: open refused may fall back to enclave
+
+    factories: dict[str, GatewayFactory] = {}
+    if settings.plugin_gateway_types:
+        allowed = settings.enclave.allowed_plugins if settings.mode == "enclave" else None
+        factories = discover_gateway_factories(allowed)  # T-MODE-04
     guard = ModeGuard.from_settings(settings)
     # Evaluation journal off by default; when on, stored in this profile's database (T-EVAL-01).
     recorder = JournalRecorder(EvalRepository(database)) if settings.eval_journal else None
@@ -119,6 +142,13 @@ def _wire(
     index_repository = IndexRepository(database)
     index = IndexService(sources, classifier, index_repository)
     search = SearchService(index_repository)
+    notes = NoteService(NoteRepository(database), index_repository, classifier, search)
+    project_repository = ProjectRepository(database)
+    proposals = ProposalService(database, ProposalRepository(database), project_repository)
+
+    if resolution.change is not None:  # recorded once startup succeeded (T-MODE-06)
+        modes.record(*resolution.change)
+        log.info("mode.changed", extra={"code": resolution.effective})
 
     log.info("app.started", extra={"code": profile.value, "count": len(router.gateway_names)})
     return AppContext(
@@ -130,4 +160,8 @@ def _wire(
         index=index,
         search=search,
         conversation=ConversationService(search, router),
+        notes=notes,
+        projects=ProjectService(project_repository),
+        proposals=proposals,
+        mode_overridden=resolution.effective != configured.mode,
     )

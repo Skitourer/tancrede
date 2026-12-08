@@ -1,0 +1,48 @@
+"""Desktop entry point: `tancrede ui`."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from PySide6.QtWidgets import QApplication, QMessageBox
+
+from tancrede.app.bootstrap import AppContext, bootstrap
+from tancrede.config.profiles import Profile
+from tancrede.domain.errors import TancredeError
+from tancrede.i18n import t
+from tancrede.policy.mode_switch import ModePrompt
+from tancrede.ui.shell import DesktopShell
+
+
+def confirm_in_dialog(prompt: ModePrompt) -> bool:
+    """Blocking warning (T-MODE-05, T-MODE-06); "No" is the default button."""
+    answer = QMessageBox.warning(
+        None,
+        t("mode.title"),
+        t(f"mode.{prompt.value}"),
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        QMessageBox.StandardButton.No,
+    )
+    return answer == QMessageBox.StandardButton.Yes
+
+
+def run_ui(profile: Profile, config_path: Path | None = None) -> int:
+    app = QApplication.instance() or QApplication(sys.argv[:1])
+    try:
+        ctx: AppContext = bootstrap(
+            profile,
+            config_path=config_path,
+            confirm_mode=confirm_in_dialog,
+        )
+    except TancredeError as exc:
+        QMessageBox.critical(None, t("ui.error_title"), t("error.startup", message=exc))
+        return 2
+    try:
+        if ctx.mode_overridden:
+            QMessageBox.information(None, t("mode.title"), t("mode.stays_enclave"))
+        shell = DesktopShell(ctx)
+        shell.show()
+        return app.exec()
+    finally:
+        ctx.close()

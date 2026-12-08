@@ -10,11 +10,12 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from tancrede.domain.errors import ModelUnavailable
-from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
+from tancrede.domain.evidence import Answer, AnswerStatus, Contradiction, Evidence
 from tancrede.domain.task_kind import TaskKind
-from tancrede.models import ModelRequest, ModelRouter
+from tancrede.models import ModelRequest, ModelResponse, ModelRouter
 from tancrede.services.conflict_detector import detect_contradictions
 from tancrede.services.evidence_service import build_evidence
 from tancrede.services.search_service import SearchService
@@ -51,28 +52,55 @@ def check_citations(
     return cleaned.strip(), tuple(known[i] for i in cited), removed
 
 
+@dataclass(frozen=True)
+class PreparedQuestion:
+    """Local part of a question: evidence and contradictions, no model involved."""
+
+    evidence: tuple[Evidence, ...]
+    contradictions: tuple[Contradiction, ...]
+    request: ModelRequest | None  # None when there is no evidence: abstain
+
+
 class ConversationService:
+    """`ask` = `prepare` (local) → `call_model` (slow, may run off the UI thread) → `finish`."""
+
     def __init__(self, search: SearchService, router: ModelRouter) -> None:
         self._search = search
         self._router = router
 
     def ask(self, question: str) -> Answer:
-        evidence = build_evidence(self._search.search(question))
+        prepared = self.prepare(question)
+        return self.finish(prepared, self.call_model(prepared))
+
+    def prepare(self, question: str) -> PreparedQuestion:
+        evidence = tuple(build_evidence(self._search.search(question)))
         if not evidence:
-            return Answer(AnswerStatus.NO_EVIDENCE, "")
-        contradictions = tuple(detect_contradictions(question, evidence))
+            return PreparedQuestion((), (), None)
         request = ModelRequest(
             task_kind=TaskKind.ANSWER,
             prompt=build_prompt(question, evidence),
             system=SYSTEM_PROMPT,
             max_tokens=ANSWER_MAX_TOKENS,
         )
+        return PreparedQuestion(evidence, tuple(detect_contradictions(question, evidence)), request)
+
+    def call_model(self, prepared: PreparedQuestion) -> ModelResponse | None:
+        """None when no model is available (degraded mode, T-OFF-01)."""
+        if prepared.request is None:
+            return None
         try:
-            response = self._router.complete(request)
+            return self._router.complete(prepared.request)
         except ModelUnavailable:
-            log.warning("conversation.degraded", extra={"count": len(evidence)})
-            return Answer(AnswerStatus.DEGRADED, "", tuple(evidence), (), contradictions)
+            log.warning("conversation.degraded", extra={"count": len(prepared.evidence)})
+            return None
+
+    def finish(self, prepared: PreparedQuestion, response: ModelResponse | None) -> Answer:
+        evidence, contradictions = prepared.evidence, prepared.contradictions
+        if prepared.request is None:
+            return Answer(AnswerStatus.NO_EVIDENCE, "")
+        if response is None:
+            return Answer(AnswerStatus.DEGRADED, "", evidence, (), contradictions)
         text, citations, removed = check_citations(response.text, evidence)
         status = AnswerStatus.ANSWERED if citations else AnswerStatus.UNSUPPORTED
         log.info("conversation.answer", extra={"code": status.value, "count": len(citations)})
-        return Answer(status, text, tuple(evidence), citations, contradictions, removed)
+        return Answer(status, text, evidence, citations, contradictions, removed)

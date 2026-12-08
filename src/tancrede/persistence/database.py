@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 MIGRATIONS: tuple[str, ...] = (
@@ -40,6 +41,54 @@ MIGRATIONS: tuple[str, ...] = (
         rating INTEGER CHECK (rating BETWEEN 1 AND 5)
     );
     """,
+    # 3 — notes, project memory, proposals and mode changes (SPEC §6 data, W3).
+    """
+    CREATE TABLE notes (
+        id INTEGER PRIMARY KEY,
+        text TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    );
+    CREATE TABLE note_revisions (
+        id INTEGER PRIMARY KEY,
+        note_id INTEGER NOT NULL REFERENCES notes(id),
+        version INTEGER NOT NULL,
+        snapshot TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (note_id, version)
+    );
+    CREATE TABLE projects (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        status TEXT NOT NULL,
+        version INTEGER NOT NULL
+    );
+    CREATE TABLE tasks (
+        id INTEGER PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects(id),
+        title TEXT NOT NULL,
+        status TEXT NOT NULL,
+        due TEXT,
+        version INTEGER NOT NULL,
+        provenance TEXT NOT NULL
+    );
+    CREATE TABLE proposals (
+        id INTEGER PRIMARY KEY,
+        target TEXT NOT NULL,
+        target_version INTEGER NOT NULL,
+        action TEXT NOT NULL,
+        state TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        replaced_by INTEGER REFERENCES proposals(id)
+    );
+    CREATE TABLE mode_changes (
+        id INTEGER PRIMARY KEY,
+        from_mode TEXT,
+        to_mode TEXT NOT NULL,
+        confirmed_at TEXT NOT NULL
+    );
+    """,
 )
 
 
@@ -66,10 +115,15 @@ def transaction(conn: sqlite3.Connection) -> Generator[sqlite3.Connection]:
 
 def open_database(path: Path | str) -> sqlite3.Connection:
     # Autocommit mode; writes are grouped with `transaction()`.
-    conn = sqlite3.connect(str(path), isolation_level=None)
+    # Shared with the UI worker thread; sqlite3 is built serialized (threadsafety 3).
+    conn = sqlite3.connect(str(path), isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     if path != ":memory:":
         conn.execute("PRAGMA journal_mode = WAL")
     migrate(conn)
     return conn
+
+
+def utc_now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")

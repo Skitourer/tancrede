@@ -12,6 +12,7 @@ from tancrede.policy.classification import ClassificationFilter, Reason
 log = logging.getLogger(__name__)
 
 CHUNK_TARGET_CHARS = 1200
+NOTE_KIND = "note"
 
 
 @dataclass
@@ -80,7 +81,8 @@ class IndexService:
                 key, document.kind, decision.label, fingerprint, chunk_text(document.text)
             )
             report.indexed += 1
-        for stale in self._repo.known_paths() - seen:  # R7
+        # Notes live in the database, not in folders: R7 applies to files only.
+        for stale in self._repo.known_paths(exclude_kind=NOTE_KIND) - seen:  # R7
             self._repo.remove(stale)
             report.removed += 1
         log.info(
