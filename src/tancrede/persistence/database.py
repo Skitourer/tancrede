@@ -26,6 +26,20 @@ MIGRATIONS: tuple[str, ...] = (
         tokenize = 'unicode61 remove_diacritics 2'
     );
     """,
+    # 2 — evaluation journal (SPEC §10): off by default, never in logs.
+    """
+    CREATE TABLE eval_records (
+        id INTEGER PRIMARY KEY,
+        task_kind TEXT NOT NULL,
+        gateway TEXT NOT NULL,
+        model TEXT NOT NULL,
+        prompt TEXT NOT NULL,
+        response TEXT NOT NULL,
+        latency_ms INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        rating INTEGER CHECK (rating BETWEEN 1 AND 5)
+    );
+    """,
 )
 
 

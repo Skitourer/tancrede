@@ -1,4 +1,4 @@
-"""Command line: `tancrede check-gateway`, `tancrede index`, `tancrede --version`."""
+"""Command line: `tancrede check-gateway | index | search | ask`, `tancrede --version`."""
 
 from __future__ import annotations
 
@@ -12,11 +12,13 @@ from tancrede import __version__
 from tancrede.app.bootstrap import AppContext, bootstrap
 from tancrede.config.profiles import Profile
 from tancrede.domain.errors import ConfigError, ModelUnavailable, TancredeError
+from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
 from tancrede.domain.task_kind import TaskKind
 from tancrede.i18n import t
 from tancrede.models import ModelRequest
 
 REPLY_PREVIEW_CHARS = 60
+EXCERPT_CHARS = 160
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -28,6 +30,10 @@ def _parser() -> argparse.ArgumentParser:
     check = sub.add_parser("check-gateway", help=t("cli.check_help"))
     check.add_argument("--gateway", help=t("cli.gateway_help"))
     sub.add_parser("index", help=t("cli.index_help"))
+    search = sub.add_parser("search", help=t("cli.search_help"))
+    search.add_argument("query", help=t("cli.query_help"))
+    ask = sub.add_parser("ask", help=t("cli.ask_help"))
+    ask.add_argument("question", help=t("cli.question_help"))
     return parser
 
 
@@ -79,6 +85,62 @@ def _index(ctx: AppContext) -> int:
     return 0
 
 
+def _excerpt(text: str) -> str:
+    flat = " ".join(text.split())
+    return flat if len(flat) <= EXCERPT_CHARS else flat[: EXCERPT_CHARS - 1] + "…"
+
+
+def _search(ctx: AppContext, query: str) -> int:
+    hits = ctx.search.search(query)
+    if not hits:
+        print(t("search.none"))
+        return 0
+    for hit in hits:
+        print(t("search.hit", path=hit.path_ref, locator=hit.locator, version=hit.source_version))
+        print(f"    {_excerpt(hit.text)}")
+    return 0
+
+
+def _print_evidence(evidence: Sequence[Evidence]) -> None:
+    print(t("ask.sources"))
+    for item in evidence:
+        print(
+            t(
+                "ask.source",
+                id=item.id,
+                path=item.path_ref,
+                locator=item.locator,
+                version=item.source_version,
+            )
+        )
+        print(f"    {_excerpt(item.excerpt)}")
+
+
+def _print_contradictions(answer: Answer) -> None:
+    for contradiction in answer.contradictions:
+        print(t("ask.contradiction", subject=", ".join(contradiction.subject)))
+        for claim in contradiction.claims:
+            print(t("ask.claim", date=claim.value.isoformat(), id=claim.evidence_id))
+
+
+def _ask(ctx: AppContext, question: str) -> int:
+    answer = ctx.conversation.ask(question)
+    if answer.status is AnswerStatus.NO_EVIDENCE:
+        print(t("ask.no_evidence"))
+        return 0
+    if answer.status is AnswerStatus.DEGRADED:
+        print(t("ask.degraded"))
+    else:
+        if answer.status is AnswerStatus.UNSUPPORTED:
+            print(t("ask.unsupported"))
+        print(answer.text)
+        if answer.removed_citations:
+            print(t("ask.removed", ids=", ".join(answer.removed_citations)))
+    _print_contradictions(answer)
+    _print_evidence(answer.evidence)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     raw_profile = args.profile or os.environ.get("TANCREDE_PROFILE", Profile.DEV.value)
@@ -97,6 +159,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _check_gateway(ctx, args.gateway)
             if args.command == "index":
                 return _index(ctx)
+            if args.command == "search":
+                return _search(ctx, args.query)
+            if args.command == "ask":
+                return _ask(ctx, args.question)
         finally:
             ctx.close()
     except (ConfigError, TancredeError) as exc:

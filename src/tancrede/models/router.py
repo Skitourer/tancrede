@@ -20,15 +20,26 @@ class EndpointGuard(Protocol):
     def check(self, gateway: ModelGateway) -> None: ...
 
 
+class EvalRecorder(Protocol):
+    """Evaluation journal hook (SPEC §10); absent when the journal is off."""
+
+    def record(self, request: ModelRequest, response: ModelResponse) -> None: ...
+
+
 class ModelRouter:
     def __init__(
         self,
         gateways: Mapping[str, ModelGateway],
-        default: str,
+        default: str | None,
         routing: Mapping[TaskKind, str] | None = None,
         guard: EndpointGuard | None = None,
+        recorder: EvalRecorder | None = None,
     ) -> None:
-        if default not in gateways:
+        """`default=None` with no gateway: no-model mode, every call is unavailable."""
+        if default is None:
+            if gateways:
+                raise ConfigError("a default gateway is required when gateways are declared")
+        elif default not in gateways:
             raise ConfigError(f"default gateway '{default}' is not declared")
         routing = dict(routing or {})
         for kind, name in routing.items():
@@ -38,6 +49,7 @@ class ModelRouter:
         self._default = default
         self._routing = routing
         self._guard = guard
+        self._recorder = recorder
         if guard is not None:  # startup refusal (T-MODE-01)
             for gateway in self._gateways.values():
                 guard.check(gateway)
@@ -47,19 +59,24 @@ class ModelRouter:
         return list(self._gateways)
 
     @property
-    def default(self) -> str:
+    def default(self) -> str | None:
         return self._default
+
+    @property
+    def available(self) -> bool:
+        """False in no-model mode (no gateway configured)."""
+        return self._default is not None
 
     def endpoint_hosts(self, name: str) -> frozenset[str]:
         return self._gateway(name).endpoint_hosts
 
-    def gateway_for(self, kind: TaskKind) -> str:
+    def gateway_for(self, kind: TaskKind) -> str | None:
         return self._routing.get(kind, self._default)
 
     def complete(self, request: ModelRequest) -> ModelResponse:
         """Route by task kind; fall back to the default gateway (T-LLM-02)."""
         primary = self.gateway_for(request.task_kind)
-        candidates = [primary] if primary == self._default else [primary, self._default]
+        candidates = [n for n in dict.fromkeys((primary, self._default)) if n is not None]
         last_error: ModelUnavailable | None = None
         for name in candidates:
             try:
@@ -76,6 +93,8 @@ class ModelRouter:
             self._guard.check(gateway)  # `ModeViolation` is never swallowed
         start = time.perf_counter()
         response = gateway.complete(request)
+        if self._recorder is not None:
+            self._recorder.record(request, response)
         log.info(
             "router.call",
             extra={

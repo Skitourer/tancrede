@@ -52,7 +52,9 @@ class RealSafeFormatter(logging.Formatter):
 
 def configure_logging(profile: Profile, paths: ProfilePaths) -> None:
     root = logging.getLogger("tancrede")
-    root.handlers.clear()
+    for handler in list(root.handlers):  # a reconfiguration must not leak open log files
+        root.removeHandler(handler)
+        handler.close()
     root.propagate = False
     root.setLevel(logging.INFO)
 

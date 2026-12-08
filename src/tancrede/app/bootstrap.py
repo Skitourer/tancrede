@@ -23,14 +23,18 @@ from tancrede.config.profiles import (
 from tancrede.config.settings import Settings, load_settings
 from tancrede.domain.errors import ConfigError
 from tancrede.models import ModelRouter
+from tancrede.models.eval_recorder import JournalRecorder
 from tancrede.models.factory import build_router
-from tancrede.models.plugins import discover_gateway_factories
+from tancrede.models.plugins import GatewayFactory, discover_gateway_factories
 from tancrede.persistence.database import open_database
+from tancrede.persistence.eval_repository import EvalRepository
 from tancrede.persistence.index_repository import IndexRepository
 from tancrede.policy.allowed_folders import AllowedFolders
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.policy.mode_guard import ModeGuard, check_settings
+from tancrede.services.conversation_service import ConversationService
 from tancrede.services.index_service import IndexService
+from tancrede.services.search_service import SearchService
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +47,8 @@ class AppContext:
     router: ModelRouter
     database: sqlite3.Connection
     index: IndexService
+    search: SearchService
+    conversation: ConversationService
 
     def close(self) -> None:
         self.database.close()
@@ -78,21 +84,41 @@ def bootstrap(
     paths.root.mkdir(parents=True, exist_ok=True)
     configure_logging(profile, paths)
 
-    factories = {}
+    factories: dict[str, GatewayFactory] = {}
     if settings.plugin_gateway_types:
         allowed = settings.enclave.allowed_plugins if settings.mode == "enclave" else None
         factories = discover_gateway_factories(allowed)  # T-MODE-04
-    guard = ModeGuard.from_settings(settings)
-    router = build_router(settings, plugin_factories=factories, guard=guard)  # T-MODE-01
-
     database = open_database(paths.database)
+    try:
+        return _wire(profile, paths, settings, factories, database)
+    except BaseException:
+        database.close()
+        raise
+
+
+def _wire(
+    profile: Profile,
+    paths: ProfilePaths,
+    settings: Settings,
+    factories: Mapping[str, GatewayFactory],
+    database: sqlite3.Connection,
+) -> AppContext:
+    guard = ModeGuard.from_settings(settings)
+    # Evaluation journal off by default; when on, stored in this profile's database (T-EVAL-01).
+    recorder = JournalRecorder(EvalRepository(database)) if settings.eval_journal else None
+    router = build_router(
+        settings, plugin_factories=factories, guard=guard, recorder=recorder
+    )  # T-MODE-01
+
     classifier = ClassificationFilter(
         settings.classification.excluded_labels, settings.classification.included_labels
     )
     sources = LocalFolderRepository(
         AllowedFolders(settings.allowed_folders, settings.excluded_paths)
     )
-    index = IndexService(sources, classifier, IndexRepository(database))
+    index_repository = IndexRepository(database)
+    index = IndexService(sources, classifier, index_repository)
+    search = SearchService(index_repository)
 
     log.info("app.started", extra={"code": profile.value, "count": len(router.gateway_names)})
     return AppContext(
@@ -102,4 +128,6 @@ def bootstrap(
         router=router,
         database=database,
         index=index,
+        search=search,
+        conversation=ConversationService(search, router),
     )
