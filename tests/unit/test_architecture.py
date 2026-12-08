@@ -12,7 +12,7 @@ CONCRETE_NAMES = {"MockModelGateway", "OpenAICompatibleGateway"}
 
 
 def _violations(path: Path) -> list[str]:
-    found = []
+    found: list[str] = []
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
             found += [a.name for a in node.names if a.name in CONCRETE_MODULES]

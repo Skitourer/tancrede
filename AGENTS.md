@@ -248,8 +248,6 @@ approved. An approval covers the proposed action only.
   in `docs/DECISIONS.md` instead of ADR files.
 - Releases: until W4, the maintainer publishes a GitHub release by hand
   (`publish.yml` sends it to PyPI); release-please and the generated CHANGELOG come in W4.
-- Tooling (SPEC §7): `detect-secrets` instead of gitleaks; no pyright, coverage floor,
-  dependency audit, Dependabot or CodeQL yet. Alignment is proposed in a separate PR.
 - Desktop app, no server: §5 web rules and the "restart local servers" rule do not apply.
 
 ## Project specifics
@@ -282,8 +280,8 @@ exists; do not ask for one.
 - One wave at a time (SPEC §12); nothing out of MVP unless asked. Branches
   `<type>/<wave>-<topic>`, e.g. `feat/w2-search`.
 - Never merge a PR (the maintainer merges) unless explicitly asked.
-- Before commit: `uv run ruff check`, `uv run ruff format --check`, `uv run pytest`; no
-  blocking test (SPEC §9) failing.
+- Before commit: `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`,
+  `uv run pytest --cov`; no blocking test (SPEC §9) failing.
 - Flag any change to `policy/`, modes or profiles for the maintainer's review.
 - Structural decision or technical choice → one line in `docs/DECISIONS.md`.
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import unicodedata
 import zipfile
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -29,7 +30,7 @@ class ExtractedDocument:
     path: Path
     kind: str
     text: str
-    metadata: dict[str, str] = field(default_factory=dict)
+    metadata: dict[str, str] = field(default_factory=dict[str, str])
 
 
 def is_supported(path: Path) -> bool:
@@ -79,7 +80,7 @@ def _split_front_matter(text: str) -> tuple[str, dict[str, str]]:
     end = text.find("\n---", 4)
     if end == -1:
         return text, {}
-    metadata = {}
+    metadata: dict[str, str] = {}
     for line in text[4:end].splitlines():
         key, sep, value = line.partition(":")
         if sep and key.strip():
@@ -91,7 +92,8 @@ def _split_front_matter(text: str) -> tuple[str, dict[str, str]]:
 def _pdf(path: Path) -> tuple[str, dict[str, str]]:
     reader = PdfReader(path)
     pages = [page.extract_text() or "" for page in reader.pages]
-    metadata = {str(k).lstrip("/"): str(v) for k, v in (reader.metadata or {}).items()}
+    raw_metadata: Mapping[object, object] = reader.metadata or {}
+    metadata = {str(k).lstrip("/"): str(v) for k, v in raw_metadata.items()}
     return "\n\n".join(pages), metadata
 
 
@@ -110,14 +112,14 @@ def _docx(path: Path) -> tuple[str, dict[str, str]]:
 
 def _docx_text(xml: bytes) -> str:
     root = ElementTree.fromstring(xml)
-    paragraphs = []
+    paragraphs: list[str] = []
     for para in root.iter(f"{W_NS}p"):
         paragraphs.append("".join(node.text or "" for node in para.iter(f"{W_NS}t")))
     return "\n".join(paragraphs)
 
 
 def _xml_leaf_values(xml: bytes) -> dict[str, str]:
-    values = {}
+    values: dict[str, str] = {}
     for element in ElementTree.fromstring(xml).iter():
         if len(element) == 0 and element.text and element.text.strip():
             name = element.get("name") or element.tag.rpartition("}")[2]

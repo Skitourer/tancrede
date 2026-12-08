@@ -1,28 +1,30 @@
-"""T-DEV-04: a fake secret is caught by the pre-commit secret scanner."""
+"""T-DEV-04: a fake secret is caught by the pre-commit secret scanner (gitleaks)."""
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
-detect_secrets = pytest.importorskip("detect_secrets")
-from detect_secrets.core.secrets_collection import SecretsCollection  # noqa: E402
-from detect_secrets.settings import default_settings  # noqa: E402
-
-FAKE_KEY = "AKIA" + "ZQ3DT7EXAMPLE7KEY"  # split so this test file is not flagged itself
+FAKE_KEY = "AKIA" + "QZ7RT2MWX4NPL6VB"  # split so this test file is not flagged itself
 
 
 def test_t_dev_04_fake_secret_is_detected(tmp_path: Path) -> None:
-    leaked = tmp_path / "config.toml"
-    leaked.write_text(f'aws_access_key_id = "{FAKE_KEY}"\n', encoding="utf-8")
-    secrets = SecretsCollection()
-    with default_settings():
-        secrets.scan_file(str(leaked))
-    assert list(secrets), "the fake key must be flagged"
+    gitleaks = shutil.which("gitleaks")
+    if gitleaks is None:
+        pytest.skip("gitleaks not on PATH (installed in CI)")
+    (tmp_path / "config.toml").write_text(f'aws_access_key_id = "{FAKE_KEY}"\n', encoding="utf-8")
+    result = subprocess.run(  # noqa: S603 - fixed arguments, binary resolved from PATH
+        [gitleaks, "dir", str(tmp_path), "--no-banner", "--redact", "--exit-code", "1"],
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == 1, "the fake key must be flagged"
 
 
-def test_pre_commit_runs_detect_secrets(repo: Path) -> None:
+def test_pre_commit_runs_gitleaks(repo: Path) -> None:
     config = (repo / ".pre-commit-config.yaml").read_text(encoding="utf-8")
-    assert "detect-secrets" in config
-    assert (repo / ".secrets.baseline").is_file()
+    assert "gitleaks/gitleaks" in config
+    assert "id: gitleaks" in config

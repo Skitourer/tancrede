@@ -86,7 +86,7 @@ def resolve_paths(profile: Profile, environ: Mapping[str, str], repo: Path | Non
 
 
 def coding_assistant_markers(environ: Mapping[str, str]) -> list[str]:
-    found = []
+    found: list[str] = []
     for name, expected in CODING_ASSISTANT_MARKERS:
         value = environ.get(name)
         if value is None:

@@ -35,8 +35,8 @@ class LabelRule(_Strict):
 
 
 class ClassificationConfig(_Strict):
-    excluded_labels: list[LabelRule] = Field(default_factory=list)
-    included_labels: list[LabelRule] = Field(default_factory=list)
+    excluded_labels: list[LabelRule] = Field(default_factory=list[LabelRule])
+    included_labels: list[LabelRule] = Field(default_factory=list[LabelRule])
 
 
 class EnclaveConfig(_Strict):
@@ -46,10 +46,10 @@ class EnclaveConfig(_Strict):
 
 class Settings(_Strict):
     mode: Literal["enclave", "open"] = "enclave"
-    allowed_folders: list[Path] = Field(default_factory=list)
-    excluded_paths: list[Path] = Field(default_factory=list)
+    allowed_folders: list[Path] = Field(default_factory=list[Path])
+    excluded_paths: list[Path] = Field(default_factory=list[Path])
     default_gateway: str | None = None
-    routing: dict[TaskKind, str] = Field(default_factory=dict)
+    routing: dict[TaskKind, str] = Field(default_factory=dict[TaskKind, str])
     gateways: dict[str, GatewayConfig] = Field(default_factory=dict)
     enclave: EnclaveConfig = Field(default_factory=EnclaveConfig)
     classification: ClassificationConfig = Field(default_factory=ClassificationConfig)

@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+import pytest
+
 from tancrede.app.logging_setup import configure_logging
 from tancrede.config.profiles import Profile, resolve_paths
 
@@ -42,7 +44,7 @@ def test_t_dev_03_real_logs_are_redacted(tmp_path: Path) -> None:
     assert "exc=ValueError" in content
 
 
-def test_dev_logs_are_not_redacted(repo: Path, capsys) -> None:
+def test_dev_logs_are_not_redacted(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     paths = resolve_paths(Profile.DEV, {}, repo)
     configure_logging(Profile.DEV, paths)
     logging.getLogger("tancrede.test").warning("visible %s", "text")

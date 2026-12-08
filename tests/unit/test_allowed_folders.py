@@ -47,7 +47,11 @@ def test_t_cls_06_file_outside_allowed_folders_is_never_read(
     tree: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     opened: list[Path] = []
-    monkeypatch.setattr(sources_module, "extract", lambda p: opened.append(p))
+
+    def fake_extract(path: Path) -> None:
+        opened.append(path)
+
+    monkeypatch.setattr(sources_module, "extract", fake_extract)
     repo = _repo(tree)
     for path in (tree["out"], tree["private"], tree["allowed"] / ".." / "outside" / "o.md"):
         with pytest.raises(SourceUnavailable):

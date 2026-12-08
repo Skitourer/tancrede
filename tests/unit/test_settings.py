@@ -66,7 +66,7 @@ def test_api_key_is_never_echoed() -> None:
         ({"unknown_key": 1}, "unknown_key"),
     ],
 )
-def test_invalid_settings(data: dict, fragment: str) -> None:
+def test_invalid_settings(data: dict[str, object], fragment: str) -> None:
     with pytest.raises(ConfigError, match=fragment):
         parse_settings(data)
 

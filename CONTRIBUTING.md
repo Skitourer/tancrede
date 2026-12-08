@@ -15,7 +15,8 @@ uv run pre-commit install
 ```
 uv run ruff check
 uv run ruff format --check
-uv run pytest
+uv run pyright
+uv run pytest --cov
 ```
 
 - Branch `<type>/<short-description>`, Conventional Commits (`feat`, `fix`, `docs`…).

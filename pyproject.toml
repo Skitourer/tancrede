@@ -34,9 +34,11 @@ tancrede = "tancrede.app.cli:main"
 
 [dependency-groups]
 dev = [
-    "detect-secrets>=1.5",
+    "pip-audit>=2.10.1",
     "pre-commit>=4.0",
+    "pyright>=1.1.414",
     "pytest>=8.3",
+    "pytest-cov>=7.1.0",
     "ruff>=0.8",
 ]
 
@@ -60,3 +62,12 @@ ignore = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+
+[tool.coverage.run]
+source = ["tancrede"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true

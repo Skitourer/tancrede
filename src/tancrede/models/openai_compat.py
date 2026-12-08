@@ -54,11 +54,11 @@ class OpenAICompatibleGateway:
         return frozenset({self._host})
 
     def complete(self, request: ModelRequest) -> ModelResponse:
-        messages = []
+        messages: list[dict[str, str]] = []
         if request.system:
             messages.append({"role": "system", "content": request.system})
         messages.append({"role": "user", "content": request.prompt})
-        payload = {
+        payload: dict[str, object] = {
             "model": self._model,
             "messages": messages,
             "max_tokens": request.max_tokens,

@@ -111,8 +111,8 @@ tancrede/ pyproject.toml uv.lock .pre-commit-config.yaml .gitignore LICENSE READ
 
 ## 7. Stack and conventions
 - Python 3.13, PySide6 6.12 LTS, SQLite + FTS5, Pydantic v2 at boundaries, frozen dataclasses for the domain; `httpx` for `OpenAICompatibleGateway`.
-- uv, Ruff (format + lint, line 100), pytest, headless `pytest-qt`; pre-commit: Ruff + `detect-secrets`.
-- Careful tests on `policy/`, modes and profiles; elsewhere useful tests, no coverage threshold.
+- uv, Ruff (format + lint, line 100), pyright strict, pytest, headless `pytest-qt`; pre-commit: Ruff, pyright, gitleaks. CI adds gitleaks on full history, `pip-audit`, CodeQL; Dependabot weekly.
+- Careful tests on `policy/`, modes and profiles; elsewhere useful tests; coverage floor 80 % in CI.
 - Code, identifiers, comments, commits, README in English; UI strings in French in `locales/fr.toml`.
 - GitHub Flow and Conventional Commits as in `AGENTS.md`; branches `<type>/<wave>-<topic>`. Public GitHub repo, MIT `LICENSE` from the first commit.
 - Forbidden: `eval`/`exec`, `pickle` on external data, `subprocess(shell=True)`.

@@ -30,3 +30,4 @@ U = maintainer; D = delegated, reversible technical choice. One line per decisio
 - 2026-11-16 W1-06 (D) `tancrede index` command; `ModeGuard` checks loopback or `enclave.allowed_hosts` (case-insensitive) at startup and before each call.
 - 2026-11-16 D-PUB (U) PyPI publishing via GitHub trusted publishing: `publish.yml` on release published, environment `pypi`, tag must equal `v` + version, tests run before build.
 - 2026-12-08 D-CONV (U) Agent conventions from the personal `agent-conventions` template in `AGENTS.md` (`CLAUDE.md` only imports it); MkDocs bilingual docs and release-please deferred to W4; branches `<type>/<wave>-<topic>` (SPEC §7).
+- 2026-12-08 D-TOOL (U) Tooling aligned on `agent-conventions`: pyright strict (src + tests), gitleaks replaces `detect-secrets` (T-DEV-04 runs gitleaks), coverage floor 80 %, `pip-audit` on the locked export, CodeQL, Dependabot weekly grouped (SPEC §7).
