@@ -114,7 +114,7 @@ tancrede/ pyproject.toml uv.lock .pre-commit-config.yaml .gitignore LICENSE READ
 - uv, Ruff (format + lint, line 100), pytest, headless `pytest-qt`; pre-commit: Ruff + `detect-secrets`.
 - Careful tests on `policy/`, modes and profiles; elsewhere useful tests, no coverage threshold.
 - Code, identifiers, comments, commits, README in English; UI strings in French in `locales/fr.toml`.
-- Short-lived trunk, conventional commits `feat(L04): …`. Public GitHub repo, MIT `LICENSE` from the first commit.
+- GitHub Flow and Conventional Commits as in `AGENTS.md`; branches `<type>/<wave>-<topic>`. Public GitHub repo, MIT `LICENSE` from the first commit.
 - Forbidden: `eval`/`exec`, `pickle` on external data, `subprocess(shell=True)`.
 - Services off the UI thread via `QThreadPool`, cancellation by token.
 - Errors: `TancredeError` → `ExcludedByClassification`, `StaleVersion`, `SourceUnavailable`, `ModelUnavailable`, `ModeViolation`.
