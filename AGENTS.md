@@ -293,6 +293,7 @@ uv run pre-commit install
 uv run pytest
 uv run tancrede check-gateway   # dev profile, mock model
 uv run tancrede index           # dev profile, synthetic corpus
+uv run tancrede ask "When is the Orion prototype review?"
 ```
 
 ### Answers to the start-of-project questions

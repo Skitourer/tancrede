@@ -4,7 +4,7 @@ import pytest
 
 from tancrede.domain.errors import ConfigError, ModelUnavailable, ModeViolation
 from tancrede.domain.task_kind import TaskKind
-from tancrede.models import ModelGateway, ModelRequest, ModelRouter
+from tancrede.models import ModelGateway, ModelRequest, ModelResponse, ModelRouter
 from tancrede.models.mock import MockModelGateway
 
 
@@ -66,3 +66,33 @@ def test_bad_wiring_is_refused() -> None:
         ModelRouter({"a": MockModelGateway("a")}, "missing")
     with pytest.raises(ConfigError):
         ModelRouter({"a": MockModelGateway("a")}, "a", {TaskKind.TAG: "missing"})
+
+
+def test_no_model_mode_is_always_unavailable() -> None:
+    router = ModelRouter({}, None)
+    assert not router.available and router.gateway_names == []
+    with pytest.raises(ModelUnavailable):
+        router.complete(_req())
+
+
+def test_gateways_without_default_are_refused() -> None:
+    with pytest.raises(ConfigError):
+        ModelRouter({"main": MockModelGateway("main")}, None)
+
+
+class _ListRecorder:
+    def __init__(self) -> None:
+        self.records: list[tuple[str, str]] = []
+
+    def record(self, request: ModelRequest, response: ModelResponse) -> None:
+        self.records.append((request.prompt, response.gateway))
+
+
+def test_recorder_sees_successful_calls_only() -> None:
+    recorder = _ListRecorder()
+    main, other = MockModelGateway("main"), MockModelGateway("other", available=False)
+    router = ModelRouter(
+        {"main": main, "other": other}, "main", {TaskKind.TAG: "other"}, recorder=recorder
+    )
+    router.complete(_req(TaskKind.TAG))
+    assert recorder.records == [("fictitious prompt", "main")]

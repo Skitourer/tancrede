@@ -41,6 +41,7 @@ def fake_server() -> Iterator[str]:
     thread.start()
     yield f"http://127.0.0.1:{server.server_port}/v1"
     server.shutdown()
+    server.server_close()
 
 
 def test_dev_profile_uses_mock(capsys: pytest.CaptureFixture[str]) -> None:
