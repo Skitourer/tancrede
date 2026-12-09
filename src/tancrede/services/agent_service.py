@@ -290,6 +290,13 @@ class AgentService:
     def profile(self) -> PersonalityProfile:
         return self._personality.current()
 
+    def save_profile(self, profile: PersonalityProfile) -> bool:
+        """Settings screen: a changed profile becomes a new version (T-PERSO-04)."""
+        if profile == self._personality.current():
+            return False
+        self._personality.save(profile, "settings")
+        return True
+
     def allowed(self, text: str) -> bool:
         document = ExtractedDocument(Path("message"), "message", text)
         return self._classifier.classify(document).allowed

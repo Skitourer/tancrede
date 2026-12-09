@@ -1,4 +1,4 @@
-"""Personality profile: 12 bounded dimensions (SPEC §15), pure.
+"""Personality profile: 14 bounded dimensions (SPEC §15), pure.
 
 Values are closed sets (or 0…5 for humour); anything else is refused. The profile
 only changes how the assistant talks, never what it is allowed to do.
@@ -20,6 +20,8 @@ class Dimension(StrEnum):
     CONCISION = "concision"
     FRANKNESS = "frankness"
     HUMOUR = "humour"
+    HUMOUR_STYLE = "humour_style"
+    HUMOUR_CONTEXT = "humour_context"
     INITIATIVE = "initiative"
     TECHNICAL_DEPTH = "technical_depth"
     STRUCTURE = "structure"
@@ -34,6 +36,8 @@ LEVELS: dict[Dimension, tuple[str, ...]] = {
     Dimension.WARMTH: ("reserved", "cordial", "warm"),
     Dimension.CONCISION: ("brief", "balanced", "detailed"),
     Dimension.FRANKNESS: ("diplomatic", "direct", "very_direct"),
+    Dimension.HUMOUR_STYLE: ("gentle", "dry", "wordplay"),
+    Dimension.HUMOUR_CONTEXT: ("light_moments", "anywhere"),
     Dimension.INITIATIVE: ("on_request", "suggestions", "proactive"),
     Dimension.TECHNICAL_DEPTH: ("summary", "adapted", "expert"),
     Dimension.STRUCTURE: ("narrative", "light", "structured"),
@@ -43,6 +47,8 @@ LEVELS: dict[Dimension, tuple[str, ...]] = {
     Dimension.FOLLOW_UPS: ("on_request", "discreet", "proactive"),
 }
 HUMOUR_MAX = 5
+# Humour sub-settings only matter when humour is above 0 (T-PERSO-04).
+HUMOUR_SETTINGS = (Dimension.HUMOUR_STYLE, Dimension.HUMOUR_CONTEXT)
 
 
 @dataclass(frozen=True)
@@ -55,6 +61,8 @@ class PersonalityProfile:
     concision: str = "balanced"
     frankness: str = "direct"
     humour: int = 1
+    humour_style: str = "gentle"
+    humour_context: str = "light_moments"
     initiative: str = "suggestions"
     technical_depth: str = "adapted"
     structure: str = "light"
