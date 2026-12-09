@@ -192,6 +192,12 @@ def test_history_is_sent_and_kept_across_restarts(ctx: AppContext) -> None:
     assert contents[:2] == ["Je m'appelle Camille", "Bonjour Camille."]
 
 
+def test_the_model_knows_the_local_time(ctx: AppContext) -> None:
+    s = scripted(ctx, say("Il est 17 h 49."))
+    s.agent.turn("Quelle heure est-il ?")
+    assert "Today: 2027-03-10 (Wednesday), local time 17:49 (UTC+0100)" in s.model.calls[0].prompt
+
+
 def test_clear_hides_the_screen_but_keeps_the_conversation(ctx: AppContext) -> None:
     s = scripted(ctx, say("Bonjour Camille."), say("Vous vous appelez Camille."))
     s.agent.turn("Je m'appelle Camille")
