@@ -1,4 +1,4 @@
-# Tancrède — SPEC V1.42
+# Tancrède — SPEC V1.43
 
 Single development reference for the public repository; overrides any other document. Project name: Tancrède (display), `tancrede` (repo, PyPI package, import name). License: MIT. This repo must never contain organization-specific content (employer names, internal AI service names, internal marking labels, internal hosts).
 
@@ -26,6 +26,7 @@ MVP:
 14. Cognitive load (§14): daily brief at opening, suggested priorities and overload alert computed by deterministic code; brain dump turned into task proposals by the model.
 15. Appearance: colours and font chosen in the UI, stored in the profile directory.
 16. Personality (§15): versioned `PersonalityProfile` of 12 bounded dimensions turned into prompt instructions by code; changed by chat command or confirmed card.
+17. Task store (§16): tasks kept in Tancrède's database, or in the person's TAME task list (`tk`) when configured; same cards, same confirmation.
 
 Out of MVP, do not build unless asked: per-task routing to several providers, English UI (`locales/en.toml`), Outlook connector (read), calendar-aware planning, assisted archiving, Markdown/JSON export, dictation and screenshots, quick palette, drag-and-drop, natural-language settings, active-context indicator, macOS support; then V2 (handwriting, semantic search, multi-device…).
 
@@ -84,6 +85,7 @@ Components (`typing.Protocol` interfaces, manual injection in `app/bootstrap.py`
 - Plugins: Python entry points `tancrede.gateways` and `tancrede.labels`, discovered at startup, listed in the UI; in `enclave`, only plugins named in `enclave.allowed_plugins` are loaded.
 - Write: `ConfirmationService` — confirmation + version check.
 - Persistence: `NoteRepository`, `ProjectRepository`, `EvalRepository`, versioned SQLite migrations.
+- Task store (§16): `TaskStore` protocol (projects and tasks, read and versioned writes) → `ProjectRepository` (SQLite, default) or `TameTaskStore` (`adapters/tame.py`, runs `tk`).
 - Logging: standard `logging` (constraints in §11).
 
 `TaskKind`: `agent` (conversation turn with tools), `answer` (question with evidence), `chat` (general answer or small talk, no user data), `summarize`, `extract`, `classify_topic`, `tag`. Routing table in config: `TaskKind → gateway name`; MVP: all → default gateway.
@@ -179,6 +181,10 @@ Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`
 - T-PERSO-01 Every profile value → fixed instruction; the guardrails of §15 are always in the prompt, profile on or off.
 - T-PERSO-02 Chat command changes a value → new profile version; invalid value refused with the allowed values; restore neutral and previous version.
 - T-PERSO-03 Personality change asked in natural language → card; applied only after confirmation.
+- T-TAME-01 With the TAME store, tasks and projects are read from `tk status:all export`; a card applied after confirmation changes the TAME list through `tk`, never its database file.
+- T-TAME-02 TAME task changed between proposal and confirmation (its `modified` moved) → write blocked, new proposal.
+- T-TAME-03 Task titles are passed after `--` and as separate arguments (no shell): a title like `pay due:fri +x` is stored as text.
+- T-TAME-04 `dev` refuses the TAME store without a `tame_home` inside the repo or a temporary directory; `tk` missing or failing → clear error, no silent switch to the internal store.
 
 ## 10. Models
 Gateways:
@@ -206,6 +212,7 @@ Rules:
 4. `real` logs: IDs, error codes, durations only; no source, prompt or answer text, exception traces included (T-DEV-03).
 5. Second barrier: read-deny rule on the user data directory in Claude Code settings.
 6. Bug on real data: reproduce it on a fictitious case; never real content in the conversation.
+7. `dev` with the TAME store: `tasks.tame_home` is required and inside the repo or a temporary directory, so the real TAME list (`%APPDATA%\tame`, `~/.local/share/tame`) is never touched (T-TAME-04).
 
 ## 12. Waves
 Moving to the next wave = gate tests green.
@@ -217,6 +224,7 @@ Moving to the next wave = gate tests green.
 
 - W3b Assistant: single chat window, intents, general answers flagged, cognitive load (brief, priorities, overload, brain dump), appearance, Enter / Shift+Enter. Gate: T-CHAT-01…04, T-LOAD-01…03, T-UI-01.
 - W3c Agent: agent loop and tools, cards for notes / tasks / projects / personality, keyword fallback, conversations kept, chat commands, `PersonalityProfile` and its prompt. Gate: T-AGENT-01…05, T-PERSO-01…03.
+- W3e Task store in TAME: `TaskStore` protocol, `TameTaskStore`, `[tasks]` configuration and `config init` question, dev safeguard. Gate: T-TAME-01…04.
 - W3d Companion: streaming replies, conversation summaries, memory and user profile (cards), rituals (morning plan, evening review, weekly review), sorted brain dump (task / note / idea / worry), task breakdown, stuck-task detection, optional energy check-in, personality settings screen with preview and presets, humour sub-settings, style learning with consent. Gate: defined at the start of W3d.
 
 ## 13. Open points
@@ -259,3 +267,23 @@ Daily brief and priorities (deterministic; model only adds a short advice when a
 Neutral profile: same values except humour 0 and address "vous". Guardrails always first in the prompt, whatever the profile: factual, serious, confidential; sources and uncertainties stated; respect for people, constructive firmness, no personal attack, hurtful sarcasm, unfounded accusation or unauthorised commitment; no flattery or artificial familiarity; never omit caveats or risks; criticise facts and proposals, never people; humour never at the expense of respect or safety and off on sensitive topics (stress, overload); a proposal is not an action. Presentation never changes permissions, truth, reversibility, safety level or confirmations.
 
 Third-party profile (messages written for others): separate profile, not a copy of the dialogue one; humour 0, register and address set by the recipient; built only when drafting exists; drafts are never sent. Style learning (W3d): only after explicit consent; style hypotheses shown as cards; no psychological profiling, no implicit reuse of messages, no automatic drift.
+
+## 16. Task store (TAME)
+TAME (`tame-tasks`, command `tk`, MIT, same maintainer) is the person's command-line task list. When `[tasks] store = "tame"`, Tancrède keeps no task of its own: it reads and writes the TAME list through `tk`, so both tools show the same tasks.
+
+Configuration (`config.toml`): `[tasks] store = "tancrede" | "tame"` (default `tancrede`), `tame_command` (default `tk`, found in `PATH`), `tame_home` (optional, sets `TAME_HOME`). `config init` asks the question only when `tk` is found. No automatic switch: a missing or failing `tk` is an error shown to the person, never a silent fallback (tasks would seem to disappear).
+
+Calls: `subprocess` with an argument list, no shell, `stdin` closed, `NO_COLOR=1`, timeout 15 s; non-zero exit → `TaskStoreError` with the exit code only (no task text in logs).
+- Read: `tk status:all export` (Taskwarrior JSON), cached for 2 s and refreshed before each confirmation; deleted tasks ignored.
+- Add: `tk add [project:<p>] [due:<YYYY-MM-DD>] -- <title>`; the new task is found by comparing the exports before and after.
+- Change: `tk <uuid> modify [due:<date>|due:] [-- <title>]`, `tk <uuid> done --yes`, `tk <uuid> start --yes`, `tk <uuid> stop`, reopen with `modify status:pending`.
+
+Mapping:
+- task status: pending → `todo`, pending with `start` → `in_progress`, completed → `done`;
+- project: TAME project name (dotted, no spaces; spaces in a new title become `-`); no project → the inbox project;
+- dates: TAME due (UTC) → local date; written as `YYYY-MM-DD` (00:00 local in TAME);
+- ids: Tancrède keeps a local table (migration 5) giving a stable integer to each TAME uuid and project name, used in proposal targets (`task:<n>`, `project:<n>`);
+- versions: a task's version is its `modified` time (`YYYYMMDDHHMMSS` as an integer); a project's version is the latest of its tasks' `modified` and of its local status change. Project status (active, paused, done), which TAME has no notion of, is kept in the local table;
+- `create_project` only records the project locally: it appears in TAME with its first task.
+
+Classification (§5) applies to TAME tasks like to any other: titles carrying an excluded label never reach the model. Tancrède never deletes a TAME task, nor calls `purge`, `undo`, `import` or `config`.
