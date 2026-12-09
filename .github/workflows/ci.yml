@@ -29,7 +29,12 @@ jobs:
           url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_${asset}"
           mkdir -p "$RUNNER_TEMP/gitleaks" && cd "$RUNNER_TEMP/gitleaks"
           curl -sSfL -o "gitleaks_${asset}" "$url"
-          if [ "$RUNNER_OS" = "Windows" ]; then unzip -q "gitleaks_${asset}"; else tar -xzf "gitleaks_${asset}"; fi
+          # Windows runner images do not always ship `unzip`; PowerShell is always there.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            pwsh -NoProfile -Command "Expand-Archive -Path 'gitleaks_${asset}' -DestinationPath ."
+          else
+            tar -xzf "gitleaks_${asset}"
+          fi
           echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
       - name: Qt runtime libraries (headless UI tests)
         if: runner.os == 'Linux'
