@@ -8,6 +8,7 @@ from pathlib import Path
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from tancrede.app.bootstrap import AppContext, bootstrap
+from tancrede.app.connectors import ConnectorOffers
 from tancrede.config.profiles import Profile
 from tancrede.domain.errors import TancredeError
 from tancrede.i18n import set_locale, t
@@ -49,7 +50,10 @@ def run_ui(profile: Profile, config_path: Path | None = None) -> int:
     try:
         if ctx.mode_overridden:
             QMessageBox.information(None, t("mode.title"), t("mode.stays_enclave"))
-        shell = DesktopShell(ctx)
+        connectors = ConnectorOffers.at_startup(
+            ctx.settings, profile, config_path or ctx.paths.config_file, ctx.paths.root
+        )
+        shell = DesktopShell(ctx, connectors)
         shell.show()
         return app.exec()
     finally:

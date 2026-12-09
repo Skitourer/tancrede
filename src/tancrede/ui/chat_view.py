@@ -27,12 +27,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from tancrede.app.connectors import ConnectorOffers
 from tancrede.domain.text import normalize
 from tancrede.i18n import t
 from tancrede.services.agent_service import AgentPlan, AgentReply, AgentService, Card, Decision
 from tancrede.services.chat_commands import Suggestion, suggest
 from tancrede.services.project_service import ProjectService
 from tancrede.ui.appearance import mix
+from tancrede.ui.connector_card import ConnectorCard
 from tancrede.ui.presenters import (
     Theme,
     agent_reply_html,
@@ -280,6 +282,7 @@ class ChatView(QWidget):
         parent: QWidget | None = None,
         *,
         notices: tuple[str, ...] = (),
+        connectors: ConnectorOffers | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("chatView")  # terminal style rules are scoped to this view
@@ -356,6 +359,9 @@ class ChatView(QWidget):
         self.show_reply(AgentReply(legacy=agent.opening_brief()))
         for notice in notices:  # e.g. a connector enabled but unusable on this computer
             self.add_bubble("assistant", _note(notice))
+        if connectors is not None:  # connectors installed since the configuration (#47)
+            for offer in connectors.pending:
+                self._append(ConnectorCard(offer, connectors), indent=False)
 
     # --- thread -----------------------------------------------------------------
 
@@ -375,6 +381,10 @@ class ChatView(QWidget):
 
     def cards(self) -> list[ActionCard]:
         return [item for item in self.items if isinstance(item, ActionCard)]
+
+    @property
+    def connector_cards(self) -> list[ConnectorCard]:
+        return [item for item in self.items if isinstance(item, ConnectorCard)]
 
     def add_bubble(self, role: str, html: str, moment: datetime | None = None) -> Bubble:
         bubble = Bubble(role, html, moment)

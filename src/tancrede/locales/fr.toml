@@ -21,6 +21,7 @@ config_check_help = "Valider la configuration et tester la connexion au modèle.
 config_show_help = "Afficher la configuration effective (clés API masquées)."
 config_path_help = "Afficher les chemins de la configuration, de la base et des journaux."
 config_edit_help = "Ouvrir config.toml dans l'éditeur, puis le valider."
+config_connectors_help = "Voir les connecteurs (TAME, Outlook) et activer ceux installés depuis la configuration."
 
 [check]
 prompt = "Reply with the single word: pong."
@@ -62,6 +63,8 @@ config_missing = "fichier de configuration introuvable : {path}. Créez-le avec 
 config_exists = "{path} existe déjà. Modifiez-le avec « tancrede config edit » ou remplacez-le avec « tancrede config init --force »."
 config_init_needs_terminal = "« tancrede config init » pose des questions : lancez-le dans un terminal interactif."
 config_init_real_only = "« tancrede config init » crée la configuration du profil real (le profil dev utilise dev.toml ou sa configuration fictive)."
+config_connectors_real_only = "« tancrede config connectors » concerne le profil real (le profil dev n'utilise que des données fictives)."
+connector_activation_invalid = "l'activation du connecteur {connector} rendrait config.toml invalide : rien n'a été modifié."
 config_bad_toml = "le fichier de configuration n'est pas un TOML valide : {path} ({details})"
 config_invalid = "configuration invalide ({details})"
 default_required = "default_gateway est obligatoire dès qu'une passerelle est déclarée."
@@ -662,6 +665,29 @@ none = "aucun"
 
 [config.edit]
 no_editor = "Aucun éditeur trouvé : définissez EDITOR ou ouvrez {path} vous-même, puis lancez « tancrede config check »."
+
+[connectors]
+offer = "{name} est installé sur cet ordinateur mais pas encore utilisé par Tancrède. L'activer ? Seule sa section de config.toml change, avec une copie de sauvegarde."
+offer_at = "{name} est installé sur cet ordinateur ({location}) mais pas encore utilisé par Tancrède. L'activer ? Seule sa section de config.toml change, avec une copie de sauvegarde."
+activate = "Activer"
+later = "Plus tard"
+decline = "Ne plus proposer"
+activated = "Activé. Redémarrez Tancrède pour l'utiliser. Sauvegarde : {backup}"
+postponed = "D'accord, je reposerai la question au prochain démarrage."
+declined = "Je ne le proposerai plus. « tancrede config connectors » pour l'activer plus tard."
+failed = "Rien n'a été modifié : {message}"
+
+[connectors.name]
+tame = "TAME (liste de tâches tk)"
+outlook = "Outlook classique (courriels et agenda, lecture seule)"
+
+[config.connectors]
+configured = "• {name} : activé."
+missing = "• {name} : non installé sur cet ordinateur."
+available = "• {name} : installé, pas encore activé."
+declined = " (ne plus proposer au démarrage)"
+ask = "Activer {name} ? (oui/non)"
+activated = "{name} activé. Sauvegarde : {backup}. Redémarrez Tancrède pour l'utiliser."
 
 [config.init]
 intro = "Création de {path}. Appuyez sur Entrée pour garder la valeur proposée entre crochets, Ctrl+C pour annuler."
