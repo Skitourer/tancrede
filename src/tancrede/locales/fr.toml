@@ -264,6 +264,7 @@ help = """## Commandes directes (sans passer par le modèle)
 • `/perso neutre`, `/perso défaut` : revenir au profil neutre ou aux valeurs par défaut
 • `/perso off`, `/perso on` : désactiver ou réactiver le style (les garde-fous restent actifs)
 • `/perso annuler`, `/perso historique` : revenir à la version précédente, voir les dernières versions
+• `/matin`, `/soir`, `/semaine` : plan du matin, bilan du soir, revue de la semaine (proposés aussi à l'ouverture)
 • `/effacer` : vider l'écran ; la conversation continue et je m'en souviens
 • `/nouvelle` : commencer une nouvelle conversation (je repars de zéro, l'ancienne reste enregistrée)
 • `/oublier` : supprimer la conversation en cours (après confirmation)
@@ -287,6 +288,9 @@ bad_preset = "Profil inconnu. Profils possibles : {names}."
 off_state = "Style désactivé"
 
 [commands.suggest]
+morning = "plan du matin : priorités du jour et tâches bloquées"
+evening = "bilan du soir : fait aujourd'hui, reste ouvert"
+weekly = "revue de la semaine"
 help = "voir toutes les commandes"
 clear = "vider l'écran, la conversation continue"
 new = "commencer une nouvelle conversation"
@@ -303,6 +307,9 @@ apply_preset = "appliquer ce profil"
 set_dimension = "régler : {dimension}"
 
 [commands.names]
+morning = "matin morning"
+evening = "soir evening"
+weekly = "semaine week weekly"
 help = "aide help ?"
 personality = "perso personnalite personality style"
 new = "nouvelle nouveau new"
@@ -469,6 +476,21 @@ events = "Agenda du jour ({count}) :"
 all_day = "toute la journée"
 private_event = "(privé)"
 calendar_unavailable = "Agenda Outlook indisponible pour le moment : Outlook est-il ouvert ?"
+
+[ui.ritual]
+morning_title = "Plan du matin — {day}"
+evening_title = "Bilan du soir — {day}"
+weekly_title = "Revue de la semaine — {day}"
+focus = "Pour aujourd'hui, concentrez-vous d'abord sur :"
+task = "{title} — {project}"
+done_today = "Tâches terminées aujourd'hui : {count}."
+done_list = "Fait :"
+carry_over = "Encore ouvert pour aujourd'hui ou en retard (à reporter, déléguer ou abandonner) :"
+nothing_left = "Rien en retard ni prévu pour aujourd'hui qui reste ouvert."
+week_counts = "Sur les 7 derniers jours : {done} tâche(s) terminée(s). Ouvertes : {open}, dont {overdue} en retard."
+coming = "À échéance dans les 7 prochains jours :"
+stuck = "Tâches qui n'avancent plus (rien n'a changé depuis longtemps) :"
+stuck_item = "{title} — {project} (dernier changement : {since})"
 
 [ui.appearance]
 title = "Apparence"

@@ -134,6 +134,14 @@ MIGRATIONS: tuple[str, ...] = (
         UNIQUE (kind, key)
     );
     """,
+    # 8 — W3d: last change of a task (stuck tasks, reviews) and rituals already shown.
+    """
+    ALTER TABLE tasks ADD COLUMN changed_on TEXT;
+    CREATE TABLE ritual_runs (
+        kind TEXT PRIMARY KEY,
+        shown_on TEXT NOT NULL
+    );
+    """,
 )
 
 

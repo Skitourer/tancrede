@@ -35,13 +35,17 @@ class WorkloadService:
     def today(self) -> date:
         return self._today()
 
-    def assess(self) -> Workload:
-        items = [
+    def items(self) -> list[TaskItem]:
+        """Tasks of active projects, done ones included."""
+        return [
             TaskItem(task, project.title)
             for project in self._projects.list_projects()
             if project.status is ProjectStatus.ACTIVE
             for task in self._projects.list_tasks(project.id)
         ]
+
+    def assess(self, items: list[TaskItem] | None = None) -> Workload:
+        items = self.items() if items is None else items
         pending = len(self._proposals.list(ProposalState.PENDING))
         workload = assess(items, self._today(), pending)
         if self.calendar is None:

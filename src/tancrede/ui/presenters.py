@@ -13,7 +13,8 @@ from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
 from tancrede.domain.personality import Dimension, PersonalityProfile
 from tancrede.domain.projects import Project, Task
 from tancrede.domain.proposals import NEW_PROJECT, ActionKind, Proposal, target_id
-from tancrede.domain.workload import Workload
+from tancrede.domain.rituals import Ritual, RitualKind
+from tancrede.domain.workload import Priority, TaskItem, Workload
 from tancrede.i18n import t
 from tancrede.persistence.personality_repository import PersonalityVersion
 from tancrede.services.agent_service import AgentReply, Card, CardKind
@@ -162,6 +163,76 @@ def _events_html(workload: Workload) -> str:
     return f"<p>{escape(t('ui.brief.events', count=len(workload.events)))}</p><ul>{items}</ul>"
 
 
+def priority_line(priority: Priority) -> str:
+    when = t("ui.brief.due", day=day(priority.due)) if priority.due else ""
+    urgency = t(f"ui.brief.urgency_{priority.urgency.name.lower()}")
+    return t(
+        "ui.brief.item",
+        title=priority.item.task.title,
+        project=priority.item.project,
+        urgency=urgency,
+        due=when,
+    )
+
+
+def _task_line(item: TaskItem) -> str:
+    return t("ui.ritual.task", title=item.task.title, project=item.project)
+
+
+def _stuck_line(item: TaskItem) -> str:
+    since = date.fromisoformat(item.task.changed) if item.task.changed else None
+    when = day(since) if since else "?"
+    return t("ui.ritual.stuck_item", title=item.task.title, project=item.project, since=when)
+
+
+def _section(title: str, lines: list[str], ordered: bool = False) -> str:
+    if not lines:
+        return ""
+    tag = "ol" if ordered else "ul"
+    items = "".join(f"<li>{escape(line)}</li>" for line in lines)
+    return f"<p>{escape(title)}</p><{tag}>{items}</{tag}>"
+
+
+def ritual_html(ritual: Ritual, advice: str = "") -> str:
+    """Morning plan, evening review or weekly review (SPEC §14)."""
+    workload = ritual.workload
+    title = t(f"ui.ritual.{ritual.kind.value}_title", day=day(workload.today))
+    parts = [f"<h3>{escape(title)}</h3>"]
+    match ritual.kind:
+        case RitualKind.MORNING:
+            parts.append(_events_html(workload))
+            if not workload.open_tasks:
+                parts.append(_paragraph(t("ui.brief.empty")))
+            if workload.overloaded:
+                parts.append(f"<p><b>{escape(t('ui.brief.overloaded'))}</b></p>")
+            focus = [priority_line(p) for p in ritual.focus]
+            parts.append(_section(t("ui.ritual.focus"), focus, ordered=True))
+        case RitualKind.EVENING:
+            parts.append(_paragraph(t("ui.ritual.done_today", count=len(ritual.done))))
+            parts.append(_section(t("ui.ritual.done_list"), [_task_line(i) for i in ritual.done]))
+            carry = [priority_line(p) for p in ritual.carry_over]
+            parts.append(_section(t("ui.ritual.carry_over"), carry))
+            if not carry:
+                parts.append(_paragraph(t("ui.ritual.nothing_left")))
+        case RitualKind.WEEKLY:
+            counts = t(
+                "ui.ritual.week_counts",
+                done=len(ritual.done),
+                open=workload.open_tasks,
+                overdue=workload.overdue,
+            )
+            parts.append(_paragraph(counts))
+            if workload.overloaded:
+                parts.append(f"<p><b>{escape(t('ui.brief.overloaded'))}</b></p>")
+            coming = [priority_line(p) for p in ritual.coming]
+            parts.append(_section(t("ui.ritual.coming"), coming))
+    parts.append(_section(t("ui.ritual.stuck"), [_stuck_line(i) for i in ritual.stuck]))
+    if advice:
+        body = escape(advice).replace("\n", "<br>")
+        parts.append(f"<p><i>{escape(t('ui.brief.advice'))}</i> {body}</p>")
+    return "".join(p for p in parts if p)
+
+
 def brief_html(workload: Workload, advice: str = "") -> str:
     """Daily brief: events, counts, overload alert, first priorities, optional advice."""
     parts = [f"<h3>{escape(t('ui.brief.title', day=day(workload.today)))}</h3>"]
@@ -180,17 +251,7 @@ def brief_html(workload: Workload, advice: str = "") -> str:
         if workload.overloaded:
             parts.append(f"<p><b>{escape(t('ui.brief.overloaded'))}</b></p>")
         parts.append(f"<p>{escape(t('ui.brief.priorities'))}</p><ol>")
-        for priority in workload.priorities[:BRIEF_TASKS]:
-            when = t("ui.brief.due", day=day(priority.due)) if priority.due else ""
-            urgency = t(f"ui.brief.urgency_{priority.urgency.name.lower()}")
-            item = t(
-                "ui.brief.item",
-                title=priority.item.task.title,
-                project=priority.item.project,
-                urgency=urgency,
-                due=when,
-            )
-            parts.append(f"<li>{escape(item)}</li>")
+        parts += [f"<li>{escape(priority_line(p))}</li>" for p in workload.priorities[:BRIEF_TASKS]]
         parts.append("</ol>")
     if workload.pending_proposals:
         parts.append(_paragraph(t("ui.brief.pending", count=workload.pending_proposals)))
@@ -216,6 +277,9 @@ def reply_html(reply: Reply) -> str:
         case ReplyKind.BRIEF:
             assert reply.workload is not None
             return brief_html(reply.workload, reply.text)
+        case ReplyKind.RITUAL:
+            assert reply.ritual is not None
+            return ritual_html(reply.ritual, reply.text)
 
 
 def model_text_html(text: str) -> str:

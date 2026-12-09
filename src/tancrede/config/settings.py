@@ -54,6 +54,14 @@ class TasksConfig(_Strict):
     tame_home: Path | None = None  # sets TAME_HOME; default: TAME's own data folder
 
 
+class RitualsConfig(_Strict):
+    """Rituals shown when the window opens (SPEC §14); always available as commands."""
+
+    morning: bool = True
+    evening: bool = True
+    weekly: bool = True
+
+
 class OutlookConfig(_Strict):
     """Read-only access to the local classic Outlook on Windows (SPEC §17); off by default."""
 
@@ -79,6 +87,7 @@ class Settings(_Strict):
     eval_journal: bool = False
     tasks: TasksConfig = Field(default_factory=TasksConfig)
     outlook: OutlookConfig = Field(default_factory=OutlookConfig)
+    rituals: RitualsConfig = Field(default_factory=RitualsConfig)
     language: Literal["auto", "fr", "en"] = "auto"  # "auto": the system language
 
     @model_validator(mode="after")

@@ -33,6 +33,7 @@ from tancrede.config.profiles import (
 )
 from tancrede.config.settings import Settings, load_settings
 from tancrede.domain.errors import ConfigError
+from tancrede.domain.rituals import RitualKind
 from tancrede.i18n import t
 from tancrede.models import ModelRouter
 from tancrede.models.eval_recorder import JournalRecorder
@@ -48,6 +49,7 @@ from tancrede.persistence.personality_repository import PersonalityRepository
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.persistence.pseudonym_repository import PseudonymRepository
+from tancrede.persistence.ritual_repository import RitualRepository
 from tancrede.persistence.tame_link_repository import TameLinkRepository
 from tancrede.persistence.task_store import TaskStore
 from tancrede.policy.allowed_folders import AllowedFolders
@@ -63,6 +65,7 @@ from tancrede.services.index_service import IndexService
 from tancrede.services.note_service import NoteService
 from tancrede.services.project_service import ProjectService
 from tancrede.services.proposal_service import ProposalService
+from tancrede.services.ritual_service import RitualService
 from tancrede.services.search_service import SearchService
 from tancrede.services.workload_service import WorkloadService
 
@@ -230,8 +233,12 @@ def _wire(
     calendar = CalendarService(outlook, classifier) if outlook is not None else None
     workload = WorkloadService(project_repository, proposal_repository, calendar=calendar)
     conversation = ConversationService(search, router)
+    enabled = frozenset(
+        kind for kind in RitualKind if getattr(settings.rituals, kind.value)
+    )  # config keys are the ritual kinds
+    rituals = RitualService(workload, RitualRepository(database), enabled)
     assistant = AssistantService(
-        conversation, notes, projects, proposals, workload, classifier, router
+        conversation, notes, projects, proposals, workload, classifier, router, rituals
     )
     agent = AgentService(
         router=router,

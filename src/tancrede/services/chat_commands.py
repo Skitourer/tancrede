@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from tancrede.domain.personality import HUMOUR_MAX, LEVELS, PRESETS, Dimension
+from tancrede.domain.rituals import RitualKind
 from tancrede.domain.text import normalize
 from tancrede.i18n import t
 
@@ -28,6 +29,7 @@ class CommandKind(StrEnum):
     NEW = "new"
     CLEAR = "clear"
     FORGET = "forget"
+    RITUAL = "ritual"  # morning plan, evening review, weekly review
     INVALID = "invalid"  # message key in `error`, details in `params`
 
 
@@ -37,6 +39,7 @@ class Command:
     dimension: Dimension | None = None
     value: str | int | None = None
     preset: str | None = None
+    ritual: RitualKind | None = None
     error: str = ""
     params: tuple[tuple[str, str], ...] = ()
 
@@ -142,6 +145,9 @@ def parse_command(message: str) -> Command | None:
         return Command(CommandKind.CLEAR)
     if _is(name, "commands.names.forget"):
         return Command(CommandKind.FORGET)
+    for kind in RitualKind:
+        if _is(name, f"commands.names.{kind.value}"):
+            return Command(CommandKind.RITUAL, ritual=kind)
     return Command(CommandKind.INVALID, error="commands.unknown", params=(("word", name),))
 
 
@@ -164,6 +170,9 @@ SIMPLE_COMMANDS = (
     ("clear", ""),
     ("new", ""),
     ("forget", ""),
+    ("morning", ""),
+    ("evening", ""),
+    ("weekly", ""),
     ("personality", ""),
     ("personality", "preset"),
     ("personality", "neutral"),
