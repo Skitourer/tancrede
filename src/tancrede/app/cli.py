@@ -114,9 +114,9 @@ def _ask(ctx: AppContext, question: str) -> int:
     return 0
 
 
-def confirm_in_terminal(prompt: ModePrompt) -> bool:
+def confirm_in_terminal(prompt: ModePrompt, destinations: str) -> bool:
     """Blocking mode question (T-MODE-05/06); refused when nobody can answer."""
-    print(t(f"mode.{prompt.value}"))
+    print(t(f"mode.{prompt.value}", destinations=destinations))
     if not sys.stdin.isatty():
         print(t("mode.non_interactive"))
         return False

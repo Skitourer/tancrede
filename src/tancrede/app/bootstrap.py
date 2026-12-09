@@ -10,6 +10,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from tancrede.adapters.sources import LocalFolderRepository
+from tancrede.app.destinations import (
+    ConfirmOpen,
+    Destination,
+    destinations_text,
+    model_destinations,
+    refuse_open,
+)
 from tancrede.app.logging_setup import configure_logging
 from tancrede.config.profiles import (
     Profile,
@@ -38,7 +45,7 @@ from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.policy.allowed_folders import AllowedFolders
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.policy.mode_guard import ModeGuard, check_settings
-from tancrede.policy.mode_switch import ConfirmMode, refuse, resolve_mode
+from tancrede.policy.mode_switch import ModePrompt, resolve_mode
 from tancrede.services.agent_service import AgentService
 from tancrede.services.assistant_service import AssistantService
 from tancrede.services.conversation_service import ConversationService
@@ -69,6 +76,7 @@ class AppContext:
     assistant: AssistantService
     agent: AgentService
     mode_overridden: bool  # configured `open` not confirmed: running in `enclave`
+    destinations: tuple[Destination, ...]  # configured models and their addresses
 
     @property
     def mode(self) -> str:
@@ -96,7 +104,7 @@ def bootstrap(
     *,
     environ: Mapping[str, str] = os.environ,
     config_path: Path | None = None,
-    confirm_mode: ConfirmMode = refuse,
+    confirm_mode: ConfirmOpen = refuse_open,
 ) -> AppContext:
     """`confirm_mode` answers the blocking mode questions (T-MODE-05/06); default: no."""
     repo = repo_root()
@@ -123,10 +131,16 @@ def _wire(
     paths: ProfilePaths,
     configured: Settings,
     database: sqlite3.Connection,
-    confirm_mode: ConfirmMode,
+    confirm_mode: ConfirmOpen,
 ) -> AppContext:
     modes = ModeRepository(database)
-    resolution = resolve_mode(configured.mode, modes.current(), confirm_mode)
+    destinations = model_destinations(configured)
+    text = destinations_text(destinations)
+
+    def confirm(prompt: ModePrompt) -> bool:
+        return confirm_mode(prompt, text)
+
+    resolution = resolve_mode(configured.mode, modes.current(), confirm)
     settings = configured.model_copy(update={"mode": resolution.effective})
     check_settings(settings)  # T-MODE-03 again: open refused may fall back to enclave
 
@@ -194,4 +208,5 @@ def _wire(
         assistant=assistant,
         agent=agent,
         mode_overridden=resolution.effective != configured.mode,
+        destinations=destinations,
     )

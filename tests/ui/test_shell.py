@@ -41,7 +41,7 @@ def test_t_mode_05_indicator_visible_on_every_view(tmp_path: Path, qtbot: QtBot)
     home = tmp_path / "home"
     write_config(home, mode="open")
 
-    def acknowledge(prompt: ModePrompt) -> bool:
+    def acknowledge(prompt: ModePrompt, destinations: str) -> bool:
         return prompt is ModePrompt.FIRST_LAUNCH_OPEN
 
     ctx = open_app(home, acknowledge)
@@ -53,7 +53,9 @@ def test_t_mode_05_indicator_visible_on_every_view(tmp_path: Path, qtbot: QtBot)
             window.show_view(index)
             assert window.stack.currentIndex() == index
             assert window.mode_indicator.isVisible()
-            assert window.mode_indicator.text() == t("mode.indicator_open")
+            assert window.mode_indicator.text() == t(
+                "mode.indicator_open", models=t("mode.server_model")
+            )
     finally:
         ctx.close()
 

@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from tancrede.app.bootstrap import AppContext, bootstrap
+from tancrede.app.destinations import ConfirmOpen, refuse_open
 from tancrede.config.profiles import Profile
-from tancrede.policy.mode_switch import ConfirmMode, refuse
 from tests.conftest import SYNTHETIC
 
 LABELS = (
@@ -23,5 +23,5 @@ def write_config(home: Path, mode: str = "enclave", gateways: str = MOCK) -> Non
     (home / "config.toml").write_text(body, encoding="utf-8")
 
 
-def open_app(home: Path, confirm: ConfirmMode = refuse) -> AppContext:
+def open_app(home: Path, confirm: ConfirmOpen = refuse_open) -> AppContext:
     return bootstrap(Profile.REAL, environ={"TANCREDE_HOME": str(home)}, confirm_mode=confirm)

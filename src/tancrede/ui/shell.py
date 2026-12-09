@@ -51,7 +51,7 @@ class DesktopShell(QMainWindow):
         self.setCentralWidget(self.stack)
         self._build_menus()
 
-        self.mode_indicator = ModeIndicator(ctx.mode, ctx.mode_overridden)
+        self.mode_indicator = ModeIndicator(ctx.mode, ctx.mode_overridden, ctx.destinations)
         self.statusBar().addPermanentWidget(self.mode_indicator)
         if not ctx.router.available:
             self.statusBar().addWidget(QLabel(t("mode.no_model")))

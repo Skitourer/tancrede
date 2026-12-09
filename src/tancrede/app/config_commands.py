@@ -21,6 +21,7 @@ from typing import Protocol
 from urllib.parse import urlsplit
 
 from tancrede.app.bootstrap import bootstrap, load_profile_settings
+from tancrede.app.destinations import ConfirmOpen, destination, destinations_text
 from tancrede.app.gateway_check import check_gateways
 from tancrede.config.profiles import (
     Profile,
@@ -39,7 +40,6 @@ from tancrede.models import list_models
 from tancrede.persistence.database import open_database
 from tancrede.persistence.mode_repository import ModeRepository
 from tancrede.policy.mode_guard import check_settings
-from tancrede.policy.mode_switch import ConfirmMode
 from tancrede.policy.network import is_loopback
 
 YES_ANSWERS = frozenset({"oui", "o", "yes", "y"})
@@ -94,7 +94,7 @@ def run_config(
     profile: Profile,
     environ: Mapping[str, str],
     console: Console,
-    confirm_mode: ConfirmMode,
+    confirm_mode: ConfirmOpen,
     lister: ModelLister = _list_models,
 ) -> int:
     repo = repo_root()
@@ -133,7 +133,7 @@ def _check(
     config_path: Path | None,
     gateway: str | None,
     console: Console,
-    confirm_mode: ConfirmMode,
+    confirm_mode: ConfirmOpen,
 ) -> int:
     ctx = bootstrap(profile, environ=environ, config_path=config_path, confirm_mode=confirm_mode)
     try:
@@ -269,8 +269,19 @@ def init_config(
     console.say(t("config.init.intro", path=target))
     mode = _ask_mode(console)
     folders = _ask_folders(console)
-    base_url, hosts, api_key, names = _ask_server(console, mode, lister)
-    model = _ask_model(console, names)
+    while True:
+        base_url, hosts, api_key, names = _ask_server(console, mode, lister)
+        model = _ask_model(console, names)
+        if mode == "enclave" or _confirm_open(console, base_url, model):
+            break
+        # Open mode refused: enclave mode, so a remote server must be allowed (SPEC §4).
+        mode = "enclave"
+        host = urlsplit(base_url).hostname or ""
+        if is_loopback(host):
+            break
+        if _yes(console, t("config.init.allow_host", host=host)):
+            hosts = [host.lower()]
+            break
     labels = _ask_labels(console, mode)
     text = render_config(
         ConfigAnswers(
@@ -312,12 +323,18 @@ def _yes(console: Console, question: str) -> bool:
 
 
 def _ask_mode(console: Console) -> Mode:
+    """Open mode is confirmed later, once the model and its address are known."""
     answer = console.ask(t("config.init.mode"), "enclave").lower()
     if answer in OPEN_ANSWERS:
-        console.say(t("mode.first_launch_open"))
-        if _yes(console, t("config.init.confirm_open")):
-            return "open"
+        console.say(t("config.init.open_later"))
+        return "open"
     return "enclave"
+
+
+def _confirm_open(console: Console, base_url: str, model: str) -> bool:
+    target = destination(base_url, model, "openai")
+    console.say(t("mode.first_launch_open", destinations=destinations_text([target])))
+    return _yes(console, t("config.init.confirm_open"))
 
 
 def _ask_folders(console: Console) -> list[Path]:
