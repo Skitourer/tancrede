@@ -30,6 +30,13 @@ model = "llama3.1:8b"
 # Certificates are checked against the system trust store (company authorities included).
 # ca_bundle = '/path/to/company-ca.pem'   # only if the authority is not in the system store
 
+# Where tasks live: "tancrede" (its own database, default) or "tame", your TAME task list,
+# read and changed through the `tk` command (SPEC §16). Changes still need your confirmation.
+[tasks]
+store = "tancrede"
+# tame_command = "tk"            # full path if the desktop app does not find it in PATH
+# tame_home = '/path/to/tame'    # optional: another TAME list (sets TAME_HOME)
+
 [enclave]
 # Hosts reachable besides localhost, and plugins allowed to load.
 allowed_hosts = []

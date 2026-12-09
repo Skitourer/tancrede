@@ -43,6 +43,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "pytest-qt>=4.5.0",
     "ruff>=0.8",
+    "tame-tasks>=0.4",
 ]
 
 [tool.hatch.build.targets.wheel]

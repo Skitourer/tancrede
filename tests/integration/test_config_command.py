@@ -58,6 +58,7 @@ def _no_models(_url: str, _key: str | None) -> list[str]:
 def _run(argv: list[str], env: dict[str, str], console: ScriptedConsole, **kwargs: object) -> int:
     args = build_parser().parse_args(argv)
     profile = Profile(args.profile or "real")
+    kwargs.setdefault("tame_finder", lambda: None)
     return run_config(args, profile, env, console, refuse_open, **kwargs)  # type: ignore[arg-type]
 
 

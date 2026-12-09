@@ -103,7 +103,7 @@ class ActionCard(QFrame):
 
     def _decide(self, accept: bool) -> None:
         decision = self._agent.decide(self.card, accept)
-        self.status.setText(t(decision.status))
+        self.status.setText(t(decision.status).format(**decision.params))
         self.confirm_button.setEnabled(False)
         self.reject_button.setEnabled(False)
         self.decided.emit(decision)

@@ -109,6 +109,17 @@ MIGRATIONS: tuple[str, ...] = (
         created_at TEXT NOT NULL
     );
     """,
+    # 5 — W3e: stable integer ids for TAME tasks and projects, project status (SPEC §16).
+    """
+    CREATE TABLE tame_links (
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL CHECK (kind IN ('task', 'project')),
+        key TEXT NOT NULL,
+        status TEXT,
+        stamp INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (kind, key)
+    );
+    """,
 )
 
 

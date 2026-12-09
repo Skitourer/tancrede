@@ -6,11 +6,11 @@ from tancrede.domain.projects import Project, Task
 from tancrede.domain.proposals import NEW_PROJECT
 from tancrede.domain.text import normalize
 from tancrede.i18n import t
-from tancrede.persistence.project_repository import ProjectRepository
+from tancrede.persistence.task_store import TaskStore
 
 
 class ProjectService:
-    def __init__(self, projects: ProjectRepository) -> None:
+    def __init__(self, projects: TaskStore) -> None:
         self._projects = projects
 
     def projects(self) -> list[Project]:

@@ -25,8 +25,8 @@ from tancrede.domain.proposals import (
     target_id,
 )
 from tancrede.persistence.database import transaction
-from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
+from tancrede.persistence.task_store import TaskStore
 
 log = logging.getLogger(__name__)
 
@@ -103,7 +103,7 @@ class ProposalService:
         self,
         conn: sqlite3.Connection,
         proposals: ProposalRepository,
-        projects: ProjectRepository,
+        projects: TaskStore,
     ) -> None:
         self._conn = conn
         self._proposals = proposals
@@ -126,6 +126,7 @@ class ProposalService:
         return self._require(proposal.id)
 
     def confirm(self, proposal_id: int) -> Confirmation:
+        self._projects.refresh()  # an external store may have changed since the proposal
         with transaction(self._conn):
             proposal = self._pending(proposal_id)
             current = self.target_version(proposal.target)
