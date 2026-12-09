@@ -142,6 +142,13 @@ MIGRATIONS: tuple[str, ...] = (
         shown_on TEXT NOT NULL
     );
     """,
+    # 9 — W3d: optional energy check-in, one per day, kept locally (T-ENERGY-01).
+    """
+    CREATE TABLE energy_checkins (
+        day TEXT PRIMARY KEY,
+        level TEXT NOT NULL CHECK (level IN ('low', 'normal', 'high'))
+    );
+    """,
 )
 
 

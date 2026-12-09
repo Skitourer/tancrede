@@ -260,6 +260,7 @@ note_saved = "Note enregistrée."
 failed = "Rien n'a été appliqué : {message}"
 
 [commands]
+bad_energy = "Indiquez votre énergie : /energie basse, /energie normale ou /energie haute."
 help = """## Commandes directes (sans passer par le modèle)
 • `/perso` : afficher la personnalité de Tancrède
 • `/perso <dimension> <valeur>` : changer une dimension, par ex. `/perso humour 2`, `/perso tutoiement vous`, `/perso concision bref`
@@ -267,6 +268,7 @@ help = """## Commandes directes (sans passer par le modèle)
 • `/perso neutre`, `/perso défaut` : revenir au profil neutre ou aux valeurs par défaut
 • `/perso off`, `/perso on` : désactiver ou réactiver le style (les garde-fous restent actifs)
 • `/perso annuler`, `/perso historique` : revenir à la version précédente, voir les dernières versions
+• `/energie basse | normale | haute` : votre énergie du jour (si activé), le plan du matin s'adapte
 • `/matin`, `/soir`, `/semaine` : plan du matin, bilan du soir, revue de la semaine (proposés aussi à l'ouverture)
 • `/effacer` : vider l'écran ; la conversation continue et je m'en souviens
 • `/nouvelle` : commencer une nouvelle conversation (je repars de zéro, l'ancienne reste enregistrée)
@@ -291,6 +293,9 @@ bad_preset = "Profil inconnu. Profils possibles : {names}."
 off_state = "Style désactivé"
 
 [commands.suggest]
+energy_low = "énergie basse aujourd'hui : une seule priorité"
+energy_normal = "énergie normale : trois priorités"
+energy_high = "énergie haute : cinq priorités"
 morning = "plan du matin : priorités du jour et tâches bloquées"
 evening = "bilan du soir : fait aujourd'hui, reste ouvert"
 weekly = "revue de la semaine"
@@ -310,6 +315,7 @@ apply_preset = "appliquer ce profil"
 set_dimension = "régler : {dimension}"
 
 [commands.names]
+energy = "energie énergie energy"
 morning = "matin morning"
 evening = "soir evening"
 weekly = "semaine week weekly"
@@ -318,6 +324,11 @@ personality = "perso personnalite personality style"
 new = "nouvelle nouveau new"
 clear = "effacer clear cls"
 forget = "oublier forget"
+
+[commands.energy]
+low = "basse bas faible low"
+normal = "normale normal moyenne"
+high = "haute haut forte high"
 
 [commands.sources]
 command = "commande"
@@ -483,6 +494,10 @@ private_event = "(privé)"
 calendar_unavailable = "Agenda Outlook indisponible pour le moment : Outlook est-il ouvert ?"
 
 [ui.ritual]
+ask_energy = "Comment est votre énergie ce matin ? Répondez /energie basse, normale ou haute : j'adapte la liste."
+energy_low = "Énergie basse : une seule chose à la fois, le reste peut attendre."
+energy_normal = "Énergie normale."
+energy_high = "Belle énergie : quelques priorités de plus."
 morning_title = "Plan du matin — {day}"
 evening_title = "Bilan du soir — {day}"
 weekly_title = "Revue de la semaine — {day}"

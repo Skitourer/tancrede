@@ -20,7 +20,7 @@ from tancrede.domain.intents import Intent, IntentKind, detect_intent
 from tancrede.domain.notes import Note
 from tancrede.domain.projects import TaskStatus
 from tancrede.domain.proposals import NEW_PROJECT, Action, ActionKind, Proposal
-from tancrede.domain.rituals import Ritual, RitualKind
+from tancrede.domain.rituals import Energy, Ritual, RitualKind
 from tancrede.domain.task_kind import TaskKind
 from tancrede.domain.text import normalize
 from tancrede.domain.workload import Workload
@@ -117,6 +117,13 @@ class AssistantService:
         if ritual is not None:
             return Reply(ReplyKind.RITUAL, workload=ritual.workload, ritual=ritual)
         return Reply(ReplyKind.BRIEF, workload=self._workload.assess())
+
+    def check_in(self, level: Energy) -> Reply:
+        """Energy check-in (T-ENERGY-01): recorded, then the morning plan again."""
+        if self._rituals is None:
+            return Reply(ReplyKind.BRIEF, workload=self._workload.assess())
+        ritual = self._rituals.check_in(level)
+        return Reply(ReplyKind.RITUAL, workload=ritual.workload, ritual=ritual)
 
     def ritual(self, kind: RitualKind) -> Reply:
         """A ritual asked by command, whatever the time (T-RITUAL-03)."""

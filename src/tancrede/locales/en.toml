@@ -260,6 +260,7 @@ note_saved = "Note saved."
 failed = "Nothing was applied: {message}"
 
 [commands]
+bad_energy = "Give your energy: /energy low, /energy normal or /energy high."
 help = """## Direct commands (without the model)
 • `/style`: show Tancrède's personality
 • `/style <dimension> <value>`: change one dimension, e.g. `/style humour 2`, `/style concision brief`, `/style warmth warm`
@@ -267,6 +268,7 @@ help = """## Direct commands (without the model)
 • `/style neutral`, `/style default`: back to the neutral profile or to the default values
 • `/style off`, `/style on`: turn the style off or on (the guardrails stay active)
 • `/style undo`, `/style history`: back to the previous version, see the latest versions
+• `/energy low | normal | high`: today's energy (when enabled), the morning plan adapts
 • `/morning`, `/evening`, `/week`: morning plan, evening review, weekly review (also offered when the window opens)
 • `/clear`: clear the screen; the conversation goes on and I remember it
 • `/new`: start a new conversation (I start from scratch, the previous one stays stored)
@@ -291,6 +293,9 @@ bad_preset = "Unknown preset. Possible presets: {names}."
 off_state = "Style off"
 
 [commands.suggest]
+energy_low = "low energy today: one priority"
+energy_normal = "normal energy: three priorities"
+energy_high = "high energy: five priorities"
 morning = "morning plan: today's priorities and stuck tasks"
 evening = "evening review: done today, still open"
 weekly = "weekly review"
@@ -310,6 +315,7 @@ apply_preset = "apply this preset"
 set_dimension = "set: {dimension}"
 
 [commands.names]
+energy = "energy energie énergie"
 morning = "morning matin"
 evening = "evening soir"
 weekly = "week weekly semaine"
@@ -318,6 +324,11 @@ personality = "style perso personality personnalite"
 new = "new nouvelle nouveau"
 clear = "clear effacer cls"
 forget = "forget oublier"
+
+[commands.energy]
+low = "low basse faible"
+normal = "normal normale"
+high = "high haute"
 
 [commands.sources]
 command = "command"
@@ -483,6 +494,10 @@ private_event = "(private)"
 calendar_unavailable = "Outlook calendar unavailable right now: is Outlook open?"
 
 [ui.ritual]
+ask_energy = "How is your energy this morning? Answer /energy low, normal or high: I will adapt the list."
+energy_low = "Low energy: one thing at a time, the rest can wait."
+energy_normal = "Normal energy."
+energy_high = "Good energy: a few more priorities."
 morning_title = "Morning plan — {day}"
 evening_title = "Evening review — {day}"
 weekly_title = "Weekly review — {day}"

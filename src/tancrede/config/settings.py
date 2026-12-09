@@ -60,6 +60,7 @@ class RitualsConfig(_Strict):
     morning: bool = True
     evening: bool = True
     weekly: bool = True
+    energy: bool = False  # optional check-in in the morning plan (T-ENERGY-01)
 
 
 class OutlookConfig(_Strict):
