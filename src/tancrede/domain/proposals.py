@@ -1,8 +1,10 @@
 """Action proposals (SPEC §2 item 7, R3, R6).
 
 The set of actions is closed: there is no action that sends email, sends
-invitations or deletes anything. An action is applied only after the user
-confirms it and the target version is checked again.
+invitations or deletes anything. Outlook actions stay inside the mailbox and can be
+undone (issue #37): read state, move (never to Deleted Items), draft (never sent),
+appointment without attendees. An action is applied only after the user confirms it
+and the target version is checked again.
 """
 
 from __future__ import annotations
@@ -17,6 +19,15 @@ class ActionKind(StrEnum):
     SET_PROJECT_STATUS = "set_project_status"
     ADD_TASK = "add_task"
     SET_TASK = "set_task"
+    MAIL_READ = "mail_read"  # mark an email as read or unread
+    MAIL_MOVE = "mail_move"  # move an email to another Outlook folder
+    MAIL_DRAFT = "mail_draft"  # draft saved in Drafts, never sent
+    APPOINTMENT = "appointment"  # personal appointment, no attendees
+
+
+OUTLOOK_ACTIONS = frozenset(
+    {ActionKind.MAIL_READ, ActionKind.MAIL_MOVE, ActionKind.MAIL_DRAFT, ActionKind.APPOINTMENT}
+)
 
 
 class ProposalState(StrEnum):
@@ -27,6 +38,9 @@ class ProposalState(StrEnum):
 
 
 NEW_PROJECT = "project:new"
+MAIL_TARGET = "mail:"  # followed by the email's short id (the `#…` of its source name)
+NEW_MAIL = "mail:new"
+NEW_APPOINTMENT = "calendar:new"
 
 
 @dataclass(frozen=True)
@@ -38,7 +52,7 @@ class Action:
 @dataclass(frozen=True)
 class Proposal:
     id: int
-    target: str  # "project:new", "project:<id>" or "task:<id>"
+    target: str  # "project:new", "project:<id>", "task:<id>", "mail:<id>", "mail:new"…
     target_version: int
     action: Action
     state: ProposalState

@@ -17,6 +17,7 @@ from tancrede.domain.calendar import CalendarEvent
 from tancrede.domain.errors import SourceUnavailable, TaskStoreError
 from tancrede.domain.evidence import Evidence
 from tancrede.domain.projects import ProjectStatus, TaskStatus
+from tancrede.domain.proposals import ActionKind
 from tancrede.domain.workload import Workload
 from tancrede.services.evidence_service import build_evidence
 from tancrede.services.project_service import ProjectService
@@ -106,6 +107,33 @@ TOOLS: dict[str, Tool] = {
             {"dimension": str, "value": str},
         ),
         Tool(
+            "propose_mail_read",
+            ToolKind.PROPOSE,
+            "card to mark an email read or unread; mail = its source name or #id",
+            {"mail": str, "state": str},
+        ),
+        Tool(
+            "propose_mail_move",
+            ToolKind.PROPOSE,
+            "card to move an email to an Outlook folder (never Deleted Items)",
+            {"mail": str, "folder": str},
+        ),
+        Tool(
+            "propose_draft",
+            ToolKind.PROPOSE,
+            "card to save a draft in Outlook, never sent; mode new|reply|reply_all|forward, "
+            "mail = the email answered or forwarded, to/cc = addresses separated by ;",
+            {"body": str},
+            {"mode": str, "mail": str, "to": str, "cc": str, "subject": str},
+        ),
+        Tool(
+            "propose_appointment",
+            ToolKind.PROPOSE,
+            "card to add a personal appointment without attendees; start = YYYY-MM-DDTHH:MM",
+            {"title": str, "start": str},
+            {"minutes": int, "location": str},
+        ),
+        Tool(
             "propose_style",
             ToolKind.PROPOSE,
             "card with a style hypothesis drawn from the person's own messages",
@@ -138,12 +166,22 @@ def _coerce(value: object, expected: type) -> object | None:
 
 CALENDAR_TOOLS = frozenset({"list_events"})
 STYLE_TOOLS = frozenset({"propose_style"})
+# Outlook action tools, offered only for the actions enabled in `outlook.actions` (#37).
+MAIL_TOOLS: dict[str, ActionKind] = {
+    "propose_mail_read": ActionKind.MAIL_READ,
+    "propose_mail_move": ActionKind.MAIL_MOVE,
+    "propose_draft": ActionKind.MAIL_DRAFT,
+    "propose_appointment": ActionKind.APPOINTMENT,
+}
 
 
-def available_tools(*, calendar: bool, style: bool = False) -> dict[str, Tool]:
+def available_tools(
+    *, calendar: bool, style: bool = False, mail: frozenset[ActionKind] = frozenset()
+) -> dict[str, Tool]:
     """Tools offered to the model: calendar tools only when a calendar is connected, style
-    hypotheses only after consent (T-STYLE-01); a call to a tool not offered is dropped."""
-    hidden: set[str] = set()
+    hypotheses only after consent (T-STYLE-01), Outlook actions only when enabled (#37);
+    a call to a tool not offered is dropped."""
+    hidden = {name for name, kind in MAIL_TOOLS.items() if kind not in mail}
     if not calendar:
         hidden |= CALENDAR_TOOLS
     if not style:

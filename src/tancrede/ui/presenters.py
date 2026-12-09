@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 from html import escape
+from typing import Any
 
 from tancrede.domain.calendar import CalendarEvent
 from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
@@ -68,6 +69,43 @@ def sources_html(evidence: tuple[Evidence, ...]) -> str:
     return "".join(parts)
 
 
+def outlook_action_text(kind: ActionKind, params: dict[str, Any]) -> str:
+    """What will happen in Outlook, with every value the action uses (issue #37)."""
+    match kind:
+        case ActionKind.MAIL_READ:
+            key = "mail_read" if params["read"] else "mail_unread"
+            return t(f"ui.proposals.{key}", mail=params["mail"])
+        case ActionKind.MAIL_MOVE:
+            return t("ui.proposals.mail_move", mail=params["mail"], folder=params["folder"])
+        case ActionKind.MAIL_DRAFT:
+            return _draft_text(params)
+        case _:
+            start = datetime.fromisoformat(params["start"])
+            location = params["location"]
+            return t(
+                "ui.proposals.appointment",
+                title=params["title"],
+                day=_day_text(start.date().isoformat()),
+                time=f"{start:%H:%M}",
+                minutes=params["minutes"],
+                location=t("ui.proposals.location", location=location) if location else "",
+            )
+
+
+def _draft_text(params: dict[str, Any]) -> str:
+    lines = [t(f"ui.proposals.draft_{params['mode']}", mail=params.get("mail", ""))]
+    if params["to"]:
+        lines.append(t("ui.proposals.draft_to", addresses="; ".join(params["to"])))
+    if params["cc"]:
+        lines.append(t("ui.proposals.draft_cc", addresses="; ".join(params["cc"])))
+    if params["subject"]:
+        lines.append(t("ui.proposals.draft_subject", subject=params["subject"]))
+    lines.append(params["body"])
+    if params["unknown"]:
+        lines.append(t("ui.proposals.draft_unknown", addresses="; ".join(params["unknown"])))
+    return "\n".join(lines)
+
+
 def describe_proposal(
     proposal: Proposal,
     project_of: Callable[[int], Project | None],
@@ -109,6 +147,13 @@ def describe_proposal(
                 task=task.title if task else proposal.target,
                 changes=changes,
             )
+        case (
+            ActionKind.MAIL_READ
+            | ActionKind.MAIL_MOVE
+            | ActionKind.MAIL_DRAFT
+            | ActionKind.APPOINTMENT
+        ):
+            return outlook_action_text(proposal.action.kind, params)  # its version is a time
     if not with_version:
         return text
     return text + t("ui.proposals.version", version=proposal.target_version)

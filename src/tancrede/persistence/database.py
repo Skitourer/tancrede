@@ -168,6 +168,15 @@ MIGRATIONS: tuple[str, ...] = (
         changed_at TEXT NOT NULL
     );
     """,
+    # 12 — short id → Outlook EntryID of the indexed emails, so a confirmed action finds
+    # its email (issue #37); filled by the index, excluded emails never listed.
+    """
+    CREATE TABLE mail_items (
+        digest TEXT PRIMARY KEY,
+        entry_id TEXT NOT NULL,
+        reference TEXT NOT NULL
+    );
+    """,
 )
 
 

@@ -21,6 +21,12 @@ class PseudonymRepository:
         ).fetchone()
         return int(row["id"])
 
+    def has_key(self, kind: Kind, key: str) -> bool:
+        row = self._conn.execute(
+            "SELECT 1 FROM pseudonyms WHERE kind = ? AND key = ?", (kind, key)
+        ).fetchone()
+        return row is not None
+
     def value_of(self, kind: Kind, token_id: int) -> str | None:
         row = self._conn.execute(
             "SELECT value FROM pseudonyms WHERE kind = ? AND id = ?", (kind, token_id)

@@ -20,6 +20,7 @@ from tancrede.policy.classification import ClassificationFilter
 from tancrede.services.agent_service import AgentService
 from tancrede.services.assistant_service import AssistantService
 from tancrede.services.conversation_service import ConversationService
+from tancrede.services.proposal_service import ProposalService
 from tancrede.services.workload_service import WorkloadService
 
 TODAY = date(2027, 3, 10)
@@ -68,7 +69,9 @@ class Setup:
     agent: AgentService
 
 
-def build_agent(ctx: AppContext, model: ScriptedGateway) -> AgentService:
+def build_agent(
+    ctx: AppContext, model: ScriptedGateway, proposals: ProposalService | None = None
+) -> AgentService:
     router = ModelRouter({"scripted": model}, "scripted")
     rules = ctx.settings.classification
     classifier = ClassificationFilter(rules.excluded_labels, rules.included_labels)
@@ -90,7 +93,7 @@ def build_agent(ctx: AppContext, model: ScriptedGateway) -> AgentService:
         search=ctx.search,
         notes=ctx.notes,
         projects=ctx.projects,
-        proposals=ctx.proposals,
+        proposals=proposals or ctx.proposals,
         workload=workload,
         classifier=classifier,
         conversations=ConversationRepository(ctx.database),

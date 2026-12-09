@@ -17,7 +17,10 @@ from typing import Any
 from tancrede.domain.errors import InvalidInput, StaleVersion
 from tancrede.domain.projects import ProjectStatus, TaskStatus
 from tancrede.domain.proposals import (
+    MAIL_TARGET,
+    NEW_APPOINTMENT,
     NEW_PROJECT,
+    OUTLOOK_ACTIONS,
     Action,
     ActionKind,
     Proposal,
@@ -27,6 +30,7 @@ from tancrede.domain.proposals import (
 from tancrede.persistence.database import transaction
 from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.persistence.task_store import TaskStore
+from tancrede.services.mail_actions import MailActions
 
 log = logging.getLogger(__name__)
 
@@ -104,17 +108,23 @@ class ProposalService:
         conn: sqlite3.Connection,
         proposals: ProposalRepository,
         projects: TaskStore,
+        mail: MailActions | None = None,
     ) -> None:
         self._conn = conn
         self._proposals = proposals
         self._projects = projects
+        self._mail = mail  # Outlook actions (issue #37); None when none is enabled
+
+    @property
+    def outlook_actions(self) -> frozenset[ActionKind]:
+        return self._mail.enabled if self._mail else frozenset()
 
     def pending(self) -> list[Proposal]:
         return self._proposals.list(ProposalState.PENDING)
 
     def propose(self, target: str, action: Action) -> Proposal:
         """Record a readable proposal; nothing else changes."""
-        checked = validate(action, target)
+        checked = self._validate(action, target)
         version = self.target_version(target)
         if version is None:
             raise InvalidInput("unknown_target", target=target)
@@ -146,7 +156,16 @@ class ProposalService:
         log.info("proposal.applied", extra={"id": proposal.id})
         return Confirmation(True, self._require(proposal.id))
 
+    def _validate(self, action: Action, target: str) -> Action:
+        if action.kind in OUTLOOK_ACTIONS:
+            if self._mail is None:
+                raise InvalidInput("outlook_action_off", action=action.kind.value)
+            return self._mail.validate(action, target)
+        return validate(action, target)
+
     def target_version(self, target: str) -> int | None:
+        if target.startswith(MAIL_TARGET) or target == NEW_APPOINTMENT:
+            return self._mail.version(target) if self._mail else None
         if target == NEW_PROJECT:
             return 0
         number = target_id(target)
@@ -165,6 +184,15 @@ class ProposalService:
         target = target_id(proposal.target) or 0  # 0 for "project:new"
         version = proposal.target_version
         match proposal.action.kind:
+            case (
+                ActionKind.MAIL_READ
+                | ActionKind.MAIL_MOVE
+                | ActionKind.MAIL_DRAFT
+                | ActionKind.APPOINTMENT
+            ):
+                if self._mail is None:
+                    raise InvalidInput("outlook_action_off", action=proposal.action.kind.value)
+                self._mail.execute(proposal.action, proposal.target)
             case ActionKind.CREATE_PROJECT:
                 self._projects.create_project(params["title"])
             case ActionKind.SET_PROJECT_STATUS:

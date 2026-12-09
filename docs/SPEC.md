@@ -27,7 +27,7 @@ MVP:
 15. Appearance: colours and font chosen in the UI, stored in the profile directory.
 16. Personality (§15): versioned `PersonalityProfile` of 14 bounded dimensions turned into prompt instructions by code; changed by chat command, confirmed card or the settings screen.
 17. Task store (§16): tasks kept in Tancrède's database, or in the person's TAME task list (`tk`) when configured; same cards, same confirmation.
-18. Outlook connector (§17), Windows only, off by default: emails of the local classic Outlook indexed like documents, today's events in the daily brief, coming events as an agent read tool; read only.
+18. Outlook connector (§17), Windows only, off by default: emails of the local classic Outlook indexed like documents, today's events in the daily brief, coming events as an agent read tool; optional reversible actions (read state, move, draft, personal appointment), each confirmed on a card (§17).
 
 Out of MVP, do not build unless asked: per-task routing to several providers, calendar-aware planning, assisted archiving, Markdown/JSON export, dictation and screenshots, quick palette, drag-and-drop, natural-language settings, active-context indicator, macOS support; then V2 (handwriting, semantic search, multi-device…).
 
@@ -329,10 +329,10 @@ Mapping:
 
 Classification (§5) applies to TAME tasks like to any other: titles carrying an excluded label never reach the model. Tancrède never deletes a TAME task, nor calls `purge`, `undo`, `import` or `config`.
 
-## 17. Outlook connector (read)
+## 17. Outlook connector
 For the person's classic Outlook (tested target: Outlook 2024 LTSC) on Windows. Fully local: Tancrède drives the Outlook installed on the computer through COM automation (`pywin32`), like a macro; no add-in, no Graph API, no Exchange Web Services, no server installed or contacted by Tancrède. The new Outlook (no COM) is not supported.
 
-Read only: properties are read, nothing is sent, moved, flagged, marked as read or deleted (§2 prohibitions).
+Read by default: properties are read; writing only through the reversible actions below, never sending, deleting or inviting (§2 prohibitions).
 
 Configuration (`config.toml`, section `[outlook]`):
 
@@ -344,6 +344,14 @@ Configuration (`config.toml`, section `[outlook]`):
 | `mail_max_items` | `2000` | cap on the emails read per refresh |
 | `calendar_days` | `7` | default span of the agent's `list_events` tool |
 | `skip_private` | `true` | Private and Confidential items: emails skipped, events reduced to their times |
+| `actions` | `[]` | reversible actions Tancrède may propose: `read_state`, `move`, `draft`, `appointment` |
+
+Reversible actions (issue #37), off until listed in `actions`; the matching agent tools are offered only then. Each is a proposal card (R3, R6) confirmed by the person; just before execution the email's last change time is read again in Outlook and any change makes a new proposal:
+- `read_state`: mark an email read or unread;
+- `move`: move an email to another folder; Deleted Items is refused by name and by comparing the real folder;
+- `draft`: new message, reply, reply all or forward saved in Drafts, never sent (no code path calls `Send`); a reply keeps the email's own recipients; an address never seen in an email or a conversation so far is flagged on the card;
+- `appointment`: personal appointment (title, start, duration, place) without attendees, so no invitation can leave.
+Emails are designated by the short id at the end of their source name (`#ab12cd34`); a table of the profile database maps it to the Outlook EntryID for the emails in the index only, so an email excluded by classification can never be acted upon. Card arguments go through the classification filter. Log: action kind and count, never content or address.
 
 Emails:
 - read by `tancrede index`, newest first, until the window or the cap;
