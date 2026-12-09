@@ -77,15 +77,15 @@ def parse_settings(data: dict[str, Any]) -> Settings:
         details = "; ".join(
             f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}" for err in exc.errors()
         )
-        raise ConfigError(f"invalid configuration ({details})") from None
+        raise ConfigError("config_invalid", details=details) from None
 
 
 def load_settings(path: Path) -> Settings:
     if not path.is_file():
-        raise ConfigError(f"configuration file not found: {path}")
+        raise ConfigError("config_missing", path=path)
     try:
         with path.open("rb") as fh:
             data = tomllib.load(fh)
     except tomllib.TOMLDecodeError as exc:
-        raise ConfigError(f"configuration file is not valid TOML: {path} ({exc})") from None
+        raise ConfigError("config_bad_toml", path=path, details=exc) from None
     return parse_settings(data)

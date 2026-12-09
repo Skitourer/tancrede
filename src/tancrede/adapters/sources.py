@@ -31,7 +31,7 @@ class LocalFolderRepository:
 
     def _check(self, path: Path) -> Path:
         if not self._allowed.contains(path):
-            raise SourceUnavailable("path outside allowed folders")
+            raise SourceUnavailable("outside_allowed")
         return Path(path).resolve()
 
     def fingerprint(self, path: Path) -> str:

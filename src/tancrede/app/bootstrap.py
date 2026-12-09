@@ -75,7 +75,7 @@ def _load_settings(
 ) -> Settings:
     if config_path is not None:
         if profile is not Profile.DEV:
-            raise ConfigError("an explicit configuration file is only allowed with the dev profile")
+            raise ConfigError("config_only_dev")
         return load_settings(config_path)
     if profile is Profile.DEV and not paths.config_file.is_file():
         assert repo is not None

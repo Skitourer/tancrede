@@ -47,7 +47,7 @@ class NoteRepository:
                 (text, now, note_id, expected_version),
             )
             if cur.rowcount != 1:
-                raise StaleVersion(f"note {note_id} is no longer at version {expected_version}")
+                raise StaleVersion("note_changed", id=note_id)
             self._add_revision(note_id, expected_version + 1, text, now)
         return self._require(note_id)
 
@@ -69,5 +69,5 @@ class NoteRepository:
     def _require(self, note_id: int) -> Note:
         note = self.get(note_id)
         if note is None:
-            raise StaleVersion(f"note {note_id} does not exist")
+            raise StaleVersion("note_missing", id=note_id)
         return note

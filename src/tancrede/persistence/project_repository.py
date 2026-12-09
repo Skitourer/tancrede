@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Mapping
 
-from tancrede.domain.errors import StaleVersion
+from tancrede.domain.errors import InvalidInput, StaleVersion
 from tancrede.domain.projects import Project, ProjectStatus, Task, TaskStatus
 
 TASK_FIELDS = frozenset({"title", "status", "due"})
@@ -56,7 +56,7 @@ class ProjectRepository:
         self._bump(
             "UPDATE projects SET status = ?, version = version + 1 WHERE id = ? AND version = ?",
             (status.value, project_id, version),
-            f"project {project_id}",
+            f"project:{project_id}",
         )
 
     def add_task(
@@ -66,7 +66,7 @@ class ProjectRepository:
         self._bump(
             "UPDATE projects SET version = version + 1 WHERE id = ? AND version = ?",
             (project_id, version),
-            f"project {project_id}",
+            f"project:{project_id}",
         )
         cur = self._conn.execute(
             "INSERT INTO tasks (project_id, title, status, due, version, provenance)"
@@ -80,18 +80,18 @@ class ProjectRepository:
     def update_task(self, task_id: int, version: int, changes: Mapping[str, str | None]) -> None:
         fields = sorted(changes)
         if not fields or not set(fields) <= TASK_FIELDS:
-            raise ValueError(f"unsupported task fields: {', '.join(fields)}")
+            raise InvalidInput("task_fields", fields=", ".join(fields))
         assignments = ", ".join(f"{name} = ?" for name in fields)  # names from TASK_FIELDS only
         self._bump(
             f"UPDATE tasks SET {assignments}, version = version + 1"  # noqa: S608
             " WHERE id = ? AND version = ?",
             (*[changes[name] for name in fields], task_id, version),
-            f"task {task_id}",
+            f"task:{task_id}",
         )
 
     def _bump(self, sql: str, params: tuple[object, ...], what: str) -> None:
         if self._conn.execute(sql, params).rowcount != 1:
-            raise StaleVersion(f"{what} changed or no longer exists")
+            raise StaleVersion("target_changed", target=what)
 
     def _require_project(self, project_id: int) -> Project:
         project = self.get_project(project_id)

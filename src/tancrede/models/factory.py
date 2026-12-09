@@ -25,7 +25,7 @@ def build_gateway(
         return MockModelGateway(name)
     if config.type == "openai":
         if not config.base_url or not config.model:
-            raise ConfigError(f"gateway {name}: base_url and model are required")
+            raise ConfigError("gateway_incomplete", name=name)
         return OpenAICompatibleGateway(
             name,
             config.base_url,
@@ -35,11 +35,11 @@ def build_gateway(
         )
     factory = plugin_factories.get(config.type)
     if factory is None:
-        raise ConfigError(f"gateway {name}: no plugin named '{config.type}' is available")
+        raise ConfigError("plugin_missing", name=name, type=config.type)
     # Plugins are third-party code: their return type is checked at runtime.
     gateway = cast(object, factory(name, config))
     if not isinstance(gateway, ModelGateway):
-        raise ConfigError(f"gateway {name}: plugin '{config.type}' returned an invalid gateway")
+        raise ConfigError("plugin_invalid", name=name, type=config.type)
     return gateway
 
 
@@ -52,7 +52,7 @@ def build_router(
 ) -> ModelRouter:
     """No gateway at all is allowed: the app runs in no-model mode (SPEC §2 item 11)."""
     if settings.gateways and settings.default_gateway is None:
-        raise ConfigError("a default_gateway is required when gateways are declared")
+        raise ConfigError("default_required")
     factories = plugin_factories or {}
     gateways = {
         name: build_gateway(name, cfg, factories) for name, cfg in settings.gateways.items()

@@ -173,7 +173,7 @@ Evaluation journal:
 
 ## 11. Profiles (development safeguard)
 The coding assistant never sees data processed by the tool nor any gateway parameter.
-- `dev` (default): run by the coding assistant or the developer; `fixtures/synthetic/` only; `MockModelGateway`.
+- `dev` (default in a source checkout; an installed package defaults to `real`): run by the coding assistant or the developer; `fixtures/synthetic/` only; `MockModelGateway`.
 - `real`: run by the user only, outside the VS Code terminal; real allowed folders; configured gateways.
 
 Rules:

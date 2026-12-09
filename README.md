@@ -52,6 +52,9 @@ uv run tancrede --profile real index
 uv run tancrede --profile real ask "…"
 ```
 
+Installed as a tool (`uv tool install git+https://github.com/Skitourer/tancrede`), Tancrède
+defaults to the `real` profile: `tancrede check-gateway`, `tancrede ui`.
+
 ## Development
 
 ```

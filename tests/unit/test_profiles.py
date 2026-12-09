@@ -11,6 +11,7 @@ from tancrede.config.profiles import (
     check_profile,
     coding_assistant_markers,
     default_dev_settings,
+    default_profile,
     ensure_real_allowed_here,
     repo_root,
     resolve_paths,
@@ -36,7 +37,7 @@ def test_t_dev_01_dev_refuses_real_folder(
         update={"allowed_folders": [repo / "fixtures" / "synthetic", tmp_path / "Documents"]}
     )
     paths = resolve_paths(Profile.DEV, clean_env, repo)
-    with pytest.raises(ProfileViolation, match="outside the repository"):
+    with pytest.raises(ProfileViolation, match="hors du dépôt"):
         check_profile(Profile.DEV, settings, paths, repo)
 
 
@@ -53,7 +54,7 @@ def test_dev_refuses_non_mock_gateways(repo: Path, clean_env: dict[str, str]) ->
         default_gateway="local",
         gateways={"local": GatewayConfig(type="openai", base_url="http://localhost:1", model="m")},
     )
-    with pytest.raises(ProfileViolation, match="only allows mock"):
+    with pytest.raises(ProfileViolation, match="passerelles fictives"):
         check_profile(Profile.DEV, settings, resolve_paths(Profile.DEV, clean_env, repo), repo)
 
 
@@ -70,7 +71,7 @@ def test_dev_refuses_non_mock_gateways(repo: Path, clean_env: dict[str, str]) ->
 )
 def test_t_dev_02_real_refused_from_coding_assistant(env: dict[str, str]) -> None:
     assert coding_assistant_markers(env)
-    with pytest.raises(ProfileViolation, match="VS Code or Claude Code"):
+    with pytest.raises(ProfileViolation, match="VS Code ou Claude Code"):
         ensure_real_allowed_here(env)
 
 
@@ -87,7 +88,7 @@ def test_real_paths_follow_override(clean_env: dict[str, str], repo: Path) -> No
 def test_real_data_never_inside_repo(repo: Path) -> None:
     env = {"TANCREDE_HOME": str(repo / "inside")}
     paths = resolve_paths(Profile.REAL, env, repo)
-    with pytest.raises(ProfileViolation, match="inside the repository"):
+    with pytest.raises(ProfileViolation, match="dans le dépôt"):
         check_profile(Profile.REAL, default_dev_settings(repo), paths, repo)
 
 
@@ -95,3 +96,21 @@ def test_real_default_path_is_platform_user_data_dir(repo: Path) -> None:
     root = resolve_paths(Profile.REAL, {}, repo).root
     assert root.name == "Tancrede"
     assert root.is_absolute()
+
+
+@pytest.mark.parametrize(
+    ("environ", "has_repo", "expected"),
+    [
+        ({}, True, "dev"),
+        ({}, False, "real"),  # an installed package can never run `dev`
+        ({"TANCREDE_PROFILE": "real"}, True, "real"),
+        ({"TANCREDE_PROFILE": "dev"}, False, "dev"),
+    ],
+)
+def test_default_profile(environ: dict[str, str], has_repo: bool, expected: str) -> None:
+    assert default_profile(environ, Path("repo") if has_repo else None) == expected
+
+
+def test_dev_without_checkout_suggests_real(clean_env: dict[str, str]) -> None:
+    with pytest.raises(ProfileViolation, match="--profile real"):
+        resolve_paths(Profile.DEV, clean_env, None)

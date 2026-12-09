@@ -99,5 +99,5 @@ def test_t_dev_02_real_refused_from_claude_code_terminal(tmp_path: Path) -> None
     env = {**_clean_env(tmp_path), "CLAUDECODE": "1"}
     result = _run_real(env)
     assert result.returncode == 2
-    assert "VS Code or Claude Code" in result.stderr
+    assert "VS Code ou Claude Code" in result.stderr
     assert not (tmp_path / "Tancrede" / "logs").exists()

@@ -72,5 +72,5 @@ def test_invalid_settings(data: dict[str, object], fragment: str) -> None:
 
 
 def test_missing_file(tmp_path: Path) -> None:
-    with pytest.raises(ConfigError, match="not found"):
+    with pytest.raises(ConfigError, match="introuvable"):
         load_settings(tmp_path / "nope.toml")

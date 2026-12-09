@@ -71,7 +71,7 @@ def test_connection_error_becomes_model_unavailable() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused", request=request)
 
-    with pytest.raises(ModelUnavailable, match="connection failed"):
+    with pytest.raises(ModelUnavailable, match="connexion impossible"):
         _gateway(handler).complete(ModelRequest(TaskKind.ANSWER, PROMPT))
 
 

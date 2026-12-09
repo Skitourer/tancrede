@@ -7,7 +7,6 @@ terminal, with its data in the user data directory (see `real_root`).
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -20,6 +19,7 @@ from tancrede.domain.errors import ProfileViolation
 
 APP_DIR_NAME = "Tancrede"
 HOME_ENV = "TANCREDE_HOME"
+PROFILE_ENV = "TANCREDE_PROFILE"
 DEV_DATA_DIR = ".dev-data"
 DEV_CONFIG_FILE = "dev.toml"
 
@@ -71,7 +71,7 @@ def real_root(environ: Mapping[str, str]) -> Path:
 def resolve_paths(profile: Profile, environ: Mapping[str, str], repo: Path | None) -> ProfilePaths:
     if profile is Profile.DEV:
         if repo is None:
-            raise ProfileViolation("the dev profile only runs from a source checkout")
+            raise ProfileViolation("dev_needs_checkout")
         root = repo / DEV_DATA_DIR
         config_file = repo / DEV_CONFIG_FILE
     else:
@@ -100,10 +100,7 @@ def ensure_real_allowed_here(environ: Mapping[str, str]) -> None:
     """T-DEV-02: `real` never starts from a VS Code or Claude Code terminal."""
     markers = coding_assistant_markers(environ)
     if markers:
-        raise ProfileViolation(
-            "the real profile cannot start from a VS Code or Claude Code terminal "
-            f"(detected: {', '.join(markers)})"
-        )
+        raise ProfileViolation("real_in_coding_terminal", markers=", ".join(markers))
 
 
 def _is_within(path: Path, parent: Path) -> bool:
@@ -118,17 +115,13 @@ def check_profile(
         assert repo is not None  # guaranteed by resolve_paths
         outside = [p for p in settings.allowed_folders if not _is_within(p, repo)]
         if outside:
-            raise ProfileViolation(
-                f"the dev profile refuses folders outside the repository ({len(outside)} found)"
-            )
+            raise ProfileViolation("dev_folders_outside", count=len(outside))
         not_mock = sorted(n for n, g in settings.gateways.items() if g.type != "mock")
         if not_mock:
-            raise ProfileViolation(
-                f"the dev profile only allows mock gateways (refused: {', '.join(not_mock)})"
-            )
+            raise ProfileViolation("dev_mock_only", names=", ".join(not_mock))
     else:
         if repo is not None and _is_within(paths.root, repo):
-            raise ProfileViolation("real profile data must not live inside the repository")
+            raise ProfileViolation("real_data_in_repo")
 
 
 def default_dev_settings(repo: Path) -> Settings:
@@ -145,5 +138,8 @@ def default_dev_settings(repo: Path) -> Settings:
     )
 
 
-def profile_from_env(environ: Mapping[str, str] = os.environ) -> Profile:
-    return Profile(environ.get("TANCREDE_PROFILE", Profile.DEV.value))
+def default_profile(environ: Mapping[str, str], repo: Path | None) -> str:
+    """Profile used without `--profile`: `TANCREDE_PROFILE`, else `dev` in a source
+    checkout and `real` in an installed package, where `dev` can never start."""
+    fallback = Profile.DEV if repo is not None else Profile.REAL
+    return environ.get(PROFILE_ENV, fallback.value)

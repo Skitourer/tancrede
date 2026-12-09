@@ -38,13 +38,13 @@ class ModelRouter:
         """`default=None` with no gateway: no-model mode, every call is unavailable."""
         if default is None:
             if gateways:
-                raise ConfigError("a default gateway is required when gateways are declared")
+                raise ConfigError("default_required")
         elif default not in gateways:
-            raise ConfigError(f"default gateway '{default}' is not declared")
+            raise ConfigError("default_undeclared", name=default)
         routing = dict(routing or {})
         for kind, name in routing.items():
             if name not in gateways:
-                raise ConfigError(f"routing for '{kind}' targets undeclared gateway '{name}'")
+                raise ConfigError("routing_undeclared", kind=kind, name=name)
         self._gateways = dict(gateways)
         self._default = default
         self._routing = routing
@@ -84,7 +84,7 @@ class ModelRouter:
             except ModelUnavailable as exc:
                 last_error = exc
                 log.warning("router.unavailable", extra={"gateway": name})
-        raise ModelUnavailable("no gateway available") from last_error
+        raise ModelUnavailable("no_gateway") from last_error
 
     def complete_with(self, name: str, request: ModelRequest) -> ModelResponse:
         """Call one named gateway, guard included (used by `check-gateway`)."""
@@ -109,4 +109,4 @@ class ModelRouter:
         try:
             return self._gateways[name]
         except KeyError:
-            raise ConfigError(f"unknown gateway '{name}'") from None
+            raise ConfigError("unknown_gateway", name=name) from None

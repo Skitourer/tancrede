@@ -53,12 +53,12 @@ def test_plugin_gateway_is_built() -> None:
 
 
 def test_missing_plugin_is_refused() -> None:
-    with pytest.raises(ConfigError, match="no plugin named 'acme'"):
+    with pytest.raises(ConfigError, match="aucun plugin nommé « acme »"):
         build_router(_settings("acme"), plugin_factories={})
 
 
 def test_invalid_plugin_gateway_is_refused() -> None:
-    with pytest.raises(ConfigError, match="invalid gateway"):
+    with pytest.raises(ConfigError, match="passerelle invalide"):
         build_router(
             _settings("acme"), plugin_factories={"acme": cast(GatewayFactory, make_invalid)}
         )

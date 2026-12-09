@@ -10,7 +10,7 @@ from pathlib import Path
 
 from tancrede import __version__
 from tancrede.app.bootstrap import AppContext, bootstrap
-from tancrede.config.profiles import Profile
+from tancrede.config.profiles import Profile, default_profile, repo_root
 from tancrede.domain.errors import ConfigError, ModelUnavailable, TancredeError
 from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
 from tancrede.domain.task_kind import TaskKind
@@ -154,7 +154,7 @@ def confirm_in_terminal(prompt: ModePrompt) -> bool:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    raw_profile = args.profile or os.environ.get("TANCREDE_PROFILE", Profile.DEV.value)
+    raw_profile = args.profile or default_profile(os.environ, repo_root())
     try:
         profile = Profile(raw_profile)
     except ValueError:

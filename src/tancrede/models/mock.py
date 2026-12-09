@@ -32,7 +32,7 @@ class MockModelGateway:
 
     def complete(self, request: ModelRequest) -> ModelResponse:
         if not self.available:
-            raise ModelUnavailable(f"gateway {self._name}: unavailable")
+            raise ModelUnavailable("gateway_unavailable", name=self._name)
         self.calls.append(request)
         text = self._responses.get(request.task_kind, "pong")
         return ModelResponse(text=text, gateway=self._name, model="mock", latency_ms=0)
