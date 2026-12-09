@@ -62,27 +62,6 @@ def test_enclave_indicator(shell: DesktopShell) -> None:
     assert shell.mode_indicator.text() == t("mode.indicator_enclave")
 
 
-def test_conversation_runs_off_ui_thread_and_shows_sources(
-    shell: DesktopShell, qtbot: QtBot
-) -> None:
-    view = shell.conversation
-    view.prompt.setPlainText("When is the Orion prototype review?")
-    view.send()
-    qtbot.waitUntil(lambda: not view.busy, timeout=5000)
-    html = view.answer.toHtml()
-    assert "2027-03-15" in html and "2027-04-01" in html and "orion_kickoff.md" in html
-
-
-def test_conversation_cancel_drops_the_result(shell: DesktopShell, qtbot: QtBot) -> None:
-    view = shell.conversation
-    view.prompt.setPlainText("When is the Orion prototype review?")
-    view.send()
-    view.cancel()
-    assert not view.busy and view.send_button.isEnabled()
-    qtbot.wait(200)
-    assert "orion_kickoff.md" not in view.answer.toHtml()
-
-
 def test_t_note_01_through_the_ui(shell: DesktopShell) -> None:
     view = shell.notes
     view.new_note()

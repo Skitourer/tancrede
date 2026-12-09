@@ -117,19 +117,19 @@ no_model = "Aucun modèle disponible : mode dégradé"
 
 [ui]
 title = "Tancrède"
-nav_conversation = "Conversation"
+date_format = "%d/%m/%Y"
+nav_conversation = "Discussion"
 nav_notes = "Notes"
 nav_projects = "Projets"
 nav_proposals = "Propositions"
 error_title = "Tancrède"
 
 [ui.conversation]
-placeholder = "Posez une question sur vos notes, documents et projets… (Ctrl+Entrée pour envoyer)"
 send = "Envoyer"
 cancel = "Annuler"
-running = "Recherche et réponse en cours… (Échap pour annuler)"
 cancelled = "Question annulée."
-no_evidence = "Aucune source trouvée : pas de réponse (rien n'est inventé)."
+no_evidence = "Je n'ai rien trouvé dans vos notes et documents, et aucun modèle n'est disponible pour une réponse générale."
+general = "Réponse générale, sans source : rien de pertinent dans vos notes et documents."
 degraded = "Mode dégradé : aucun modèle disponible. Voici les sources trouvées."
 unsupported = "Réponse partielle : aucune citation vérifiable."
 removed = "Citations inventées retirées : {ids}"
@@ -179,6 +179,7 @@ set_task = "Tâche « {task} » : {changes}"
 due_suffix = " (échéance {due})"
 change = "{field} → {value}"
 version = " — version {version}"
+new_project = "{title} (nouveau projet)"
 
 [status]
 active = "actif"
@@ -193,6 +194,72 @@ title = "titre"
 status = "statut"
 due = "échéance"
 
+
+[assistant]
+greeting = "Bonjour ! Je peux vous faire le point du jour, noter une idée, ajouter une tâche ou chercher dans vos notes et documents. Que puis-je faire pour vous ?"
+thanks = "Avec plaisir ! N'hésitez pas si vous avez besoin d'autre chose."
+help = """Voici ce que je sais faire :
+• « Qu'est-ce que je fais aujourd'hui ? » : point du jour, priorités et alerte de surcharge.
+• « Note : … » ou « Retiens que … » : j'enregistre une note.
+• « Ajoute une tâche … au projet … pour vendredi » ou « Crée un projet … » : je prépare une proposition à confirmer.
+• « En vrac : … » (ou une liste à puces) : je transforme vos idées en tâches à confirmer.
+• Toute autre question : je cherche dans vos notes et documents et je cite mes sources ; sinon je réponds de façon générale, en le signalant.
+Entrée envoie le message, Maj+Entrée passe à la ligne, Échap annule."""
+refused = "Ce message porte un marquage exclu : je ne l'ai ni enregistré, ni cherché, ni envoyé à un modèle."
+note_empty = "La note est vide : rien n'a été enregistré."
+nothing_to_propose = "Je n'ai pas pu préparer de proposition : précisez le titre (et le projet si besoin)."
+dump_no_model = "Il me faut un modèle pour trier une liste en vrac, et aucun n'est disponible. Ajoutez vos tâches une par une : « Ajoute une tâche … »."
+dump_nothing = "Je n'ai trouvé aucune tâche dans ce texte."
+inbox_project = "Boîte de réception"
+
+[ui.menu]
+views = "Affichage"
+settings = "Réglages"
+appearance = "Apparence…"
+
+[ui.chat]
+placeholder = "Écrivez à Tancrède… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"
+welcome = "Bonjour, je suis Tancrède. Voici votre point du jour."
+thinking = "Je réfléchis… (Échap pour annuler)"
+running = "Réponse en cours… (Échap pour annuler)"
+failed = "Une erreur est survenue ({error}) : rien n'a été modifié."
+note_saved = "Note n° {id} enregistrée. Vous la retrouverez dans Affichage → Notes."
+proposals = "Voici {count} proposition(s) : rien n'est écrit tant que vous ne confirmez pas."
+applied = "Appliquée."
+rejected = "Refusée : rien n'a été écrit."
+stale = "La cible a changé entre-temps : rien n'a été écrit. Nouvelle proposition ci-dessous."
+
+[ui.brief]
+title = "Point du jour — {day}"
+empty = "Aucune tâche ouverte. Dites-moi par exemple « Ajoute une tâche … » ou « En vrac : … »."
+counts = "{open} tâche(s) ouverte(s) : {overdue} en retard, {today} pour aujourd'hui, {soon} dans les 7 jours."
+overloaded = "Attention, charge élevée : traitez d'abord les retards, et voyez ce qui peut être reporté ou délégué."
+priorities = "Par ordre de priorité :"
+item = "{title} — {project} ({urgency}{due})"
+due = ", échéance {day}"
+urgency_overdue = "en retard"
+urgency_today = "aujourd'hui"
+urgency_in_progress = "en cours"
+urgency_soon = "bientôt"
+urgency_later = "plus tard"
+pending = "{count} proposition(s) attendent votre décision (Affichage → Propositions)."
+advice = "Conseil (modèle) :"
+
+[ui.appearance]
+title = "Apparence"
+preset = "Thème"
+custom = "Personnalisé"
+preset_light = "Clair"
+preset_dark = "Sombre"
+preset_sepia = "Sépia"
+font = "Police"
+size = "Taille"
+background = "Fond"
+surface = "Zones de saisie"
+text = "Texte"
+user_bubble = "Vos messages"
+assistant_bubble = "Messages de Tancrède"
+accent = "Couleur d'accent"
 
 [config]
 cancelled = "Annulé : rien n'a été écrit."

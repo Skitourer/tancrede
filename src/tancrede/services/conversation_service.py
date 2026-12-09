@@ -2,7 +2,9 @@
 
 The model only writes text: its output never triggers an action (R6). Citations
 are checked against the evidence the app retrieved; unknown markers are removed
-(R4). Without evidence the app abstains and the model is not called.
+(R4). Without evidence the app abstains, or, when asked to (conversation window),
+gives a general answer flagged "without source" whose prompt says the model has no
+access to the user's data (R4, T-CHAT-02).
 """
 
 from __future__ import annotations
@@ -35,6 +37,26 @@ Rules:
 - Answer in the language of the question."""
 
 
+GENERAL_SYSTEM_PROMPT = """You are Tancrède, a friendly desktop assistant for work organisation.
+For this message you have NO access to the user's notes, documents, projects or tasks:
+nothing relevant was found in them.
+Rules:
+- Answer briefly and warmly from general knowledge only.
+- If the message asks about the user's own work, people, dates, projects or documents,
+  say that nothing was found in their sources and suggest rephrasing; never guess.
+- Never claim to have done anything (sent, saved, deleted, scheduled).
+- Answer in the language of the message."""
+GENERAL_HISTORY_TURNS = 6
+
+
+def build_general_prompt(message: str, history: Sequence[tuple[str, str]]) -> str:
+    """Recent exchanges as plain text, then the new message."""
+    turns = [f"User: {user}\nAssistant: {assistant}" for user, assistant in history]
+    recent = "\n\n".join(turns[-GENERAL_HISTORY_TURNS:])
+    previous = f"Previous exchanges:\n<<<\n{recent}\n>>>\n\n" if recent else ""
+    return f"{previous}Message: {message}"
+
+
 def build_prompt(question: str, evidence: Sequence[Evidence]) -> str:
     blocks = [f"[{e.id}] ({e.locator})\n{e.excerpt}" for e in evidence]
     excerpts = "\n\n".join(blocks)
@@ -59,6 +81,7 @@ class PreparedQuestion:
     evidence: tuple[Evidence, ...]
     contradictions: tuple[Contradiction, ...]
     request: ModelRequest | None  # None when there is no evidence: abstain
+    general: bool = False  # no evidence, general answer requested
 
 
 class ConversationService:
@@ -72,10 +95,24 @@ class ConversationService:
         prepared = self.prepare(question)
         return self.finish(prepared, self.call_model(prepared))
 
-    def prepare(self, question: str) -> PreparedQuestion:
+    def prepare(
+        self,
+        question: str,
+        *,
+        general_fallback: bool = False,
+        history: Sequence[tuple[str, str]] = (),
+    ) -> PreparedQuestion:
         evidence = tuple(build_evidence(self._search.search(question)))
         if not evidence:
-            return PreparedQuestion((), (), None)
+            if not general_fallback:
+                return PreparedQuestion((), (), None)
+            request = ModelRequest(
+                task_kind=TaskKind.CHAT,
+                prompt=build_general_prompt(question, history),
+                system=GENERAL_SYSTEM_PROMPT,
+                max_tokens=ANSWER_MAX_TOKENS,
+            )
+            return PreparedQuestion((), (), request, general=True)
         request = ModelRequest(
             task_kind=TaskKind.ANSWER,
             prompt=build_prompt(question, evidence),
@@ -96,8 +133,13 @@ class ConversationService:
 
     def finish(self, prepared: PreparedQuestion, response: ModelResponse | None) -> Answer:
         evidence, contradictions = prepared.evidence, prepared.contradictions
-        if prepared.request is None:
+        if prepared.request is None or (prepared.general and response is None):
             return Answer(AnswerStatus.NO_EVIDENCE, "")
+        if prepared.general:
+            assert response is not None
+            text = CITATION_RE.sub("", response.text).strip()  # no source: no marker either
+            log.info("conversation.answer", extra={"code": AnswerStatus.GENERAL.value})
+            return Answer(AnswerStatus.GENERAL, text)
         if response is None:
             return Answer(AnswerStatus.DEGRADED, "", evidence, (), contradictions)
         text, citations, removed = check_citations(response.text, evidence)

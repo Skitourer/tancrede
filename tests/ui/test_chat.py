@@ -1,0 +1,196 @@
+"""Conversation window, headless (pytest-qt): Enter / Shift+Enter, replies, proposal cards,
+appearance saved and restored (T-UI-01, T-CHAT-01, T-CHAT-04 through the UI)."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+from pytestqt.qtbot import QtBot
+
+from tancrede.app.bootstrap import AppContext
+from tancrede.i18n import t
+from tancrede.ui.appearance import FILE_NAME, PRESETS, Appearance, load_appearance, stylesheet
+from tancrede.ui.appearance_dialog import AppearanceDialog, safe_font_name
+from tancrede.ui.shell import DesktopShell
+from tests.helpers_app import open_app, write_config
+
+
+@pytest.fixture
+def ctx(tmp_path: Path) -> Iterator[AppContext]:
+    home = tmp_path / "home"
+    write_config(home)
+    context = open_app(home)
+    context.index.refresh()
+    yield context
+    context.close()
+
+
+@pytest.fixture
+def shell(ctx: AppContext, qtbot: QtBot) -> Iterator[DesktopShell]:
+    window = DesktopShell(ctx)
+    qtbot.addWidget(window)
+    window.show()
+    yield window
+    app = QApplication.instance()
+    if isinstance(app, QApplication):
+        app.setStyleSheet("")  # do not leak the theme into other tests
+
+
+def _type(shell: DesktopShell, text: str) -> None:
+    shell.chat.prompt.insertPlainText(text)
+
+
+def test_opens_on_the_chat_with_the_daily_brief(shell: DesktopShell) -> None:
+    assert shell.stack.currentWidget() is shell.chat
+    transcript = shell.chat.transcript()
+    assert t("ui.chat.welcome") in transcript
+    assert "Point du jour" in transcript
+
+
+def test_t_ui_01_enter_sends_shift_enter_adds_a_line(shell: DesktopShell) -> None:
+    prompt = shell.chat.prompt
+    QTest.keyClicks(prompt, "Bonjour")  # ASCII only: QTest types Latin-1 key codes
+    QTest.keyClick(prompt, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+    QTest.keyClicks(prompt, "Tancrede")
+    assert prompt.toPlainText() == "Bonjour\nTancrede"
+    QTest.keyClick(prompt, Qt.Key.Key_Return)
+    assert prompt.toPlainText() == ""
+    transcript = shell.chat.transcript()
+    assert "user: <p>Bonjour<br>Tancrede</p>" in transcript
+    assert "Que puis-je faire pour vous" in transcript  # local greeting, no model
+
+
+def test_empty_message_is_not_sent(shell: DesktopShell) -> None:
+    before = len(shell.chat.items)
+    QTest.keyClick(shell.chat.prompt, Qt.Key.Key_Enter)
+    assert len(shell.chat.items) == before
+
+
+def test_user_text_is_escaped(shell: DesktopShell) -> None:
+    _type(shell, "<b>gras</b>")
+    shell.chat.send()
+    assert "&lt;b&gt;gras&lt;/b&gt;" in shell.chat.transcript()
+
+
+def test_question_runs_off_the_ui_thread_and_shows_sources(
+    shell: DesktopShell, qtbot: QtBot
+) -> None:
+    _type(shell, "When is the Orion prototype review?")
+    shell.chat.send()
+    qtbot.waitUntil(lambda: not shell.chat.busy, timeout=5000)
+    transcript = shell.chat.transcript()
+    assert "2027-03-15" in transcript and "orion_kickoff.md" in transcript
+
+
+def test_cancel_drops_the_result(shell: DesktopShell, qtbot: QtBot) -> None:
+    _type(shell, "When is the Orion prototype review?")
+    shell.chat.send()
+    QTest.keyClick(shell.chat.prompt, Qt.Key.Key_Escape)
+    assert not shell.chat.busy and shell.chat.send_button.isEnabled()
+    qtbot.wait(200)
+    assert "orion_kickoff.md" not in shell.chat.transcript()
+    assert t("ui.conversation.cancelled") in shell.chat.transcript()
+
+
+def test_note_capture_in_the_chat(shell: DesktopShell, ctx: AppContext) -> None:
+    _type(shell, "Note : le banc est libre jeudi")
+    shell.chat.send()
+    [note] = ctx.notes.list()
+    assert t("ui.chat.note_saved", id=note.id) in shell.chat.transcript()
+
+
+def test_proposal_card_confirm_and_reject(shell: DesktopShell, ctx: AppContext) -> None:
+    _type(shell, "Ajoute une tâche réserver le banc au projet Orion pour vendredi")
+    shell.chat.send()
+    [card] = shell.chat.cards()
+    assert "Orion (nouveau projet)" in card.label.text()
+    assert ctx.projects.projects() == []
+    card.confirm()
+    assert card.status.text() == t("ui.chat.applied") and not card.confirm_button.isEnabled()
+    [project] = ctx.projects.projects()
+    assert [task.title for task in ctx.projects.tasks(project.id)] == ["réserver le banc"]
+    assert shell.projects.project_list.count() == 1  # other views refreshed
+
+    _type(shell, "Crée un projet Helios")
+    shell.chat.send()
+    card = shell.chat.cards()[-1]
+    card.reject()
+    assert card.status.text() == t("ui.chat.rejected")
+    assert [p.title for p in ctx.projects.projects()] == ["Orion"]
+
+
+def test_stale_card_shows_the_replacement(shell: DesktopShell, ctx: AppContext) -> None:
+    _type(shell, "Ajoute une tâche relire le plan au projet Orion")
+    shell.chat.send()
+    shell.chat.cards()[-1].confirm()
+    [project] = ctx.projects.projects()
+    _type(shell, "Ajoute une tâche réserver le banc au projet Orion")
+    shell.chat.send()
+    card = shell.chat.cards()[-1]
+    # The project changes before confirmation (another task added and confirmed).
+    _type(shell, "Ajoute une tâche appeler le labo au projet Orion")
+    shell.chat.send()
+    shell.chat.cards()[-1].confirm()
+    card.confirm()
+    assert card.status.text() == t("ui.chat.stale")
+    replacement = shell.chat.cards()[-1]
+    assert replacement is not card and replacement.confirm_button.isEnabled()
+    replacement.confirm()
+    titles = sorted(task.title for task in ctx.projects.tasks(project.id))
+    assert titles == ["appeler le labo", "relire le plan", "réserver le banc"]
+
+
+def test_menu_shortcuts_switch_views(shell: DesktopShell) -> None:
+    QTest.keyClick(shell, Qt.Key.Key_3, Qt.KeyboardModifier.ControlModifier)
+    assert shell.stack.currentWidget() is shell.projects
+    QTest.keyClick(shell, Qt.Key.Key_1, Qt.KeyboardModifier.ControlModifier)
+    assert shell.stack.currentWidget() is shell.chat
+
+
+def test_t_ui_01_appearance_saved_and_restored(
+    shell: DesktopShell, ctx: AppContext, qtbot: QtBot
+) -> None:
+    dark = PRESETS["dark"].model_copy(update={"font_size": 14})
+    shell.set_appearance(dark)
+    app = QApplication.instance()
+    assert isinstance(app, QApplication) and dark.background in app.styleSheet()
+    assert load_appearance(ctx.paths.root) == dark
+    again = DesktopShell(ctx)
+    qtbot.addWidget(again)
+    assert again.appearance == dark
+
+
+def test_appearance_dialog_previews_and_cancels(shell: DesktopShell, qtbot: QtBot) -> None:
+    previews: list[Appearance] = []
+    dialog = AppearanceDialog(Appearance(), previews.append)
+    qtbot.addWidget(dialog)
+    dialog.preset.setCurrentIndex(dialog.preset.findData("sepia"))
+    dialog.set_colour("accent", "#123456")
+    dialog.size_box.setValue(16)
+    assert dialog.value.background == PRESETS["sepia"].background
+    assert (dialog.value.accent, dialog.value.font_size) == ("#123456", 16)
+    assert previews[-1] == dialog.value
+    dialog.reject()
+    assert previews[-1] == Appearance()  # cancel restores the initial look
+
+
+def test_invalid_appearance_file_falls_back(tmp_path: Path) -> None:
+    (tmp_path / FILE_NAME).write_text(
+        json.dumps({"background": "red; } QWidget { image: url(x)", "font_size": 99}),
+        encoding="utf-8",
+    )
+    assert load_appearance(tmp_path) == Appearance()
+    (tmp_path / FILE_NAME).write_text("not json", encoding="utf-8")
+    assert load_appearance(tmp_path) == Appearance()
+
+
+def test_stylesheet_and_font_names_are_sanitised() -> None:
+    assert safe_font_name('Bad"; } QWidget {') == "Bad  QWidget "
+    sheet = stylesheet(Appearance(font_family="DejaVu Sans", font_size=12))
+    assert 'font-family: "DejaVu Sans";' in sheet and "font-size: 12pt" in sheet
