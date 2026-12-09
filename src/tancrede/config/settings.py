@@ -63,6 +63,11 @@ class RitualsConfig(_Strict):
     energy: bool = False  # optional check-in in the morning plan (T-ENERGY-01)
 
 
+type OutlookAction = Literal[
+    "read_state", "move", "draft", "appointment", "send", "delete", "invite", "respond"
+]
+
+
 class OutlookConfig(_Strict):
     """Access to the local classic Outlook on Windows (SPEC §17); off by default."""
 
@@ -74,11 +79,11 @@ class OutlookConfig(_Strict):
     calendar_days: int = Field(default=7, ge=1, le=90)
     # Items marked Private or Confidential in Outlook: emails skipped, events kept as times only.
     skip_private: bool = True
-    # Reversible actions Tancrède may propose, each confirmed on a card (issue #37); none by
-    # default. Sending, deleting and invitations are not among them.
-    actions: list[Literal["read_state", "move", "draft", "appointment"]] = Field(
-        default_factory=list[Literal["read_state", "move", "draft", "appointment"]]
-    )
+    # Actions Tancrède may propose; none by default. Reversible ones are confirmed on their
+    # card (#37); send, delete, invite and respond need the strong confirmation (#38).
+    actions: list[OutlookAction] = Field(default_factory=list[OutlookAction])
+    # Your own email domains: other addresses are shown as external before sending.
+    internal_domains: list[str] = Field(default_factory=list[str])
 
 
 class Settings(_Strict):

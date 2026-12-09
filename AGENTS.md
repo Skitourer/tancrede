@@ -271,8 +271,9 @@ exists; do not ask for one.
 - No gateway configuration value (URL, key, model of a real service) in the repo.
 - Classification (SPEC §5) and mode guardrails (SPEC §4) in deterministic code, enforced
   at startup and at every gateway call.
-- Every model call through `ModelRouter`. No email or invitation sending. No business
-  write without confirmation.
+- Every model call through `ModelRouter`. Sending, inviting, answering invitations and
+  deleting mail only through the strong confirmation (SPEC §17), never a final deletion.
+  No business write without confirmation.
 - Do not reintroduce anything under "Do not implement" (SPEC §3).
 
 ### Work

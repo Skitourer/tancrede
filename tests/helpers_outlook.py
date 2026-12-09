@@ -47,6 +47,8 @@ class FakeAppointment:
     AllDayEvent: bool = False
     Sensitivity: int = 0
     Class: int = CLASS_APPOINTMENT
+    EntryID: str = ""
+    MeetingStatus: int = 0
 
 
 class BrokenMail:

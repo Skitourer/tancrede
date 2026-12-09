@@ -12,6 +12,7 @@ from html import escape
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QKeyEvent, QKeySequence, QPalette, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
+    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -28,6 +29,8 @@ from PySide6.QtWidgets import (
 )
 
 from tancrede.app.connectors import ConnectorOffers
+from tancrede.domain.errors import TancredeError
+from tancrede.domain.strong_actions import STRONG_ACTIONS
 from tancrede.domain.text import normalize
 from tancrede.i18n import t
 from tancrede.services.agent_service import AgentPlan, AgentReply, AgentService, Card, Decision
@@ -43,6 +46,7 @@ from tancrede.ui.presenters import (
     model_text_html,
     themed_html,
 )
+from tancrede.ui.strong_dialog import StrongConfirmDialog
 from tancrede.ui.worker import CancelToken, run_in_background
 
 SEND_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
@@ -244,7 +248,10 @@ class ActionCard(QFrame):
         self.label.setWordWrap(True)
         self.status = QLabel()
         self.status.setWordWrap(True)
-        self.confirm_button = QPushButton(t("ui.proposals.confirm"))
+        self.strong = card.proposal is not None and card.proposal.action.kind in STRONG_ACTIONS
+        self.confirm_button = QPushButton(
+            t("ui.proposals.prepare" if self.strong else "ui.proposals.confirm")
+        )
         self.reject_button = QPushButton(t("ui.proposals.reject"))
         self.reject_button.setObjectName("secondary")
         buttons = QHBoxLayout()
@@ -259,7 +266,30 @@ class ActionCard(QFrame):
         self.reject_button.clicked.connect(self.reject)
 
     def confirm(self) -> None:
-        self._decide(accept=True)
+        if self.strong:
+            self._confirm_strong()
+        else:
+            self._decide(accept=True)
+
+    def _confirm_strong(self) -> None:
+        """Preview read from Outlook now, then the strong dialog (#38)."""
+        try:
+            preview = self._agent.strong_preview(self.card)
+        except TancredeError as error:  # Outlook closed, item gone: nothing done
+            self.status.setText(t("tasks.failed").format(message=str(error)))
+            return
+        dialog = StrongConfirmDialog(preview, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            self.status.setText(t("ui.strong.cancelled"))
+            return
+        decision = self._agent.confirm_strong(
+            self.card, preview.fingerprint, dialog.accepted_unknown
+        )
+        self.status.setText(t(decision.status).format(**decision.params))
+        if decision.status != "ui.strong.changed":  # changed: a new preview may be confirmed
+            self.confirm_button.setEnabled(False)
+            self.reject_button.setEnabled(False)
+        self.decided.emit(decision)
 
     def reject(self) -> None:
         self._decide(accept=False)

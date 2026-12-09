@@ -30,8 +30,8 @@ with checked sources, keeps an eye on your workload, and proposes changes you co
   endpoints, classification filtering) and `open` (no restriction, clearly warned).
 - **Works with [TAME](https://github.com/Skitourer/tame)**: your tasks can live in your
   TAME list (see below).
-- **Reads your Outlook** (Windows, classic Outlook, read only, nothing sent anywhere): your
-  emails become searchable sources and today's meetings open the daily brief.
+- **Reads your Outlook** (Windows, classic Outlook, read only unless you enable actions):
+  your emails become searchable sources and today's meetings open the daily brief.
 
 ## Quick start
 
@@ -134,7 +134,12 @@ mail_folders = ["inbox", "sent"]   # or a path such as "Projects/Orion"
 - Read only by default. With `actions = ["read_state", "move", "draft", "appointment"]`
   (any subset), Tancrède may propose to mark an email read or unread, move it (never to
   Deleted Items), save a draft (never sent) or add a personal appointment without
-  attendees; each one is a card you confirm. It never sends, deletes or invites.
+  attendees; each one is a card you confirm.
+- Sending, deleting (to Deleted Items only), inviting and answering invitations need
+  `"send"`, `"delete"`, `"invite"`, `"respond"` in `actions`. The card only prepares: a
+  dialog then shows exactly what Outlook would send (recipients, with external and
+  never-seen addresses marked, full text, attachments), and its button only works after a
+  few seconds. List your own domains in `internal_domains` so other addresses stand out.
 - Items marked Private or Confidential are skipped (events show their times only); set
   `skip_private = false` to include them.
 - Email addresses, and the names of senders and recipients, are replaced by tokens such as

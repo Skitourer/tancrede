@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from tancrede.domain.errors import StaleVersion, TaskStoreError
+from tancrede.domain.errors import InvalidInput, SourceUnavailable, StaleVersion, TaskStoreError
 from tancrede.i18n import t
 from tancrede.services.project_service import ProjectService
 from tancrede.services.proposal_service import ProposalService
@@ -71,7 +71,9 @@ class ProposalView(QWidget):
             result = self._proposals.confirm(proposal_id)
         except StaleVersion:
             self.message.setText(t("ui.proposals.gone"))
-        except TaskStoreError as error:  # TAME refused or is missing: nothing applied
+        # TAME refused, Outlook closed, or a strong action that only the chat dialog runs
+        # (#38): nothing applied
+        except (TaskStoreError, SourceUnavailable, InvalidInput) as error:
             self.message.setText(t("tasks.failed", message=error))
         else:
             if result.applied:

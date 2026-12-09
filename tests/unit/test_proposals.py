@@ -10,6 +10,7 @@ import pytest
 from tancrede.domain.errors import InvalidInput, StaleVersion
 from tancrede.domain.projects import TaskStatus
 from tancrede.domain.proposals import NEW_PROJECT, Action, ActionKind, ProposalState
+from tancrede.domain.strong_actions import STRONG_ACTIONS
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.services.proposal_service import ProposalService
@@ -108,8 +109,15 @@ def test_invalid_proposals_are_refused(
         service.propose(target, Action(kind, params))
 
 
-def test_closed_action_set_cannot_send_or_delete() -> None:
-    # Reversible mail actions exist since #37; sending, inviting, deleting do not (#38).
-    names = " ".join(kind.value for kind in ActionKind)
-    for forbidden in ("send", "invit", "delete", "remove", "respond", "forward"):
-        assert forbidden not in names
+def test_irreversible_kinds_are_all_strong() -> None:
+    # Since #38, sending, inviting, answering and deleting exist, but only as strong actions.
+    risky = ("send", "invit", "delete", "remove", "respond", "forward", "meeting")
+    for kind in ActionKind:
+        if any(word in kind.value for word in risky):
+            assert kind in STRONG_ACTIONS
+    assert {
+        ActionKind.MAIL_SEND,
+        ActionKind.MAIL_DELETE,
+        ActionKind.MEETING_INVITE,
+        ActionKind.MEETING_RESPOND,
+    } == STRONG_ACTIONS

@@ -17,6 +17,7 @@ from typing import Any
 from tancrede.domain.errors import InvalidInput, StaleVersion
 from tancrede.domain.projects import ProjectStatus, TaskStatus
 from tancrede.domain.proposals import (
+    EVENT_TARGET,
     MAIL_TARGET,
     NEW_APPOINTMENT,
     NEW_PROJECT,
@@ -27,6 +28,7 @@ from tancrede.domain.proposals import (
     ProposalState,
     target_id,
 )
+from tancrede.domain.strong_actions import STRONG_ACTIONS, StrongPreview
 from tancrede.persistence.database import transaction
 from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.persistence.task_store import TaskStore
@@ -136,6 +138,8 @@ class ProposalService:
         return self._require(proposal.id)
 
     def confirm(self, proposal_id: int) -> Confirmation:
+        if self._pending(proposal_id).action.kind in STRONG_ACTIONS:
+            raise InvalidInput("strong_confirmation_required")  # only `confirm_strong`
         self._projects.refresh()  # an external store may have changed since the proposal
         with transaction(self._conn):
             proposal = self._pending(proposal_id)
@@ -163,8 +167,36 @@ class ProposalService:
             return self._mail.validate(action, target)
         return validate(action, target)
 
+    def strong_preview(self, proposal_id: int) -> StrongPreview:
+        """What the strong dialog shows, read from Outlook now (#38); nothing is done."""
+        proposal = self._strong(proposal_id)
+        assert self._mail is not None
+        return self._mail.preview(proposal.action, proposal.target)
+
+    def confirm_strong(
+        self, proposal_id: int, fingerprint: str, accepted_unknown: bool
+    ) -> Confirmation:
+        """Runs the action if Outlook still shows the confirmed preview; `StaleVersion`
+        (code `strong_changed`) otherwise, and the proposal stays pending."""
+        proposal = self._strong(proposal_id)
+        assert self._mail is not None
+        self._mail.execute_strong(proposal.action, proposal.target, fingerprint, accepted_unknown)
+        self._proposals.set_state(proposal.id, ProposalState.APPLIED)
+        log.info("proposal.applied", extra={"id": proposal.id})
+        return Confirmation(True, self._require(proposal.id))
+
+    def _strong(self, proposal_id: int) -> Proposal:
+        proposal = self._pending(proposal_id)
+        if proposal.action.kind not in STRONG_ACTIONS or self._mail is None:
+            raise InvalidInput("outlook_action_off", action=proposal.action.kind.value)
+        return proposal
+
     def target_version(self, target: str) -> int | None:
-        if target.startswith(MAIL_TARGET) or target == NEW_APPOINTMENT:
+        if (
+            target.startswith(MAIL_TARGET)
+            or target == NEW_APPOINTMENT
+            or target.startswith(EVENT_TARGET)
+        ):
             return self._mail.version(target) if self._mail else None
         if target == NEW_PROJECT:
             return 0
@@ -189,6 +221,10 @@ class ProposalService:
                 | ActionKind.MAIL_MOVE
                 | ActionKind.MAIL_DRAFT
                 | ActionKind.APPOINTMENT
+                | ActionKind.MAIL_SEND
+                | ActionKind.MAIL_DELETE
+                | ActionKind.MEETING_INVITE
+                | ActionKind.MEETING_RESPOND
             ):
                 if self._mail is None:
                     raise InvalidInput("outlook_action_off", action=proposal.action.kind.value)

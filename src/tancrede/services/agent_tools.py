@@ -134,6 +134,35 @@ TOOLS: dict[str, Tool] = {
             {"minutes": int, "location": str},
         ),
         Tool(
+            "propose_send",
+            ToolKind.PROPOSE,
+            "card to send an email; the person checks the exact email in a strong"
+            " confirmation, nothing leaves before; same arguments as propose_draft",
+            {"body": str},
+            {"mode": str, "mail": str, "to": str, "cc": str, "subject": str},
+        ),
+        Tool(
+            "propose_delete",
+            ToolKind.PROPOSE,
+            "card to move an email to Deleted Items (strong confirmation, never final)",
+            {"mail": str},
+        ),
+        Tool(
+            "propose_meeting",
+            ToolKind.PROPOSE,
+            "card to send a meeting invitation (strong confirmation); start ="
+            " YYYY-MM-DDTHH:MM, attendees = addresses separated by ;",
+            {"title": str, "start": str, "attendees": str},
+            {"minutes": int, "location": str, "body": str},
+        ),
+        Tool(
+            "propose_meeting_response",
+            ToolKind.PROPOSE,
+            "card to answer an invitation received (strong confirmation); event = its"
+            " #id from list_events, response = accept|tentative|decline",
+            {"event": str, "response": str},
+        ),
+        Tool(
             "propose_style",
             ToolKind.PROPOSE,
             "card with a style hypothesis drawn from the person's own messages",
@@ -172,6 +201,10 @@ MAIL_TOOLS: dict[str, ActionKind] = {
     "propose_mail_move": ActionKind.MAIL_MOVE,
     "propose_draft": ActionKind.MAIL_DRAFT,
     "propose_appointment": ActionKind.APPOINTMENT,
+    "propose_send": ActionKind.MAIL_SEND,
+    "propose_delete": ActionKind.MAIL_DELETE,
+    "propose_meeting": ActionKind.MEETING_INVITE,
+    "propose_meeting_response": ActionKind.MEETING_RESPOND,
 }
 
 
@@ -327,7 +360,8 @@ def event_line(event: CalendarEvent) -> str:
         when = f"{event.start:%Y-%m-%d %H:%M}-{event.end:%H:%M}"
     subject = "private event" if event.private else event.subject or "-"
     place = f" | {event.location}" if event.location else ""
-    return f"event {when} | {subject}{place}"
+    invitation = f" | invitation #{event.ref}" if event.invitation and event.ref else ""
+    return f"event {when} | {subject}{place}{invitation}"
 
 
 PROJECT_STATUSES = frozenset(s.value for s in ProjectStatus)

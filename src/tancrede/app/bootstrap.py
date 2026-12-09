@@ -13,6 +13,7 @@ from pathlib import Path
 from tancrede import i18n
 from tancrede.adapters.outlook import OutlookConnector, outlook_connector, outlook_installed
 from tancrede.adapters.outlook_actions import outlook_writer
+from tancrede.adapters.outlook_strong import outlook_strong_writer
 from tancrede.adapters.sources import LocalFolderRepository
 from tancrede.adapters.tame import TameCli, TameTaskStore
 from tancrede.app.destinations import (
@@ -66,7 +67,7 @@ from tancrede.services.assistant_service import AssistantService
 from tancrede.services.calendar_service import CalendarService
 from tancrede.services.conversation_service import ConversationService
 from tancrede.services.index_service import IndexService
-from tancrede.services.mail_actions import MailActions
+from tancrede.services.mail_actions import STRONG_NAMES, MailActions
 from tancrede.services.note_service import NoteService
 from tancrede.services.project_service import ProjectService
 from tancrede.services.proposal_service import ProposalService
@@ -239,16 +240,20 @@ def _wire(
     notes = NoteService(NoteRepository(database), index_repository, classifier, search)
     project_repository = task_store(settings, database)
     proposal_repository = ProposalRepository(database)
+    actions = frozenset(settings.outlook.actions)
     mail = (
         MailActions(
             outlook_writer(),
             mail_items,
-            frozenset(settings.outlook.actions),
+            actions,
             pseudonyms.known_address,
+            # Send, delete, invite, respond: strong confirmation only (#38).
+            outlook_strong_writer() if actions & STRONG_NAMES else None,
+            frozenset(settings.outlook.internal_domains),
         )
-        if outlook is not None and settings.outlook.actions
+        if outlook is not None and actions
         else None
-    )  # reversible Outlook actions, each confirmed on a card (issue #37)
+    )  # Outlook actions, each one confirmed (issues #37, #38)
     proposals = ProposalService(database, proposal_repository, project_repository, mail)
     projects = ProjectService(project_repository)
     calendar = CalendarService(outlook, classifier) if outlook is not None else None

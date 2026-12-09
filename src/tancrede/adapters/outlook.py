@@ -35,6 +35,7 @@ FOLDER_CALENDAR = 9
 CLASS_APPOINTMENT = 26
 CLASS_MAIL = 43
 PRIVATE_SENSITIVITIES = frozenset({2, 3})  # olPrivate, olConfidential
+MEETING_RECEIVED = 3  # OlMeetingStatus.olMeetingReceived
 
 MAIL_KIND = "email"
 MAIL_PREFIX = "outlook:"
@@ -59,6 +60,11 @@ class MailMessage:
     received: datetime
     body: str
     categories: str = ""
+
+
+def occurrence_ref(entry_id: str, start: datetime) -> str:
+    """Short id of one calendar occurrence (a series shares its EntryID)."""
+    return hashlib.sha256(f"{entry_id}|{start.isoformat()}".encode()).hexdigest()[:8]
 
 
 def mail_digest(entry_id: str) -> str:
@@ -248,6 +254,8 @@ class OutlookConnector:
             location=_text(item.Location),
             all_day=all_day,
             detail=str(item.Body or "")[:MAX_EVENT_DETAIL_CHARS],
+            ref=occurrence_ref(_text(item.EntryID), start),
+            invitation=int(item.MeetingStatus or 0) == MEETING_RECEIVED,
         )
 
 
