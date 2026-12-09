@@ -101,7 +101,7 @@ def test_init_refuses_to_overwrite_without_force(clean_env: dict[str, str]) -> N
 def test_init_force_keeps_a_backup(clean_env: dict[str, str]) -> None:
     path = _write_config(clean_env, "# mine\n")
     paths = resolve_paths(Profile.REAL, clean_env, None)
-    console = ScriptedConsole(["", "", "", "tiny", LABEL])
+    console = ScriptedConsole(["", "", "", "non", "tiny", LABEL])
     init_config(paths, console, _no_models, force=True)
     backups = list(path.parent.glob("config.toml.*.bak"))
     assert len(backups) == 1 and backups[0].read_text(encoding="utf-8") == "# mine\n"
@@ -111,7 +111,7 @@ def test_init_force_keeps_a_backup(clean_env: dict[str, str]) -> None:
 def test_remote_host_must_be_allowed_in_enclave(clean_env: dict[str, str]) -> None:
     paths = resolve_paths(Profile.REAL, clean_env, None)
     remote = "https://gateway.example.com/v1"
-    answers = ["", "", remote, "non", remote, "oui", "sk-fictive", "m", LABEL]
+    answers = ["", "", remote, "non", remote, "oui", "sk-fictive", "non", "m", LABEL]
     console = ScriptedConsole(answers)
     init_config(paths, console, _no_models)
     settings = parse_settings(tomllib.loads(paths.config_file.read_text(encoding="utf-8")))
@@ -122,14 +122,14 @@ def test_remote_host_must_be_allowed_in_enclave(clean_env: dict[str, str]) -> No
 
 def test_enclave_requires_an_excluded_label(clean_env: dict[str, str]) -> None:
     paths = resolve_paths(Profile.REAL, clean_env, None)
-    console = ScriptedConsole(["", "", "", "m", "", LABEL])
+    console = ScriptedConsole(["", "", "", "non", "m", "", LABEL])
     init_config(paths, console, _no_models)
     assert "exige au moins un marquage exclu" in console.output
 
 
 def test_open_mode_needs_confirmation_and_no_label(clean_env: dict[str, str]) -> None:
     paths = resolve_paths(Profile.REAL, clean_env, None)
-    console = ScriptedConsole(["ouvert", "oui", "", "", "m", ""])
+    console = ScriptedConsole(["ouvert", "oui", "", "", "non", "m", "", "oui"])
     init_config(paths, console, _no_models)
     text = paths.config_file.read_text(encoding="utf-8")
     assert parse_settings(tomllib.loads(text)).mode == "open"
@@ -137,7 +137,7 @@ def test_open_mode_needs_confirmation_and_no_label(clean_env: dict[str, str]) ->
 
 def test_open_mode_not_confirmed_stays_enclave(clean_env: dict[str, str]) -> None:
     paths = resolve_paths(Profile.REAL, clean_env, None)
-    console = ScriptedConsole(["ouvert", "", "", "", "m", LABEL])
+    console = ScriptedConsole(["ouvert", "", "", "", "non", "m", LABEL])
     init_config(paths, console, _no_models)
     text = paths.config_file.read_text(encoding="utf-8")
     assert parse_settings(tomllib.loads(text)).mode == "enclave"
@@ -145,7 +145,7 @@ def test_open_mode_not_confirmed_stays_enclave(clean_env: dict[str, str]) -> Non
 
 def test_missing_folder_is_asked_again(clean_env: dict[str, str], tmp_path: Path) -> None:
     paths = resolve_paths(Profile.REAL, clean_env, None)
-    console = ScriptedConsole(["", str(tmp_path / "nope"), "", "", "m", LABEL])
+    console = ScriptedConsole(["", str(tmp_path / "nope"), "", "", "non", "m", LABEL])
     init_config(paths, console, _no_models)
     assert "Dossier introuvable" in console.output
 
@@ -273,3 +273,68 @@ def test_editor_command(environ: dict[str, str], platform: str, expected: list[s
 
 def test_main_routes_config_commands(clean_env: dict[str, str]) -> None:
     assert main(["--profile", "real", "config", "path"], environ=clean_env) == 0
+
+
+def test_unreachable_server_asks_for_another_address(
+    clean_env: dict[str, str], fake_server: str
+) -> None:
+    paths = resolve_paths(Profile.REAL, clean_env, None)
+    calls: list[str] = []
+
+    def lister(url: str, _key: str | None) -> list[str]:
+        calls.append(url)
+        if url != fake_server:
+            raise ModelUnavailable("gateway_connection", name="localhost", error="ConnectError")
+        return ["tiny"]
+
+    console = ScriptedConsole(["", "", "", "", fake_server, "", LABEL])
+    init_config(paths, console, lister)
+    assert calls == ["http://localhost:11434/v1", fake_server]
+    assert "Saisir une autre adresse" in console.output
+    settings = parse_settings(tomllib.loads(paths.config_file.read_text(encoding="utf-8")))
+    assert settings.gateways["local"].base_url == fake_server
+    assert settings.gateways["local"].model == "tiny"
+
+
+def test_home_folder_needs_confirmation(clean_env: dict[str, str]) -> None:
+    paths = resolve_paths(Profile.REAL, clean_env, None)
+    home = str(Path.home())
+    console = ScriptedConsole(["", home, "", home, "oui", "", "", "non", "m", LABEL])
+    init_config(paths, console, _no_models)
+    settings = parse_settings(tomllib.loads(paths.config_file.read_text(encoding="utf-8")))
+    assert settings.allowed_folders == [Path.home().resolve()]
+    assert console.output.count("dossier très large") == 2
+
+
+def test_open_mode_without_label_asks_again_when_refused(clean_env: dict[str, str]) -> None:
+    paths = resolve_paths(Profile.REAL, clean_env, None)
+    console = ScriptedConsole(["ouvert", "oui", "", "", "non", "m", "", "", LABEL])
+    init_config(paths, console, _no_models)
+    assert "aucun contenu ne sera filtré" in console.output
+    text = paths.config_file.read_text(encoding="utf-8")
+    assert [r.name for r in parse_settings(tomllib.loads(text)).classification.excluded_labels] == [
+        LABEL
+    ]
+
+
+def test_command_line_errors_are_in_french(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(["config"])
+    err = capsys.readouterr().err
+    assert "arguments obligatoires manquants : {init,check,show,path,edit}" in err
+    assert "utilisation :" in err
+
+
+def test_show_lists_the_extra_certificate_authority(
+    clean_env: dict[str, str], tmp_path: Path
+) -> None:
+    bundle = (tmp_path / "ca.pem").as_posix()
+    _write_config(
+        clean_env,
+        'default_gateway = "local"\n[gateways.local]\ntype = "openai"\n'
+        f'base_url = "https://gateway.example.com/v1"\nmodel = "m"\nca_bundle = "{bundle}"\n'
+        f'[[classification.excluded_labels]]\nname = "{LABEL}"\n',
+    )
+    console = ScriptedConsole([])
+    assert _run(["config", "show"], clean_env, console) == 0
+    assert "autorité de certification supplémentaire" in console.output

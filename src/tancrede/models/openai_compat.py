@@ -7,11 +7,13 @@ APIs. Error messages never include prompt or answer text.
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
 
 from tancrede.domain.errors import ConfigError, ModelUnavailable
+from tancrede.models.tls import connection_error, ssl_context
 from tancrede.models.types import ModelRequest, ModelResponse
 from tancrede.policy.network import is_loopback
 
@@ -25,6 +27,7 @@ class OpenAICompatibleGateway:
         *,
         api_key: str | None = None,
         timeout_s: float = 60.0,
+        ca_bundle: Path | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         parts = urlsplit(base_url)
@@ -40,6 +43,7 @@ class OpenAICompatibleGateway:
             base_url=base_url.rstrip("/") + "/",
             headers=headers,
             timeout=timeout_s,
+            verify=ssl_context(ca_bundle),
             transport=transport,
             # Never route loopback traffic through a system proxy.
             trust_env=not is_loopback(self._host),
@@ -68,9 +72,7 @@ class OpenAICompatibleGateway:
         try:
             response = self._client.post("chat/completions", json=payload)
         except httpx.HTTPError as exc:
-            raise ModelUnavailable(
-                "gateway_connection", name=self._name, error=type(exc).__name__
-            ) from None
+            raise connection_error(self._name, exc) from None
         latency_ms = round((time.perf_counter() - start) * 1000)
         if response.status_code >= 400:
             raise ModelUnavailable("gateway_http", name=self._name, status=response.status_code)
@@ -97,6 +99,7 @@ def list_models(
     *,
     api_key: str | None = None,
     timeout_s: float = 5.0,
+    ca_bundle: Path | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> list[str]:
     """Model names served by an OpenAI-compatible endpoint (`GET /models`).
@@ -110,6 +113,7 @@ def list_models(
             base_url=base_url.rstrip("/") + "/",
             headers=headers,
             timeout=timeout_s,
+            verify=ssl_context(ca_bundle),
             transport=transport,
             trust_env=not is_loopback(host),
         ) as client:

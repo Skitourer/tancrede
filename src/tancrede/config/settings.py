@@ -26,6 +26,8 @@ class GatewayConfig(_Strict):
     model: str | None = None
     api_key: SecretStr | None = None
     timeout_s: float = Field(default=60.0, gt=0)
+    # Extra certificate authority (PEM file), trusted on top of the system store.
+    ca_bundle: Path | None = None
     options: dict[str, Any] = Field(default_factory=dict)
 
 
