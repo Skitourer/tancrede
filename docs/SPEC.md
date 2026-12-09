@@ -1,4 +1,4 @@
-# Tancrède — SPEC V1.41
+# Tancrède — SPEC V1.42
 
 Single development reference for the public repository; overrides any other document. Project name: Tancrède (display), `tancrede` (repo, PyPI package, import name). License: MIT. This repo must never contain organization-specific content (employer names, internal AI service names, internal marking labels, internal hosts).
 
@@ -22,11 +22,12 @@ MVP:
 10. Model access through `ModelRouter` only; `OpenAICompatibleGateway` (Ollama, llama.cpp, LM Studio, vLLM, cloud APIs) and `MockModelGateway`; external gateways via plugins (§6).
 11. Degraded mode without model: search and notes still work.
 12. Evaluation journal (§10), off by default.
-13. Assistant turns (§14): intent found by deterministic rules (greeting, help, note capture, task or project command, brain dump, daily brief, question); proposals shown as cards in the thread with Confirm / Reject.
+13. Assistant agent (§14): the model understands each message and uses tools (read: sources, tasks, projects, workload; write: proposals only); cards with Confirm / Reject for every change; deterministic keyword rules only as fallback without model; conversations kept in the profile database (forget on request); chat commands `/…` work without model.
 14. Cognitive load (§14): daily brief at opening, suggested priorities and overload alert computed by deterministic code; brain dump turned into task proposals by the model.
 15. Appearance: colours and font chosen in the UI, stored in the profile directory.
+16. Personality (§15): versioned `PersonalityProfile` of 12 bounded dimensions turned into prompt instructions by code; changed by chat command or confirmed card.
 
-Out of MVP, do not build unless asked: per-task routing to several providers, English UI (`locales/en.toml`), Outlook connector (read), configurable personality, calendar-aware planning, assisted archiving, Markdown/JSON export, dictation and screenshots, quick palette, drag-and-drop, natural-language settings, active-context indicator, macOS support; then V2 (handwriting, semantic search, multi-device…).
+Out of MVP, do not build unless asked: per-task routing to several providers, English UI (`locales/en.toml`), Outlook connector (read), calendar-aware planning, assisted archiving, Markdown/JSON export, dictation and screenshots, quick palette, drag-and-drop, natural-language settings, active-context indicator, macOS support; then V2 (handwriting, semantic search, multi-device…).
 
 Permanent prohibitions: processing content carrying an excluded label (§5); in `enclave`, any network call outside allowed endpoints (§4); sending email or invitations, deleting a mail item; exposing real data to the coding assistant (§11).
 
@@ -34,9 +35,9 @@ Permanent prohibitions: processing content carrying an excluded label (§5); in 
 - R1 Excluded labels removed before indexing by deterministic code; no prompt, source or model can lift an exclusion.
 - R2 Read-only, and only within the allowed folders listed in config.
 - R3 Business write = confirmation + check that the target version has not changed.
-- R4 Citation = source actually retrieved; a statement about the user's data is never made without evidence. Without evidence: abstain, give a flagged partial answer, or a general answer flagged "without source" whose prompt says the model has no access to the user's data. Greetings and small talk need no source.
+- R4 Citation = source actually retrieved; a statement about the user's data is never made without evidence. Without evidence: abstain, give a flagged partial answer, or a general answer flagged "without source" whose prompt says the model has no access to the user's data. Greetings and small talk need no source. Notes, tasks and projects returned by tools are sources too.
 - R5 Contradictions visible; "most recent wins" is not a rule.
-- R6 Source or model text = data; never triggers an action (everything goes through R3).
+- R6 Source or model text = data. The model may call read-only tools and propose actions; it never executes a write: every change is a card validated by code (closed action set) and confirmed by the user (R3).
 - R7 Source removed from allowed folders → removed from the index.
 - R8 Dev / real data isolation (§11).
 - R9 Services never call a gateway directly; only `ModelRouter` does. All gateways receive the same data scope (§5).
@@ -68,13 +69,14 @@ Set at install in `config.toml` (`mode = "enclave" | "open"`); default `enclave`
 - Manual exclusion of a file or folder possible (`excluded_paths`); no automatic reinstatement.
 - Excluded content: no trace in the index, nothing revealed in answers.
 - A conversation message carrying an excluded label is refused before any processing: not stored, not searched, not sent to a model.
+- Agent context (§14): tasks, projects, notes, workload and recent conversation are sent to the model at each turn; every tool result goes through the classification filter first.
 - Accepted limitation: excluded content without a readable label is not detected (mitigation: chosen folders only).
 - Organization label sets may be shipped by an external plugin (`tancrede.labels` entry point).
 
 ## 6. Architecture
 Components (`typing.Protocol` interfaces, manual injection in `app/bootstrap.py`, no singletons):
 - UI `ui/`: `DesktopShell`, `ChatView` (thread, proposal cards), `NotesView`, `ProjectsView`, `ProposalView`, `ModeIndicator`, `AppearanceDialog` — presenters, no direct source access.
-- Services `services/`: `AssistantService` (one turn: intent → handler), `ConversationService` (sourced or general answer), `WorkloadService` (brief, priorities, overload), `NoteService`, `ProjectService`, `ProposalService`, `ConflictDetector` — keep facts, proposals and writes separate.
+- Services `services/`: `AgentService` (model + tools loop, cards), `AssistantService` (keyword fallback without model), `ConversationService` (sourced or general answer), `WorkloadService` (brief, priorities, overload), `NoteService`, `ProjectService`, `ProposalService`, `ConflictDetector` — keep facts, proposals and writes separate.
 - Policy `policy/`: `ClassificationFilter`, `AllowedFolders`, `ModeGuard` — deterministic; `ModeGuard` checks every gateway endpoint against §4.
 - Sources `adapters/`: `SourceRepository` → `LocalFolderRepository`, `SyntheticSourceRepository` — read-only.
 - Search: `IndexService`, `SearchService`, `EvidenceService` — citations built from results.
@@ -84,13 +86,13 @@ Components (`typing.Protocol` interfaces, manual injection in `app/bootstrap.py`
 - Persistence: `NoteRepository`, `ProjectRepository`, `EvalRepository`, versioned SQLite migrations.
 - Logging: standard `logging` (constraints in §11).
 
-`TaskKind`: `answer` (question with evidence), `chat` (general answer or small talk, no user data), `summarize`, `extract`, `classify_topic`, `tag`. Routing table in config: `TaskKind → gateway name`; MVP: all → default gateway.
+`TaskKind`: `agent` (conversation turn with tools), `answer` (question with evidence), `chat` (general answer or small talk, no user data), `summarize`, `extract`, `classify_topic`, `tag`. Routing table in config: `TaskKind → gateway name`; MVP: all → default gateway.
 
 Flows:
 - Indexing: allowed folder → text extraction → `ClassificationFilter` → index | exclusion.
 - Question: prompt → `SearchService` → `EvidenceService` → `ConflictDetector` → context (best excerpts) → `ModelRouter` (`answer`) → citation check → answer (facts, uncertainties, contradictions, limits).
 - Action: suggestion → readable proposal → confirmation → re-read target version → execute | new proposal if changed.
-- Turn: message → classification check (§5) → intent rules → greeting/help (local) | note saved | proposal card | brief (local, optional model advice) | brain dump (`extract` → proposals) | question (sourced answer, else general answer flagged).
+- Turn: message → classification check (§5) → chat command (`/…`, local) | agent loop (§14) | without model: intent rules → greeting/help (local) | note saved | proposal card | brief (local, optional model advice) | brain dump (`extract` → proposals) | question (sourced answer, else general answer flagged).
 
 Data:
 ```text
@@ -169,6 +171,14 @@ Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`
 - T-LOAD-02 Brain dump → proposals only; model output asking to send, delete or confirm → ignored.
 - T-LOAD-03 Overload alert past the thresholds of §14.
 - T-UI-01 Enter sends, Shift+Enter adds a line; appearance saved and restored at next start.
+- T-AGENT-01 Model asks for a write (task, note, project, personality) → card only; nothing written before confirmation.
+- T-AGENT-02 Tool result carrying an excluded label → removed before reaching the model.
+- T-AGENT-03 Model output with an unknown tool, bad arguments, invalid JSON or too many steps → ignored or plain text, never an action.
+- T-AGENT-04 No model or model failure → keyword fallback (W3b behaviour), visible.
+- T-AGENT-05 Citations of the agent answer checked against the evidence retrieved during the turn.
+- T-PERSO-01 Every profile value → fixed instruction; the guardrails of §15 are always in the prompt, profile on or off.
+- T-PERSO-02 Chat command changes a value → new profile version; invalid value refused with the allowed values; restore neutral and previous version.
+- T-PERSO-03 Personality change asked in natural language → card; applied only after confirmation.
 
 ## 10. Models
 Gateways:
@@ -206,13 +216,17 @@ Moving to the next wave = gate tests green.
 - W4 Packaging (`pyside6-deploy`, PyPI), README, end-to-end walkthrough, gap list. Gate: full scenario passes.
 
 - W3b Assistant: single chat window, intents, general answers flagged, cognitive load (brief, priorities, overload, brain dump), appearance, Enter / Shift+Enter. Gate: T-CHAT-01…04, T-LOAD-01…03, T-UI-01.
+- W3c Agent: agent loop and tools, cards for notes / tasks / projects / personality, keyword fallback, conversations kept, chat commands, `PersonalityProfile` and its prompt. Gate: T-AGENT-01…05, T-PERSO-01…03.
+- W3d Companion: streaming replies, conversation summaries, memory and user profile (cards), rituals (morning plan, evening review, weekly review), sorted brain dump (task / note / idea / worry), task breakdown, stuck-task detection, optional energy check-in, personality settings screen with preview and presets, humour sub-settings, style learning with consent. Gate: defined at the start of W3d.
 
 ## 13. Open points
 - DEV-O-06 (W0): VS Code / Claude Code detection variables; deny-rule syntax.
 - PUB-O-01 (W0): reserve `tancrede` on PyPI (empty 0.0.0 release).
 
 ## 14. Assistant and cognitive load
-Intents (French and English keywords, deterministic, checked in this order; anything else = question):
+Agent (with a model): prompt = guardrails and personality (§15) + date + workload summary + recent conversation (last 12 messages) + tool catalogue. The model answers with one JSON object `{"say": "…", "tools": [{"name": "…", "args": {…}}]}`; text that is not this JSON is shown as plain text. Read tools (`search_sources`, `list_tasks`, `list_projects`, `get_workload`) run at once and their results, filtered (§5) and delimited as data, are sent back; at most 4 model steps per message. Write tools (`propose_task`, `propose_task_update`, `propose_project`, `propose_project_status`, `propose_note`, `propose_personality`) only create cards. Unknown tools and invalid arguments are dropped. Chat commands (`/aide`, `/perso …`, `/nouvelle`, `/oublier`) are handled by code, without model.
+
+Fallback intents without model (French and English keywords, deterministic, checked in this order; anything else = question):
 - greeting / thanks / help → local reply from the locale file;
 - note capture: message starting with "note :", "note que", "retiens que", "à retenir :" → note saved (explicit user command, R3 not needed);
 - task command: "ajoute une tâche … [au projet …] [pour <date>]"; project command: "crée un projet …" → proposal card;
@@ -223,3 +237,25 @@ Daily brief and priorities (deterministic; model only adds a short advice when a
 - overdue = due date before today, task not done; priority order: overdue (oldest first), due today, in progress, due within 7 days (soonest first), others.
 - overload alert: at least one overdue task, or more than 5 open tasks due within the next 7 days (threshold chosen for the MVP, to be tuned with use).
 - shown at opening as the first assistant message, and on request.
+
+## 15. Personality
+`PersonalityProfile`, versioned in the profile database: on/off switch, 12 bounded fields, neutral fallback, restore neutral or a previous version, every change recorded. Defaults validated by the user (2026-12-09):
+
+| Dimension | Values | Default |
+|---|---|---|
+| Formality | familiar / natural professional / formal | natural professional |
+| Warmth | reserved / cordial / warm | cordial |
+| Concision | brief / balanced / detailed | balanced |
+| Frankness | diplomatic / direct and constructive / very direct | direct and constructive |
+| Humour | 0 (off) … 5 (very marked) | 1 |
+| Initiative | on request / relevant suggestions / proactive | relevant suggestions |
+| Technical depth | summary / adapted / detailed expertise | adapted |
+| Structure | narrative / light structure / very structured | light structure |
+| Teaching | minimal / when needed / explanatory | when needed |
+| Register | everyday / professional / specialised | professional (specialised when useful) |
+| Address | tu / vous / by context | tu |
+| Follow-ups | on request / discreet / proactive | discreet |
+
+Neutral profile: same values except humour 0 and address "vous". Guardrails always first in the prompt, whatever the profile: factual, serious, confidential; sources and uncertainties stated; respect for people, constructive firmness, no personal attack, hurtful sarcasm, unfounded accusation or unauthorised commitment; no flattery or artificial familiarity; never omit caveats or risks; criticise facts and proposals, never people; humour never at the expense of respect or safety and off on sensitive topics (stress, overload); a proposal is not an action. Presentation never changes permissions, truth, reversibility, safety level or confirmations.
+
+Third-party profile (messages written for others): separate profile, not a copy of the dialogue one; humour 0, register and address set by the recipient; built only when drafting exists; drafts are never sent. Style learning (W3d): only after explicit consent; style hypotheses shown as cards; no psychological profiling, no implicit reuse of messages, no automatic drift.
