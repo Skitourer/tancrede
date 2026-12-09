@@ -440,6 +440,14 @@ def agent_reply_html(reply: AgentReply) -> str:
         parts.append(profile_html(reply.profile))
     if reply.history:
         parts.append(history_html(reply.history))
+    if reply.facts:
+        items = "".join(
+            f"<li>{escape(t('commands.memory_item', id=f.id, text=f.text))}</li>"
+            for f in reply.facts
+        )
+        parts.append(f"<ul>{items}</ul>")
+    elif reply.local == "commands.memory":
+        parts.append(_paragraph(t("commands.memory_empty")))
     return "".join(parts)
 
 
@@ -455,6 +463,8 @@ def describe_card(
             return describe_proposal(card.proposal, project_of, task_of, with_version=False)
         case CardKind.NOTE:
             return t("agent.card.note", text=card.text)
+        case CardKind.MEMORY:
+            return t("agent.card.memory", text=card.text)
         case CardKind.PERSONALITY:
             assert card.dimension is not None and card.value is not None
             return t(

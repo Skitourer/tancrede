@@ -43,6 +43,7 @@ from tancrede.persistence.conversation_repository import ConversationRepository
 from tancrede.persistence.database import open_database
 from tancrede.persistence.eval_repository import EvalRepository
 from tancrede.persistence.index_repository import IndexRepository
+from tancrede.persistence.memory_repository import MemoryRepository
 from tancrede.persistence.mode_repository import ModeRepository
 from tancrede.persistence.note_repository import NoteRepository
 from tancrede.persistence.personality_repository import PersonalityRepository
@@ -256,6 +257,7 @@ def _wire(
         classifier=classifier,
         conversations=ConversationRepository(database),
         personality=PersonalityRepository(database),
+        memory=MemoryRepository(database),
     )
 
     if resolution.change is not None:  # recorded once startup succeeded (T-MODE-06)

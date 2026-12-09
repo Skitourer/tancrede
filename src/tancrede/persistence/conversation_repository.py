@@ -67,3 +67,27 @@ class ConversationRepository:
         with transaction(self._conn):
             self._conn.execute("DELETE FROM messages WHERE conversation_id = ?", (conversation_id,))
             self._conn.execute("DELETE FROM conversations WHERE id = ?", (conversation_id,))
+
+    def summary(self, conversation_id: int) -> tuple[str, int]:
+        """The summary of older messages and the id of the last message it covers."""
+        row = self._conn.execute(
+            "SELECT summary, summary_upto FROM conversations WHERE id = ?", (conversation_id,)
+        ).fetchone()
+        return (str(row[0]), int(row[1])) if row else ("", 0)
+
+    def set_summary(self, conversation_id: int, text: str, upto: int) -> None:
+        self._conn.execute(
+            "UPDATE conversations SET summary = ?, summary_upto = ? WHERE id = ?",
+            (text, upto, conversation_id),
+        )
+
+    def unsummarised(self, conversation_id: int, keep: int) -> list[tuple[int, StoredMessage]]:
+        """Messages after the summary and before the last `keep` ones, oldest first."""
+        _, upto = self.summary(conversation_id)
+        rows = self._conn.execute(
+            "SELECT id, role, content, created_at FROM messages"
+            " WHERE conversation_id = ? AND id > ? ORDER BY id",
+            (conversation_id, upto),
+        ).fetchall()
+        older = rows[: max(0, len(rows) - keep)]
+        return [(int(r[0]), StoredMessage(r[1], r[2], r[3])) for r in older]

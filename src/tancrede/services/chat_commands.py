@@ -31,6 +31,8 @@ class CommandKind(StrEnum):
     FORGET = "forget"
     RITUAL = "ritual"  # morning plan, evening review, weekly review
     ENERGY = "energy"  # energy check-in (T-ENERGY-01)
+    MEMORY = "memory"  # list what Tancrède remembers (T-MEM-01)
+    MEMORY_FORGET = "memory_forget"  # forget one fact, by number
     INVALID = "invalid"  # message key in `error`, details in `params`
 
 
@@ -147,6 +149,13 @@ def parse_command(message: str) -> Command | None:
         return Command(CommandKind.CLEAR)
     if _is(name, "commands.names.forget"):
         return Command(CommandKind.FORGET)
+    if _is(name, "commands.names.memory"):
+        words = rest.split()
+        if not words:
+            return Command(CommandKind.MEMORY)
+        if len(words) == 2 and _is(words[0], "commands.names.forget") and words[1].isdigit():
+            return Command(CommandKind.MEMORY_FORGET, value=int(words[1]))
+        return Command(CommandKind.INVALID, error="commands.bad_memory")
     if _is(name, "commands.names.energy"):
         for level in Energy:
             if rest.strip() and _is(rest.strip(), f"commands.energy.{level.value}"):
@@ -177,6 +186,7 @@ SIMPLE_COMMANDS = (
     ("clear", ""),
     ("new", ""),
     ("forget", ""),
+    ("memory", ""),
     ("morning", ""),
     ("evening", ""),
     ("weekly", ""),
