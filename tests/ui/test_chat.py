@@ -25,6 +25,7 @@ from tancrede.ui.appearance import (
     PRESETS,
     Appearance,
     load_appearance,
+    mix,
     stylesheet,
 )
 from tancrede.ui.appearance_dialog import AppearanceDialog, safe_font_name
@@ -275,3 +276,14 @@ def test_terminal_prefix_sits_on_the_first_line() -> None:
 
 def test_presets_keep_the_terminal_choice() -> None:
     assert "terminal" not in PRESET_FIELDS
+
+
+def test_mix_moves_a_colour_towards_another() -> None:
+    assert mix("#000000", "#ffffff", 0.5) == "#808080"
+    assert mix("#3f6b5a", "#3f6b5a", 0.3) == "#3f6b5a"
+
+
+def test_buttons_highlight_on_hover_in_both_styles() -> None:
+    for terminal in (False, True):
+        sheet = stylesheet(Appearance(terminal=terminal))
+        assert "QPushButton:hover" in sheet and "QPushButton#secondary:hover" in sheet

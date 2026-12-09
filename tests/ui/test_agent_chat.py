@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QLabel
 from pytestqt.qtbot import QtBot
 
 from tancrede.app.bootstrap import AppContext
@@ -54,6 +55,16 @@ def test_agent_turn_runs_in_background_and_shows_cards(ctx: AppContext, qtbot: Q
     assert "Helios" in card.label.text() and ctx.projects.projects() == []
     card.confirm()
     assert [p.title for p in ctx.projects.projects()] == ["Helios"]
+
+
+def test_running_turn_is_announced_once(ctx: AppContext, qtbot: QtBot) -> None:
+    view = _chat(ctx, qtbot, say("Voici."))
+    _send(view, "Bonjour")
+    assert view.busy
+    hint = t("ui.chat.thinking").split("(")[1]  # "(Échap pour annuler)"
+    shown = [label for label in view.findChildren(QLabel) if hint in label.text()]
+    assert len(shown) == 1
+    qtbot.waitUntil(lambda: not view.busy, timeout=5000)
 
 
 def test_cancel_during_the_agent_turn(ctx: AppContext, qtbot: QtBot) -> None:

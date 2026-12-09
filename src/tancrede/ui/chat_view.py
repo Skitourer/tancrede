@@ -161,7 +161,6 @@ class ChatView(QWidget):
         self.cancel_button = QPushButton(t("ui.conversation.cancel"))
         self.cancel_button.setObjectName("secondary")
         self.cancel_button.setEnabled(False)
-        self.status = QLabel()
 
         row = QHBoxLayout()
         row.addWidget(self.prompt, 1)
@@ -173,7 +172,6 @@ class ChatView(QWidget):
         composer.setMaximumWidth(COLUMN_WIDTH)
         composer_layout = QVBoxLayout(composer)
         composer_layout.setContentsMargins(0, 0, 0, 0)
-        composer_layout.addWidget(self.status)
         composer_layout.addLayout(row)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 8, 16, 12)
@@ -371,7 +369,6 @@ class ChatView(QWidget):
     def _set_busy(self, busy: bool) -> None:
         self.send_button.setEnabled(not busy)
         self.cancel_button.setEnabled(busy)
-        self.status.setText(t("ui.chat.running") if busy else "")
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt override
         # Escape inside the prompt cancels too (the prompt has the focus most of the time).
