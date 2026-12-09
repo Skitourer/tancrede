@@ -206,6 +206,11 @@ Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`
 - T-OUTLOOK-02 An email gone or out of the window leaves the index; connector off → no email left; Outlook not answering → emails kept as they are, error shown.
 - T-OUTLOOK-03 Daily brief lists today's events; labelled events are dropped, private ones show their times only; Outlook not answering → stated in the brief, tasks still shown.
 - T-OUTLOOK-04 `dev` refuses the Outlook connector; enabled outside Windows → clear startup error; enabled on Windows without classic Outlook → runs as off with a notice, calendar tool not offered to the model.
+- T-CONN-01 Connector installed but not configured → card in the chat at startup (Activate / Later / Don't offer again); nothing changes before Activate.
+- T-CONN-02 Activate changes only the connector's section of `config.toml` (comments and other sections kept), keeps `config.toml.bak`; an invalid result writes nothing.
+- T-CONN-03 "Don't offer again" survives restarts; "Later" asks again at the next start.
+- T-CONN-04 `dev` profile: no offer, no detection.
+- T-CONN-05 `tancrede config connectors` shows each connector's status and activates the installed ones on request.
 
 ## 10. Models
 Gateways:
@@ -357,5 +362,6 @@ States:
 - not installed (Windows without classic Outlook registered for COM, e.g. the new Outlook only): runs as off, with a notice in the chat at startup and in `tancrede index`; a COM "class not registered" answer gets the same message.
 - not answering (Outlook installed but failing): emails already indexed are kept, the brief says the calendar is unavailable, `tancrede index` exits with code 1.
 - `config init` asks about Outlook only when classic Outlook is registered.
+- installed after configuration (TAME too): offered once per start by a card in the chat, or with `tancrede config connectors` (T-CONN-01…05); activation edits only `[outlook]` or `[tasks]`, after a backup, and takes effect at the next start; "Don't offer again" is kept in `connector_offers.json` in the profile folder.
 
 COM errors become `SourceUnavailable`; logs carry codes only.

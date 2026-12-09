@@ -47,7 +47,8 @@ tancrede ui               # the desktop app
 
 `tancrede config check` validates the configuration again, `config show` prints it (API keys
 masked), `config path` gives the files used and `config edit` opens `config.toml` and
-validates it on close. HTTPS certificates are checked against the system trust store, so a
+validates it on close. `config connectors` shows TAME and Outlook and activates one installed
+after the configuration (the app also offers it in the chat at startup). HTTPS certificates are checked against the system trust store, so a
 company certificate authority trusted by your browser is trusted too. The commented template
 is [`docs/config.example.toml`](docs/config.example.toml). Data lives in your user data
 directory (`%LOCALAPPDATA%\Tancrede` on Windows, `~/.local/share/Tancrede` on Linux).

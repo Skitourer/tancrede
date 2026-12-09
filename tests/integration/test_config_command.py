@@ -351,7 +351,7 @@ def test_command_line_errors_are_in_french(capsys: pytest.CaptureFixture[str]) -
     with pytest.raises(SystemExit):
         main(["config"])
     err = capsys.readouterr().err
-    assert "arguments obligatoires manquants : {init,check,show,path,edit}" in err
+    assert "arguments obligatoires manquants : {init,check,show,path,edit,connectors}" in err
     assert "utilisation :" in err
 
 

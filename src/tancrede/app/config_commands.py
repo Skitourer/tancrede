@@ -22,8 +22,18 @@ from urllib.parse import urlsplit
 
 from tancrede.adapters.outlook import outlook_installed
 from tancrede.app.bootstrap import bootstrap, load_profile_settings
+from tancrede.app.connectors import (
+    DECLINED_FILE,
+    ConnectorOffers,
+    OutlookFinder,
+    TameFinder,
+    detect,
+    find_tame,
+    read_declined,
+)
 from tancrede.app.destinations import ConfirmOpen, destination, destinations_text
 from tancrede.app.gateway_check import check_gateways
+from tancrede.config.connector_offers import Offer, configured
 from tancrede.config.profiles import (
     Profile,
     ProfilePaths,
@@ -83,20 +93,14 @@ def add_config_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) 
     actions.add_parser("show", help=t("cli.config_show_help"))
     actions.add_parser("path", help=t("cli.config_path_help"))
     actions.add_parser("edit", help=t("cli.config_edit_help"))
-    actions.metavar = "{init,check,show,path,edit}"  # named in errors instead of `config_command`
+    actions.add_parser("connectors", help=t("cli.config_connectors_help"))
+    actions.metavar = (
+        "{init,check,show,path,edit,connectors}"  # named in errors instead of `config_command`
+    )
 
 
 def _list_models(base_url: str, api_key: str | None) -> list[str]:
     return list_models(base_url, api_key=api_key)
-
-
-TameFinder = Callable[[], str | None]
-OutlookFinder = Callable[[], bool]
-
-
-def _find_tame() -> str | None:
-    """Full path of `tk`, so the desktop app finds it whatever its PATH."""
-    return shutil.which("tk")
 
 
 def run_config(
@@ -106,7 +110,7 @@ def run_config(
     console: Console,
     confirm_mode: ConfirmOpen,
     lister: ModelLister = _list_models,
-    tame_finder: TameFinder = _find_tame,
+    tame_finder: TameFinder = find_tame,
     outlook_finder: OutlookFinder = outlook_installed,
 ) -> int:
     repo = repo_root()
@@ -124,6 +128,10 @@ def run_config(
             return _show(profile, paths, repo, config_path, console)
         if command == "edit":
             return _edit(profile, paths, repo, config_path, environ, console)
+        if command == "connectors":
+            if profile is not Profile.REAL:  # dev uses fixtures, never real tools
+                raise ConfigError("config_connectors_real_only")
+            return _connectors(paths, console, tame_finder, outlook_finder)
         if command == "init":
             if profile is not Profile.REAL:
                 raise ConfigError("config_init_real_only")
@@ -328,6 +336,31 @@ def init_config(
     _validate(text)
     _write(target, text, console)
     return target
+
+
+def _connectors(
+    paths: ProfilePaths, console: Console, tame_finder: TameFinder, outlook_finder: OutlookFinder
+) -> int:
+    """Status of each connector; offers to activate the installed ones (issue #47)."""
+    if not paths.config_file.is_file():
+        raise ConfigError("config_missing", path=paths.config_file)
+    settings = _validate(paths.config_file.read_text(encoding="utf-8"))
+    declined = read_declined(paths.root / DECLINED_FILE)
+    setup = ConnectorOffers(paths.config_file, paths.root, ())
+    for connector, location in detect(tame_finder, outlook_finder).items():
+        name = t(f"connectors.name.{connector.value}")
+        if configured(settings, connector):
+            console.say(t("config.connectors.configured", name=name))
+            continue
+        if location is None:
+            console.say(t("config.connectors.missing", name=name))
+            continue
+        hidden = t("config.connectors.declined") if connector in declined else ""
+        console.say(t("config.connectors.available", name=name) + hidden)
+        if console.interactive() and _yes(console, t("config.connectors.ask", name=name)):
+            backup = setup.activate(Offer(connector, location))
+            console.say(t("config.connectors.activated", name=name, backup=backup))
+    return 0
 
 
 def _validate(text: str) -> Settings:

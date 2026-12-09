@@ -9,6 +9,7 @@ from PySide6.QtGui import QAction, QActionGroup, QFont, QKeySequence
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMessageBox, QStackedWidget
 
 from tancrede.app.bootstrap import AppContext
+from tancrede.app.connectors import ConnectorOffers
 from tancrede.i18n import LOCALES, t
 from tancrede.ui.appearance import (
     Appearance,
@@ -48,7 +49,7 @@ def apply_appearance(appearance: Appearance) -> None:
 
 
 class DesktopShell(QMainWindow):
-    def __init__(self, ctx: AppContext) -> None:
+    def __init__(self, ctx: AppContext, connectors: ConnectorOffers | None = None) -> None:
         super().__init__()
         self.setWindowTitle(t("ui.title"))
         self.setWindowIcon(app_icon())
@@ -58,7 +59,7 @@ class DesktopShell(QMainWindow):
         apply_appearance(self.appearance)
 
         self._agent = ctx.agent
-        self.chat = ChatView(ctx.agent, ctx.projects, notices=ctx.notices)
+        self.chat = ChatView(ctx.agent, ctx.projects, notices=ctx.notices, connectors=connectors)
         self.notes = NotesView(ctx.notes)
         self.projects = ProjectsView(ctx.projects, ctx.proposals)
         self.proposals = ProposalView(ctx.proposals, ctx.projects)
