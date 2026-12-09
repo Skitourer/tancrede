@@ -124,6 +124,16 @@ MIGRATIONS: tuple[str, ...] = (
     """
     ALTER TABLE conversations ADD COLUMN cleared_after INTEGER NOT NULL DEFAULT 0;
     """,
+    # 7 — W3: pseudonyms of email addresses and names sent to models (SPEC §5).
+    """
+    CREATE TABLE pseudonyms (
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL CHECK (kind IN ('email', 'person')),
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        UNIQUE (kind, key)
+    );
+    """,
 )
 
 

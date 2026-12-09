@@ -274,7 +274,12 @@ class ChatView(QWidget):
     changed = Signal()  # a card was decided: other views refresh
 
     def __init__(
-        self, agent: AgentService, projects: ProjectService, parent: QWidget | None = None
+        self,
+        agent: AgentService,
+        projects: ProjectService,
+        parent: QWidget | None = None,
+        *,
+        notices: tuple[str, ...] = (),
     ) -> None:
         super().__init__(parent)
         self.setObjectName("chatView")  # terminal style rules are scoped to this view
@@ -349,6 +354,8 @@ class ChatView(QWidget):
         self._restore()
         self.add_bubble("assistant", _note("ui.chat.welcome"))
         self.show_reply(AgentReply(legacy=agent.opening_brief()))
+        for notice in notices:  # e.g. a connector enabled but unusable on this computer
+            self.add_bubble("assistant", _note(notice))
 
     # --- thread -----------------------------------------------------------------
 

@@ -29,7 +29,7 @@ from tancrede.ui.appearance import (
     stylesheet,
 )
 from tancrede.ui.appearance_dialog import AppearanceDialog, safe_font_name
-from tancrede.ui.chat_view import Bubble
+from tancrede.ui.chat_view import Bubble, ChatView
 from tancrede.ui.presenters import Theme
 from tancrede.ui.shell import DesktopShell, app_font
 from tests.helpers_app import open_app, write_config
@@ -323,3 +323,10 @@ def test_language_menu_saves_the_choice_for_the_next_start(
     assert load_appearance(ctx.paths.root).language == "en"
     assert shown == [t("ui.language.restart")]
     assert shell.language_actions["en"].isChecked()
+
+
+def test_startup_notice_shown_after_the_brief(ctx: AppContext, qtbot: QtBot) -> None:
+    view = ChatView(ctx.agent, ctx.projects, notices=("notices.outlook_not_installed",))
+    qtbot.addWidget(view)
+    last = view.transcript().splitlines()[-1]
+    assert last.startswith("assistant:") and "outlook.enabled = false" in last

@@ -23,6 +23,7 @@ class ConfigAnswers:
     allowed_hosts: list[str] = field(default_factory=list[str])
     api_key: str | None = None
     tame_command: str | None = None  # tasks kept in TAME through this command (SPEC §16)
+    outlook: bool = False  # Outlook connector on (SPEC §17); asked only when Outlook is found
 
 
 def _string(value: str) -> str:
@@ -80,6 +81,8 @@ def render_config(answers: ConfigAnswers) -> str:
             'store = "tame"',
             f"tame_command = {_string(answers.tame_command)}",
         ]
+    outlook = "true" if answers.outlook else "false"
+    lines += ["", "[outlook]", _comment("outlook"), f"enabled = {outlook}"]
     for label in answers.excluded_labels:
         lines += [
             "",

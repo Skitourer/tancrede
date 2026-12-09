@@ -59,6 +59,7 @@ def _run(argv: list[str], env: dict[str, str], console: ScriptedConsole, **kwarg
     args = build_parser().parse_args(argv)
     profile = Profile(args.profile or "real")
     kwargs.setdefault("tame_finder", lambda: None)
+    kwargs.setdefault("outlook_finder", lambda: False)
     return run_config(args, profile, env, console, refuse_open, **kwargs)  # type: ignore[arg-type]
 
 
@@ -107,6 +108,19 @@ def test_init_force_keeps_a_backup(clean_env: dict[str, str]) -> None:
     backups = list(path.parent.glob("config.toml.*.bak"))
     assert len(backups) == 1 and backups[0].read_text(encoding="utf-8") == "# mine\n"
     assert "Liste des modèles indisponible" in console.output
+
+
+def test_init_asks_for_outlook_only_when_installed(clean_env: dict[str, str]) -> None:
+    paths = resolve_paths(Profile.REAL, clean_env, None)
+    console = ScriptedConsole(["", "", "", "non", "tiny", LABEL, "oui"])
+    target = init_config(paths, console, _no_models, outlook_finder=lambda: True)
+    assert "Outlook classique est installé" in console.output and console.unused == []
+    assert parse_settings(tomllib.loads(target.read_text(encoding="utf-8"))).outlook.enabled
+
+    console = ScriptedConsole(["", "", "", "non", "tiny", LABEL])
+    target = init_config(paths, console, _no_models, force=True)
+    assert "Outlook" not in console.output
+    assert not parse_settings(tomllib.loads(target.read_text(encoding="utf-8"))).outlook.enabled
 
 
 def test_remote_host_must_be_allowed_in_enclave(clean_env: dict[str, str]) -> None:

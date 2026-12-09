@@ -14,7 +14,7 @@ from tancrede.domain.errors import ConfigError
 from tancrede.models.mock import MockModelGateway
 from tancrede.models.openai_compat import OpenAICompatibleGateway
 from tancrede.models.plugins import GatewayFactory
-from tancrede.models.router import EndpointGuard, EvalRecorder, ModelRouter
+from tancrede.models.router import EndpointGuard, EvalRecorder, ModelRouter, TextMask
 from tancrede.models.types import ModelGateway
 
 
@@ -50,6 +50,7 @@ def build_router(
     plugin_factories: Mapping[str, GatewayFactory] | None = None,
     guard: EndpointGuard | None = None,
     recorder: EvalRecorder | None = None,
+    mask: TextMask | None = None,
 ) -> ModelRouter:
     """No gateway at all is allowed: the app runs in no-model mode (SPEC §2 item 11)."""
     if settings.gateways and settings.default_gateway is None:
@@ -58,4 +59,4 @@ def build_router(
     gateways = {
         name: build_gateway(name, cfg, factories) for name, cfg in settings.gateways.items()
     }
-    return ModelRouter(gateways, settings.default_gateway, settings.routing, guard, recorder)
+    return ModelRouter(gateways, settings.default_gateway, settings.routing, guard, recorder, mask)

@@ -42,6 +42,11 @@ dev_needs_checkout = "the dev profile only works from a copy of the source repos
 dev_folders_outside = "the dev profile refuses folders outside the repository ({count} found)."
 dev_mock_only = "the dev profile only accepts fictitious gateways (refused: {names})."
 dev_tame_home = "the dev profile only uses TAME with a tame_home folder in the repository or a temporary folder, never your real list."
+dev_outlook = "the dev profile never reads Outlook: it would be your real mailbox. Use the real profile."
+outlook_windows_only = "the Outlook connector only works on Windows, with classic Outlook installed. Set outlook.enabled = false."
+outlook_unavailable = "Outlook does not answer. Check that classic Outlook is installed and set up, then try again."
+outlook_folder = "Outlook folder not found: “{name}” (outlook.mail_folders)."
+outlook_not_installed = "classic Outlook is not installed on this computer (the new Outlook cannot be read by Tancrède). Set outlook.enabled = false or install classic Outlook."
 tame_missing = "TAME command not found: “{command}”. Install TAME or fix tasks.tame_command in the configuration."
 tame_failed = "TAME refused the “{action}” command (code {exit_code}). Nothing was changed in Tancrède."
 tame_timeout = "TAME does not answer (“{action}” command)."
@@ -100,6 +105,8 @@ proposal_closed = "proposal {id} is already {state}."
 
 [index]
 report = "Profile {profile} — indexed: {indexed}, unchanged: {unchanged}, excluded by label: {excluded}, unreadable: {non_extractable}, removed: {removed}."
+emails = "Outlook emails in the index: {count}."
+mail_unavailable = "Outlook does not answer: emails not updated (those already indexed are kept)."
 
 [search]
 none = "No results."
@@ -458,6 +465,10 @@ urgency_soon = "soon"
 urgency_later = "later"
 pending = "{count} proposal(s) await your decision (View → Proposals)."
 advice = "Advice (model):"
+events = "Today's calendar ({count}):"
+all_day = "all day"
+private_event = "(private)"
+calendar_unavailable = "Outlook calendar unavailable right now: is Outlook open?"
 
 [ui.appearance]
 title = "Appearance"
@@ -477,6 +488,9 @@ user_bubble = "Your messages"
 assistant_bubble = "Tancrède's messages"
 accent = "Accent colour"
 outline = "Soft outlines"
+
+[notices]
+outlook_not_installed = "Classic Outlook is not installed on this computer: the Outlook connector is ignored (no emails, no calendar). Set outlook.enabled = false in the configuration, or install classic Outlook."
 
 [config]
 cancelled = "Cancelled: nothing was written."
@@ -522,6 +536,7 @@ no_editor = "No editor found: set EDITOR or open {path} yourself, then run “ta
 intro = "Creating {path}. Press Enter to keep the value suggested in brackets, Ctrl+C to cancel."
 mode = "Mode: enclave (guardrails active, recommended) or open"
 use_tame = "TAME is installed ({path}). Keep tasks and projects in your TAME list rather than in Tancrède? Type “yes”"
+use_outlook = "Classic Outlook is installed. Read your Outlook emails and calendar, read only? Type “yes”"
 confirm_open = "Confirm open mode towards this model? Type “yes” (otherwise: enclave mode)"
 open_later = "Open mode: you will confirm it after choosing the server and the model, seeing where your data will go."
 folders = "Folders Tancrède may read (read-only), one per line."
@@ -554,6 +569,7 @@ api_key = "Keep this file private."
 hosts = "Hosts reachable in enclave mode besides this machine."
 tasks = "Tasks and projects read and changed in your TAME list (tk command)."
 language = "Interface language: “auto” (system language), “fr” or “en”."
+outlook = "Windows: read the emails and calendar of classic Outlook, read only (see docs/config.example.toml)."
 
 # Messages of Python's argparse, by their English message id (gettext style).
 [argparse]

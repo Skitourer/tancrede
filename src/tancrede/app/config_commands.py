@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Protocol
 from urllib.parse import urlsplit
 
+from tancrede.adapters.outlook import outlook_installed
 from tancrede.app.bootstrap import bootstrap, load_profile_settings
 from tancrede.app.destinations import ConfirmOpen, destination, destinations_text
 from tancrede.app.gateway_check import check_gateways
@@ -90,6 +91,7 @@ def _list_models(base_url: str, api_key: str | None) -> list[str]:
 
 
 TameFinder = Callable[[], str | None]
+OutlookFinder = Callable[[], bool]
 
 
 def _find_tame() -> str | None:
@@ -105,6 +107,7 @@ def run_config(
     confirm_mode: ConfirmOpen,
     lister: ModelLister = _list_models,
     tame_finder: TameFinder = _find_tame,
+    outlook_finder: OutlookFinder = outlook_installed,
 ) -> int:
     repo = repo_root()
     config_path: Path | None = args.config
@@ -124,7 +127,14 @@ def run_config(
         if command == "init":
             if profile is not Profile.REAL:
                 raise ConfigError("config_init_real_only")
-            init_config(paths, console, lister, force=args.force, tame_finder=tame_finder)
+            init_config(
+                paths,
+                console,
+                lister,
+                force=args.force,
+                tame_finder=tame_finder,
+                outlook_finder=outlook_finder,
+            )
         return _check(
             profile, environ, config_path, getattr(args, "gateway", None), console, confirm_mode
         )
@@ -274,6 +284,7 @@ def init_config(
     *,
     force: bool = False,
     tame_finder: TameFinder = lambda: None,
+    outlook_finder: OutlookFinder = lambda: False,
 ) -> Path:
     """Ask the questions, write `config.toml`, return its path."""
     target = paths.config_file
@@ -300,6 +311,7 @@ def init_config(
     labels = _ask_labels(console, mode)
     tame = tame_finder()
     use_tame = tame is not None and _yes(console, t("config.init.use_tame", path=tame))
+    use_outlook = outlook_finder() and _yes(console, t("config.init.use_outlook"))
     text = render_config(
         ConfigAnswers(
             mode=mode,
@@ -310,6 +322,7 @@ def init_config(
             allowed_hosts=hosts,
             api_key=api_key,
             tame_command=tame if use_tame else None,
+            outlook=use_outlook,
         )
     )
     _validate(text)

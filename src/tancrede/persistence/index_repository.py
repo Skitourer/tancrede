@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -47,13 +47,11 @@ class IndexRepository:
         ).fetchone()
         return SourceRecord(**dict(row)) if row else None
 
-    def known_paths(self, kind: str | None = None, *, exclude_kind: str | None = None) -> set[str]:
+    def known_paths(
+        self, kind: str | None = None, *, exclude_kinds: Set[str] = frozenset()
+    ) -> set[str]:
         rows = self._conn.execute("SELECT path_ref, kind FROM sources").fetchall()
-        return {
-            r[0]
-            for r in rows
-            if (kind is None or r[1] == kind) and (exclude_kind is None or r[1] != exclude_kind)
-        }
+        return {r[0] for r in rows if (kind is None or r[1] == kind) and r[1] not in exclude_kinds}
 
     def upsert(
         self,

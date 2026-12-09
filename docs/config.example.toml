@@ -40,6 +40,16 @@ store = "tancrede"
 # tame_command = "tk"            # full path if the desktop app does not find it in PATH
 # tame_home = '/path/to/tame'    # optional: another TAME list (sets TAME_HOME)
 
+# Windows only: read the emails and calendar of classic Outlook (not the new Outlook),
+# read only, through the Outlook installed on this computer. Nothing is sent to a server.
+[outlook]
+enabled = false
+mail_folders = ["inbox"]   # "inbox", "sent", or a path such as "Projects/Orion"
+mail_days = 90             # emails received in the last 90 days
+mail_max_items = 2000
+calendar_days = 7          # events the assistant can list from today
+skip_private = true        # Private/Confidential: emails skipped, events show times only
+
 [enclave]
 # Hosts reachable besides localhost, and plugins allowed to load.
 allowed_hosts = []

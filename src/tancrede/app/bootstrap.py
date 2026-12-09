@@ -5,11 +5,13 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
-from collections.abc import Mapping
+import sys
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from tancrede import i18n
+from tancrede.adapters.outlook import OutlookConnector, outlook_connector, outlook_installed
 from tancrede.adapters.sources import LocalFolderRepository
 from tancrede.adapters.tame import TameCli, TameTaskStore
 from tancrede.app.destinations import (
@@ -45,14 +47,17 @@ from tancrede.persistence.note_repository import NoteRepository
 from tancrede.persistence.personality_repository import PersonalityRepository
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
+from tancrede.persistence.pseudonym_repository import PseudonymRepository
 from tancrede.persistence.tame_link_repository import TameLinkRepository
 from tancrede.persistence.task_store import TaskStore
 from tancrede.policy.allowed_folders import AllowedFolders
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.policy.mode_guard import ModeGuard, check_settings
 from tancrede.policy.mode_switch import ModePrompt, resolve_mode
+from tancrede.policy.pseudonyms import Pseudonymizer
 from tancrede.services.agent_service import AgentService
 from tancrede.services.assistant_service import AssistantService
+from tancrede.services.calendar_service import CalendarService
 from tancrede.services.conversation_service import ConversationService
 from tancrede.services.index_service import IndexService
 from tancrede.services.note_service import NoteService
@@ -82,6 +87,7 @@ class AppContext:
     agent: AgentService
     mode_overridden: bool  # configured `open` not confirmed: running in `enclave`
     destinations: tuple[Destination, ...]  # configured models and their addresses
+    notices: tuple[str, ...] = ()  # translation keys shown once in the chat at startup
 
     @property
     def mode(self) -> str:
@@ -146,6 +152,32 @@ def task_store(settings: Settings, database: sqlite3.Connection) -> TaskStore:
     return store
 
 
+@dataclass(frozen=True)
+class OutlookLink:
+    connector: OutlookConnector | None
+    notice: str = ""  # translation key when the connector is enabled but cannot work
+
+
+def connect_outlook(
+    settings: Settings, installed: Callable[[], bool] = outlook_installed
+) -> OutlookLink:
+    """The Outlook connector when enabled (SPEC §17).
+
+    Another system is a configuration that can never work: startup refused. Windows
+    without classic Outlook (none, or the new Outlook only) runs as if the connector
+    were off, with a notice, so the app stays usable and no closed-Outlook message
+    suggests a temporary failure.
+    """
+    if not settings.outlook.enabled:
+        return OutlookLink(None)
+    if sys.platform != "win32":
+        raise ConfigError("outlook_windows_only")
+    if not installed():
+        log.warning("outlook.not_installed")
+        return OutlookLink(None, "notices.outlook_not_installed")
+    return OutlookLink(outlook_connector(settings.outlook))
+
+
 def _wire(
     profile: Profile,
     paths: ProfilePaths,
@@ -171,8 +203,10 @@ def _wire(
     guard = ModeGuard.from_settings(settings)
     # Evaluation journal off by default; when on, stored in this profile's database (T-EVAL-01).
     recorder = JournalRecorder(EvalRepository(database)) if settings.eval_journal else None
+    # Every prompt leaves with email addresses and header names pseudonymised (T-PSEUDO-01).
+    pseudonyms = Pseudonymizer(PseudonymRepository(database))
     router = build_router(
-        settings, plugin_factories=factories, guard=guard, recorder=recorder
+        settings, plugin_factories=factories, guard=guard, recorder=recorder, mask=pseudonyms
     )  # T-MODE-01
 
     classifier = ClassificationFilter(
@@ -182,14 +216,19 @@ def _wire(
         AllowedFolders(settings.allowed_folders, settings.excluded_paths)
     )
     index_repository = IndexRepository(database)
-    index = IndexService(sources, classifier, index_repository)
+    outlook_link = connect_outlook(settings)
+    outlook = outlook_link.connector
+    index = IndexService(
+        sources, classifier, index_repository, outlook, people=pseudonyms.register_headers
+    )
     search = SearchService(index_repository)
     notes = NoteService(NoteRepository(database), index_repository, classifier, search)
     project_repository = task_store(settings, database)
     proposal_repository = ProposalRepository(database)
     proposals = ProposalService(database, proposal_repository, project_repository)
     projects = ProjectService(project_repository)
-    workload = WorkloadService(project_repository, proposal_repository)
+    calendar = CalendarService(outlook, classifier) if outlook is not None else None
+    workload = WorkloadService(project_repository, proposal_repository, calendar=calendar)
     conversation = ConversationService(search, router)
     assistant = AssistantService(
         conversation, notes, projects, proposals, workload, classifier, router
@@ -229,4 +268,5 @@ def _wire(
         agent=agent,
         mode_overridden=resolution.effective != configured.mode,
         destinations=destinations,
+        notices=(outlook_link.notice,) if outlook_link.notice else (),
     )

@@ -3,9 +3,19 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import Protocol
 
+from tancrede.adapters.outlook import (
+    MAIL_KIND,
+    MailMessage,
+    mail_document,
+    mail_fingerprint,
+    mail_reference,
+)
 from tancrede.adapters.sources import SourceRepository
+from tancrede.domain.errors import SourceUnavailable
 from tancrede.persistence.index_repository import Chunk, IndexRepository
 from tancrede.policy.classification import ClassificationFilter, Reason
 
@@ -22,6 +32,12 @@ class IndexReport:
     excluded: int = 0
     non_extractable: int = 0
     removed: int = 0
+    emails: int = 0  # emails in the index after the refresh (indexed or unchanged)
+    mail_unavailable: bool = False  # Outlook could not be read: its emails were kept as is
+
+
+class MailSource(Protocol):
+    def messages(self) -> list[MailMessage]: ...
 
 
 def chunk_text(text: str, target: int = CHUNK_TARGET_CHARS) -> list[Chunk]:
@@ -46,10 +62,14 @@ class IndexService:
         sources: SourceRepository,
         classifier: ClassificationFilter,
         repository: IndexRepository,
+        mailbox: MailSource | None = None,
+        people: Callable[[Iterable[str]], None] | None = None,
     ) -> None:
         self._sources = sources
         self._classifier = classifier
         self._repo = repository
+        self._mailbox = mailbox
+        self._people = people  # header names to pseudonymise before any model call
 
     def refresh(self) -> IndexReport:
         report = IndexReport()
@@ -81,12 +101,49 @@ class IndexService:
                 key, document.kind, decision.label, fingerprint, chunk_text(document.text)
             )
             report.indexed += 1
-        # Notes live in the database, not in folders: R7 applies to files only.
-        for stale in self._repo.known_paths(exclude_kind=NOTE_KIND) - seen:  # R7
+        # Notes and emails do not live in folders: R7 applies to files only.
+        for stale in self._repo.known_paths(exclude_kinds={NOTE_KIND, MAIL_KIND}) - seen:  # R7
             self._repo.remove(stale)
             report.removed += 1
+        self._refresh_mail(report)
         log.info(
             "index.refresh",
             extra={"count": report.indexed + report.unchanged, "code": "ok"},
         )
         return report
+
+    def _refresh_mail(self, report: IndexReport) -> None:
+        """Emails of the Outlook connector (SPEC §17); connector off = no email kept."""
+        messages: list[MailMessage] = []
+        if self._mailbox is not None:
+            try:
+                messages = self._mailbox.messages()
+            except SourceUnavailable as exc:
+                log.info("index.mail_unavailable", extra={"code": exc.code})
+                report.mail_unavailable = True
+                return  # a closed Outlook must not empty the index
+        if self._people is not None:
+            self._people([field for m in messages for field in (m.sender, m.recipients)])
+        seen: set[str] = set()
+        for message in messages:
+            key = mail_reference(message)
+            seen.add(key)
+            document = mail_document(message)
+            decision = self._classifier.classify(document)
+            if not decision.allowed:
+                self._repo.remove(key)
+                report.excluded += 1
+                continue
+            fingerprint = mail_fingerprint(document)
+            existing = self._repo.get(key)
+            report.emails += 1
+            if existing and (existing.fingerprint, existing.label) == (fingerprint, decision.label):
+                report.unchanged += 1
+                continue
+            self._repo.upsert(
+                key, MAIL_KIND, decision.label, fingerprint, chunk_text(document.text)
+            )
+            report.indexed += 1
+        for stale in self._repo.known_paths(MAIL_KIND) - seen:  # gone or out of the window
+            self._repo.remove(stale)
+            report.removed += 1
