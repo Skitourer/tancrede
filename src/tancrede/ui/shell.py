@@ -22,6 +22,7 @@ from tancrede.ui.chat_view import ChatView
 from tancrede.ui.identity import app_icon, load_house_fonts
 from tancrede.ui.mode_indicator import ModeIndicator
 from tancrede.ui.notes_view import NotesView
+from tancrede.ui.personality_dialog import PersonalityDialog
 from tancrede.ui.presenters import Theme
 from tancrede.ui.projects_view import ProjectsView
 from tancrede.ui.proposal_view import ProposalView
@@ -56,6 +57,7 @@ class DesktopShell(QMainWindow):
         self.appearance = load_appearance(self._settings_dir)
         apply_appearance(self.appearance)
 
+        self._agent = ctx.agent
         self.chat = ChatView(ctx.agent, ctx.projects, notices=ctx.notices)
         self.notes = NotesView(ctx.notes)
         self.projects = ProjectsView(ctx.projects, ctx.proposals)
@@ -105,6 +107,9 @@ class DesktopShell(QMainWindow):
         appearance.triggered.connect(self.edit_appearance)
         settings.addAction(appearance)
         self.addAction(appearance)
+        personality = QAction(t("ui.menu.personality"), self)
+        personality.triggered.connect(self.edit_personality)
+        settings.addAction(personality)
         languages = settings.addMenu(t("ui.menu.language"))
         group = QActionGroup(self)
         self.language_actions: dict[str, QAction] = {}
@@ -150,6 +155,11 @@ class DesktopShell(QMainWindow):
         dialog = AppearanceDialog(self.appearance, apply_appearance, self)
         if dialog.exec():
             self.set_appearance(dialog.value)
+
+    def edit_personality(self) -> None:
+        dialog = PersonalityDialog(self._agent.profile(), self)
+        if dialog.exec():
+            self._agent.save_profile(dialog.value)
 
     def set_appearance(self, appearance: Appearance) -> None:
         """Apply and keep for the next start (T-UI-01)."""

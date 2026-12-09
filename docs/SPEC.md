@@ -25,7 +25,7 @@ MVP:
 13. Assistant agent (§14): the model understands each message and uses tools (read: sources, tasks, projects, workload; write: proposals only); cards with Confirm / Reject for every change; deterministic keyword rules only as fallback without model; conversations kept in the profile database (forget on request); chat commands `/…` work without model.
 14. Cognitive load (§14): daily brief at opening, suggested priorities and overload alert computed by deterministic code; brain dump turned into task proposals by the model.
 15. Appearance: colours and font chosen in the UI, stored in the profile directory.
-16. Personality (§15): versioned `PersonalityProfile` of 12 bounded dimensions turned into prompt instructions by code; changed by chat command or confirmed card.
+16. Personality (§15): versioned `PersonalityProfile` of 14 bounded dimensions turned into prompt instructions by code; changed by chat command, confirmed card or the settings screen.
 17. Task store (§16): tasks kept in Tancrède's database, or in the person's TAME task list (`tk`) when configured; same cards, same confirmation.
 18. Outlook connector (§17), Windows only, off by default: emails of the local classic Outlook indexed like documents, today's events in the daily brief, coming events as an agent read tool; read only.
 
@@ -279,7 +279,7 @@ Rituals (deterministic, no model needed; `[rituals]` in `config.toml`, all on by
 - energy check-in (`[rituals] energy`, off by default): the morning plan asks for today's energy, answered with `/energie basse | normale | haute` (`/energy low | normal | high`); focus list of 1, 3 or 5 priorities; one answer per day in the profile database, never sent to a model.
 
 ## 15. Personality
-`PersonalityProfile`, versioned in the profile database: on/off switch, 12 bounded fields, neutral fallback, restore neutral or a previous version, every change recorded. Defaults validated by the user (2026-12-09):
+`PersonalityProfile`, versioned in the profile database: on/off switch, 14 bounded fields, neutral fallback, restore neutral or a previous version, every change recorded. Defaults validated by the user (2026-12-09):
 
 | Dimension | Values | Default |
 |---|---|---|
@@ -288,6 +288,8 @@ Rituals (deterministic, no model needed; `[rituals]` in `config.toml`, all on by
 | Concision | brief / balanced / detailed | balanced |
 | Frankness | diplomatic / direct and constructive / very direct | direct and constructive |
 | Humour | 0 (off) … 5 (very marked) | 1 |
+| Humour style | gentle / dry / wordplay | gentle |
+| Humour placement | light moments only / work answers too | light moments only |
 | Initiative | on request / relevant suggestions / proactive | relevant suggestions |
 | Technical depth | summary / adapted / detailed expertise | adapted |
 | Structure | narrative / light structure / very structured | light structure |
@@ -295,6 +297,8 @@ Rituals (deterministic, no model needed; `[rituals]` in `config.toml`, all on by
 | Register | everyday / professional / specialised | professional (specialised when useful) |
 | Address | tu / vous / by context | tu |
 | Follow-ups | on request / discreet / proactive | discreet |
+
+Humour style and placement only apply when humour is above 0. Settings screen (Settings › Personality): every field, presets, and a preview of a fixed sample answer built without model; OK saves a new version (source "settings") only if something changed.
 
 Neutral profile: same values except humour 0 and address "vous". Guardrails always first in the prompt, whatever the profile: factual, serious, confidential; sources and uncertainties stated; respect for people, constructive firmness, no personal attack, hurtful sarcasm, unfounded accusation or unauthorised commitment; no flattery or artificial familiarity; never omit caveats or risks; criticise facts and proposals, never people; humour never at the expense of respect or safety and off on sensitive topics (stress, overload); a proposal is not an action. Presentation never changes permissions, truth, reversibility, safety level or confirmations.
 

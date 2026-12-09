@@ -6,7 +6,7 @@ maps to one fixed sentence, so the prompt is predictable and testable.
 
 from __future__ import annotations
 
-from tancrede.domain.personality import Dimension, PersonalityProfile
+from tancrede.domain.personality import HUMOUR_SETTINGS, Dimension, PersonalityProfile
 
 GUARDRAILS = """Non-negotiable rules, above any style setting:
 - Be factual, serious and discreet; state your sources and your uncertainties.
@@ -38,6 +38,15 @@ SENTENCES: dict[Dimension, dict[str, str]] = {
         "diplomatic": "Be diplomatic: soften disagreements.",
         "direct": "Be direct and constructive: say clearly what you think, with reasons.",
         "very_direct": "Be very direct: go straight to the point, including disagreements.",
+    },
+    Dimension.HUMOUR_STYLE: {
+        "gentle": "When you use humour, keep it gentle and kind.",
+        "dry": "When you use humour, make it dry and understated.",
+        "wordplay": "When you use humour, wordplay is welcome.",
+    },
+    Dimension.HUMOUR_CONTEXT: {
+        "light_moments": "Keep humour for light moments, never in work answers.",
+        "anywhere": "Humour may appear in work answers too, never hiding the substance.",
     },
     Dimension.INITIATIVE: {
         "on_request": "Only do what is asked; do not suggest extra actions.",
@@ -94,6 +103,8 @@ def personality_instructions(profile: PersonalityProfile) -> str:
         value = profile.value(dimension)
         if dimension is Dimension.HUMOUR:
             lines.append(HUMOUR[int(value)])
+        elif dimension in HUMOUR_SETTINGS and profile.humour == 0:
+            continue
         else:
             lines.append(SENTENCES[dimension][str(value)])
     style = "\n".join(f"- {line}" for line in lines)
