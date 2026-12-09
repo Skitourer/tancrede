@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QFont, QKeySequence
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QStackedWidget
 
 from tancrede.app.bootstrap import AppContext
@@ -21,9 +21,19 @@ from tancrede.ui.proposal_view import ProposalView
 NAVIGATION = ("conversation", "notes", "projects", "proposals")
 
 
+def app_font(appearance: Appearance, base: QFont) -> QFont:
+    font = QFont(base)
+    if appearance.font_family:
+        font.setFamily(appearance.font_family)
+    font.setPointSize(appearance.font_size)
+    return font
+
+
 def apply_appearance(appearance: Appearance) -> None:
+    """Font on the application (sizes every widget and menu), colours by style sheet."""
     app = QApplication.instance()
     if isinstance(app, QApplication):
+        app.setFont(app_font(appearance, QFont()))
         app.setStyleSheet(stylesheet(appearance))
 
 

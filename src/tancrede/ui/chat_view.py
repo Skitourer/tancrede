@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from html import escape
 
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, Signal
 from PySide6.QtGui import QKeyEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QFrame,
@@ -31,6 +31,7 @@ from tancrede.ui.worker import CancelToken, run_in_background
 SEND_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
 USER_INDENT = 140  # pixels: user messages on the right, as in usual chat apps
 ASSISTANT_INDENT = 40
+FOLLOW_MARGIN = 8  # pixels from the bottom still counted as "at the bottom"
 
 
 class PromptEdit(QPlainTextEdit):
@@ -128,6 +129,12 @@ class ChatView(QWidget):
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setWidget(self.thread_widget)
+        # Follow the end of the thread while the person is at the bottom: the range grows
+        # after the layout, so scrolling right after adding a widget is too early.
+        self._follow = True
+        bar = self.scroll_area.verticalScrollBar()
+        bar.rangeChanged.connect(self._range_changed)
+        bar.valueChanged.connect(self._value_changed)
         self.prompt = PromptEdit()
         self.prompt.setPlaceholderText(t("ui.chat.placeholder"))
         self.prompt.setFixedHeight(90)
@@ -229,11 +236,14 @@ class ChatView(QWidget):
         if not indent:
             row.addSpacing(ASSISTANT_INDENT)
         self.thread_layout.addLayout(row)
-        QTimer.singleShot(0, self._scroll_to_end)
 
-    def _scroll_to_end(self) -> None:
-        bar = self.scroll_area.verticalScrollBar()
-        bar.setValue(bar.maximum())
+    def _range_changed(self, _minimum: int, maximum: int) -> None:
+        if self._follow:
+            self.scroll_area.verticalScrollBar().setValue(maximum)
+
+    def _value_changed(self, value: int) -> None:
+        # Scrolling up to reread stops following; coming back to the bottom resumes it.
+        self._follow = value >= self.scroll_area.verticalScrollBar().maximum() - FOLLOW_MARGIN
 
     def _card_decided(self, decision: object) -> None:
         if isinstance(decision, Decision):
@@ -251,11 +261,13 @@ class ChatView(QWidget):
         if not message or self.busy:
             return
         self.prompt.clear()
+        self._follow = True  # a new message always shows the end of the thread
         self.add_bubble("user", _escape_lines(message))
         self.submit(message)
 
     def submit(self, message: str) -> None:
         """Run one turn for a message already shown (menu commands use it too)."""
+        self._follow = True
         plan = self._agent.prepare(message)  # local and fast
         if not plan.needs_worker:
             self._show(self._agent.finish(plan, None))

@@ -95,3 +95,21 @@ def test_forget_card_clears_the_thread(ctx: AppContext, qtbot: QtBot) -> None:
     card.confirm()
     assert "Salut" not in view.transcript()
     assert t("commands.forgotten") in view.transcript()
+
+
+def test_thread_follows_the_last_message(ctx: AppContext, qtbot: QtBot) -> None:
+    long_answer = "\n".join(f"- point {n}" for n in range(40))
+    view = _chat(ctx, qtbot, *[say(long_answer)] * 3)
+    view.resize(500, 400)
+    bar = view.scroll_area.verticalScrollBar()
+    for _ in range(2):
+        _send(view, "Encore")
+        qtbot.waitUntil(lambda: not view.busy, timeout=5000)
+        qtbot.waitUntil(lambda: bar.maximum() > 0 and bar.value() == bar.maximum(), timeout=2000)
+    bar.setValue(0)  # the person scrolls up to reread: the view stays there
+    view.add_bubble("assistant", "<p>info</p>")
+    qtbot.wait(50)
+    assert bar.value() == 0
+    _send(view, "Et maintenant ?")  # sending brings the end back
+    qtbot.waitUntil(lambda: not view.busy, timeout=5000)
+    qtbot.waitUntil(lambda: bar.value() == bar.maximum(), timeout=2000)

@@ -83,9 +83,13 @@ def contrast(colour: str) -> str:
 
 
 def stylesheet(a: Appearance) -> str:
-    font = f'font-family: "{a.font_family}";' if a.font_family else ""
+    """Colours only: the font is the application font (see `shell.apply_appearance`).
+
+    A font in the style sheet is not used by Windows to size menu items, so labels
+    and shortcuts overlapped ("ApparenceCtrl+,").
+    """
     return f"""
-QWidget {{ background: {a.background}; color: {a.text}; {font} font-size: {a.font_size}pt; }}
+QWidget {{ background: {a.background}; color: {a.text}; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: {a.background}; border: none; }}
 QPlainTextEdit, QLineEdit, QTextBrowser, QListWidget, QTreeWidget, QSpinBox, QComboBox {{
     background: {a.surface}; color: {a.text}; border: 1px solid {a.accent}; border-radius: 6px;
@@ -104,6 +108,8 @@ QPushButton {{
 }}
 QPushButton:disabled {{ background: {a.surface}; color: {a.text}; }}
 QMenuBar, QMenu, QStatusBar {{ background: {a.surface}; color: {a.text}; }}
+QMenu::item {{ padding: 4px 32px 4px 16px; }}
+QMenuBar::item {{ padding: 4px 10px; }}
 QMenu::item:selected, QMenuBar::item:selected {{
     background: {a.accent}; color: {contrast(a.accent)};
 }}
