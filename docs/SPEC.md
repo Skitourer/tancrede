@@ -190,7 +190,7 @@ Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`
 - T-OUTLOOK-01 Emails go through the classification filter before the index: a labelled email (subject, body or category) leaves no trace; Private and Confidential items are skipped by default.
 - T-OUTLOOK-02 An email gone or out of the window leaves the index; connector off → no email left; Outlook not answering → emails kept as they are, error shown.
 - T-OUTLOOK-03 Daily brief lists today's events; labelled events are dropped, private ones show their times only; Outlook not answering → stated in the brief, tasks still shown.
-- T-OUTLOOK-04 `dev` refuses the Outlook connector; enabled outside Windows → clear startup error.
+- T-OUTLOOK-04 `dev` refuses the Outlook connector; enabled outside Windows → clear startup error; enabled on Windows without classic Outlook → runs as off with a notice, calendar tool not offered to the model.
 
 ## 10. Models
 Gateways:
@@ -320,5 +320,12 @@ Calendar:
 - read live, recurring meetings expanded by Outlook;
 - results are kept 60 s, because the agent asks at every turn;
 - every event is classified on subject, place and body; labelled events are dropped, with nothing shown about them.
+
+States:
+- off (`enabled = false`): nothing about Outlook is shown; no email in the index; no calendar tool offered to the model.
+- impossible (another system than Windows): startup refused with a clear message.
+- not installed (Windows without classic Outlook registered for COM, e.g. the new Outlook only): runs as off, with a notice in the chat at startup and in `tancrede index`; a COM "class not registered" answer gets the same message.
+- not answering (Outlook installed but failing): emails already indexed are kept, the brief says the calendar is unavailable, `tancrede index` exits with code 1.
+- `config init` asks about Outlook only when classic Outlook is registered.
 
 COM errors become `SourceUnavailable`; logs carry codes only.

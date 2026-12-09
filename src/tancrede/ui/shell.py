@@ -56,7 +56,7 @@ class DesktopShell(QMainWindow):
         self.appearance = load_appearance(self._settings_dir)
         apply_appearance(self.appearance)
 
-        self.chat = ChatView(ctx.agent, ctx.projects)
+        self.chat = ChatView(ctx.agent, ctx.projects, notices=ctx.notices)
         self.notes = NotesView(ctx.notes)
         self.projects = ProjectsView(ctx.projects, ctx.proposals)
         self.proposals = ProposalView(ctx.proposals, ctx.projects)

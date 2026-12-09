@@ -39,7 +39,15 @@ from tancrede.models import ModelRequest, ModelResponse, ModelRouter
 from tancrede.persistence.conversation_repository import ConversationRepository, StoredMessage
 from tancrede.persistence.personality_repository import PersonalityRepository, PersonalityVersion
 from tancrede.policy.classification import ClassificationFilter
-from tancrede.services.agent_tools import TOOLS, ReadTools, ToolCall, ToolKind, check_call
+from tancrede.services.agent_tools import (
+    TOOLS,
+    ReadTools,
+    Tool,
+    ToolCall,
+    ToolKind,
+    available_tools,
+    check_call,
+)
 from tancrede.services.assistant_service import AssistantService, Reply, TurnPlan
 from tancrede.services.chat_commands import (
     Command,
@@ -267,7 +275,8 @@ class AgentService:
                     return AgentRun(failed=True)
                 break
             text, raw_calls = parse_agent_output(response.text)
-            calls = [call for raw in raw_calls if (call := check_call(raw)) is not None]
+            offered = self._offered_tools()
+            calls = [call for raw in raw_calls if (call := check_call(raw, offered)) is not None]
             dropped = len(raw_calls) - len(calls)
             if dropped:
                 log.info("agent.calls_dropped", extra={"count": dropped})
@@ -327,11 +336,14 @@ class AgentService:
         self._conversations.add(self._conversation, "assistant", content)
 
     def _system_prompt(self) -> str:
-        tools = "\n".join(f"- {tool.signature()}" for tool in TOOLS.values())
+        tools = "\n".join(f"- {tool.signature()}" for tool in self._offered_tools().values())
         return (
             f"{ROLE_PROMPT.format(language=t('meta.language'))}\n\n{personality_instructions(self.profile())}\n\n{PROTOCOL}\n\n"
             f"{personality_catalogue()}\n\nTools:\n{tools}"
         )
+
+    def _offered_tools(self) -> dict[str, Tool]:
+        return available_tools(calendar=self._workload.calendar is not None)
 
     def _coming_events(self, days: int) -> list[CalendarEvent]:
         assert self._workload.calendar is not None

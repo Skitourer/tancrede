@@ -46,6 +46,7 @@ dev_outlook = "le profil dev ne lit jamais Outlook : ce serait votre vraie messa
 outlook_windows_only = "le connecteur Outlook ne fonctionne que sous Windows, avec Outlook classique installé. Mettez outlook.enabled = false."
 outlook_unavailable = "Outlook ne répond pas. Vérifiez qu'Outlook classique est installé et configuré, puis réessayez."
 outlook_folder = "dossier Outlook introuvable : « {name} » (outlook.mail_folders)."
+outlook_not_installed = "Outlook classique n'est pas installé sur cet ordinateur (le nouvel Outlook ne permet pas la lecture par Tancrède). Mettez outlook.enabled = false ou installez Outlook classique."
 tame_missing = "commande TAME introuvable : « {command} ». Installez TAME ou corrigez tasks.tame_command dans la configuration."
 tame_failed = "TAME a refusé la commande « {action} » (code {exit_code}). Rien n'a été modifié dans Tancrède."
 tame_timeout = "TAME ne répond pas (commande « {action} »)."
@@ -488,6 +489,9 @@ assistant_bubble = "Messages de Tancrède"
 accent = "Couleur d'accent"
 outline = "Contours discrets"
 
+[notices]
+outlook_not_installed = "Outlook classique n'est pas installé sur cet ordinateur : le connecteur Outlook est ignoré (pas de courriels ni d'agenda). Mettez outlook.enabled = false dans la configuration, ou installez Outlook classique."
+
 [config]
 cancelled = "Annulé : rien n'a été écrit."
 error = "Configuration : {message}"
@@ -532,6 +536,7 @@ no_editor = "Aucun éditeur trouvé : définissez EDITOR ou ouvrez {path} vous-m
 intro = "Création de {path}. Appuyez sur Entrée pour garder la valeur proposée entre crochets, Ctrl+C pour annuler."
 mode = "Mode : enclave (garde-fous actifs, recommandé) ou ouvert"
 use_tame = "TAME est installé ({path}). Garder les tâches et projets dans votre liste TAME plutôt que dans Tancrède ? Tapez « oui »"
+use_outlook = "Outlook classique est installé. Lire vos courriels et votre agenda Outlook, en lecture seule ? Tapez « oui »"
 confirm_open = "Confirmer le mode ouvert vers ce modèle ? Tapez « oui » (sinon : mode enclave)"
 open_later = "Mode ouvert : vous le confirmerez après avoir choisi le serveur et le modèle, en voyant où partiront vos données."
 folders = "Dossiers que Tancrède peut lire (lecture seule), un par ligne."

@@ -46,6 +46,7 @@ dev_outlook = "the dev profile never reads Outlook: it would be your real mailbo
 outlook_windows_only = "the Outlook connector only works on Windows, with classic Outlook installed. Set outlook.enabled = false."
 outlook_unavailable = "Outlook does not answer. Check that classic Outlook is installed and set up, then try again."
 outlook_folder = "Outlook folder not found: “{name}” (outlook.mail_folders)."
+outlook_not_installed = "classic Outlook is not installed on this computer (the new Outlook cannot be read by Tancrède). Set outlook.enabled = false or install classic Outlook."
 tame_missing = "TAME command not found: “{command}”. Install TAME or fix tasks.tame_command in the configuration."
 tame_failed = "TAME refused the “{action}” command (code {exit_code}). Nothing was changed in Tancrède."
 tame_timeout = "TAME does not answer (“{action}” command)."
@@ -488,6 +489,9 @@ assistant_bubble = "Tancrède's messages"
 accent = "Accent colour"
 outline = "Soft outlines"
 
+[notices]
+outlook_not_installed = "Classic Outlook is not installed on this computer: the Outlook connector is ignored (no emails, no calendar). Set outlook.enabled = false in the configuration, or install classic Outlook."
+
 [config]
 cancelled = "Cancelled: nothing was written."
 error = "Configuration: {message}"
@@ -532,6 +536,7 @@ no_editor = "No editor found: set EDITOR or open {path} yourself, then run “ta
 intro = "Creating {path}. Press Enter to keep the value suggested in brackets, Ctrl+C to cancel."
 mode = "Mode: enclave (guardrails active, recommended) or open"
 use_tame = "TAME is installed ({path}). Keep tasks and projects in your TAME list rather than in Tancrède? Type “yes”"
+use_outlook = "Classic Outlook is installed. Read your Outlook emails and calendar, read only? Type “yes”"
 confirm_open = "Confirm open mode towards this model? Type “yes” (otherwise: enclave mode)"
 open_later = "Open mode: you will confirm it after choosing the server and the model, seeing where your data will go."
 folders = "Folders Tancrède may read (read-only), one per line."

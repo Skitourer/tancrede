@@ -15,6 +15,7 @@ from tancrede.adapters.outlook import (
     com_errors,
     mail_document,
     mail_reference,
+    outlook_installed,
     windows_date_format,
 )
 from tancrede.app.bootstrap import connect_outlook
@@ -29,6 +30,7 @@ from tests.helpers_outlook import (
     NOW,
     BrokenMail,
     FakeAppointment,
+    FakeComError,
     FakeFolder,
     FakeMail,
     FakeNamespace,
@@ -194,7 +196,7 @@ def test_t_outlook_04_dev_profile_never_reads_outlook(
 
 def test_connector_off_by_default_and_windows_only() -> None:
     settings = default_dev_settings(Path())
-    assert connect_outlook(settings) is None
+    assert connect_outlook(settings).connector is None
     if sys.platform != "win32":
         enabled = settings.model_copy(update={"outlook": OutlookConfig(enabled=True)})
         with pytest.raises(ConfigError) as error:
@@ -202,6 +204,36 @@ def test_connector_off_by_default_and_windows_only() -> None:
         assert error.value.code == "outlook_windows_only"
         with pytest.raises(SourceUnavailable):
             windows_date_format(NOW)
+
+
+def test_windows_without_classic_outlook_runs_as_off_with_a_notice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sys, "platform", "win32")
+    enabled = default_dev_settings(Path()).model_copy(
+        update={"outlook": OutlookConfig(enabled=True)}
+    )
+    link = connect_outlook(enabled, installed=lambda: False)
+    assert link.connector is None
+    assert link.notice == "notices.outlook_not_installed"
+
+
+def test_unregistered_outlook_is_told_apart_from_a_closed_one() -> None:
+    def missing() -> Any:
+        raise FakeComError(-2147221005, "Invalid class string", None, None)
+
+    def closed() -> Any:
+        raise FakeComError(-2147023174, "The RPC server is unavailable.", None, None)
+
+    for connect, code in ((missing, "outlook_not_installed"), (closed, "outlook_unavailable")):
+        with pytest.raises(SourceUnavailable) as error:
+            connector(FakeNamespace(), connect=connect).messages()
+        assert error.value.code == code
+
+
+def test_installed_check_is_false_outside_windows() -> None:
+    if sys.platform != "win32":
+        assert outlook_installed() is False
 
 
 def test_config_bounds() -> None:

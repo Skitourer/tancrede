@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -128,14 +129,20 @@ def iso_date(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%d %H:%M")
 
 
-def connector(namespace: FakeNamespace | None, **config: Any) -> OutlookConnector:
-    """`namespace=None`: Outlook does not answer."""
+def connector(
+    namespace: FakeNamespace | None, connect: Callable[[], Any] | None = None, **config: Any
+) -> OutlookConnector:
+    """`namespace=None`: Outlook does not answer; `connect` replaces the connection."""
 
-    def connect() -> FakeNamespace:
+    def answer() -> FakeNamespace:
         if namespace is None:
             raise FakeComError("Outlook.Application")
         return namespace
 
     return OutlookConnector(
-        OutlookConfig(enabled=True, **config), connect, (FakeComError,), iso_date, lambda: NOW
+        OutlookConfig(enabled=True, **config),
+        connect or answer,
+        (FakeComError,),
+        iso_date,
+        lambda: NOW,
     )

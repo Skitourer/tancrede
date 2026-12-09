@@ -123,12 +123,20 @@ def _coerce(value: object, expected: type) -> object | None:
     return None
 
 
-def check_call(raw: object) -> ToolCall | None:
-    """A valid call to a known tool, with only its declared arguments; None otherwise."""
+CALENDAR_TOOLS = frozenset({"list_events"})
+
+
+def available_tools(*, calendar: bool) -> dict[str, Tool]:
+    """Tools offered to the model: calendar tools only when a calendar is connected."""
+    return {name: tool for name, tool in TOOLS.items() if calendar or name not in CALENDAR_TOOLS}
+
+
+def check_call(raw: object, tools: Mapping[str, Tool] = TOOLS) -> ToolCall | None:
+    """A valid call to an offered tool, with only its declared arguments; None otherwise."""
     if not isinstance(raw, dict):
         return None
     item: dict[str, Any] = {str(k): v for k, v in raw.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
-    tool = TOOLS.get(str(item.get("name", "")))
+    tool = tools.get(str(item.get("name", "")))
     given = item.get("args")
     args_in: dict[str, Any] = (
         {str(k): v for k, v in given.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]

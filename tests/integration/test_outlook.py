@@ -17,7 +17,7 @@ from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.policy.allowed_folders import AllowedFolders
 from tancrede.policy.classification import ClassificationFilter
-from tancrede.services.agent_tools import ReadTools, ToolCall
+from tancrede.services.agent_tools import ReadTools, ToolCall, available_tools, check_call
 from tancrede.services.calendar_service import CalendarService
 from tancrede.services.index_service import IndexService
 from tancrede.services.project_service import ProjectService
@@ -161,3 +161,11 @@ def test_agent_lists_coming_events(memory_db: sqlite3.Connection) -> None:
         lambda text: True,
     )
     assert without.run(ToolCall("list_events", {})) == "no calendar connected"
+
+
+def test_events_tool_offered_only_with_a_calendar() -> None:
+    raw = {"name": "list_events", "args": {"days": 2}}
+    without = available_tools(calendar=False)
+    assert "list_events" not in without
+    assert check_call(raw, without) is None  # not offered: the call is dropped
+    assert check_call(raw, available_tools(calendar=True)) == ToolCall("list_events", {"days": 2})

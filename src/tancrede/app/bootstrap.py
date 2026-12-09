@@ -6,12 +6,12 @@ import logging
 import os
 import sqlite3
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from tancrede import i18n
-from tancrede.adapters.outlook import OutlookConnector, outlook_connector
+from tancrede.adapters.outlook import OutlookConnector, outlook_connector, outlook_installed
 from tancrede.adapters.sources import LocalFolderRepository
 from tancrede.adapters.tame import TameCli, TameTaskStore
 from tancrede.app.destinations import (
@@ -85,6 +85,7 @@ class AppContext:
     agent: AgentService
     mode_overridden: bool  # configured `open` not confirmed: running in `enclave`
     destinations: tuple[Destination, ...]  # configured models and their addresses
+    notices: tuple[str, ...] = ()  # translation keys shown once in the chat at startup
 
     @property
     def mode(self) -> str:
@@ -149,13 +150,30 @@ def task_store(settings: Settings, database: sqlite3.Connection) -> TaskStore:
     return store
 
 
-def connect_outlook(settings: Settings) -> OutlookConnector | None:
-    """The Outlook connector when enabled (SPEC §17); Windows only, checked at startup."""
+@dataclass(frozen=True)
+class OutlookLink:
+    connector: OutlookConnector | None
+    notice: str = ""  # translation key when the connector is enabled but cannot work
+
+
+def connect_outlook(
+    settings: Settings, installed: Callable[[], bool] = outlook_installed
+) -> OutlookLink:
+    """The Outlook connector when enabled (SPEC §17).
+
+    Another system is a configuration that can never work: startup refused. Windows
+    without classic Outlook (none, or the new Outlook only) runs as if the connector
+    were off, with a notice, so the app stays usable and no closed-Outlook message
+    suggests a temporary failure.
+    """
     if not settings.outlook.enabled:
-        return None
+        return OutlookLink(None)
     if sys.platform != "win32":
         raise ConfigError("outlook_windows_only")
-    return outlook_connector(settings.outlook)
+    if not installed():
+        log.warning("outlook.not_installed")
+        return OutlookLink(None, "notices.outlook_not_installed")
+    return OutlookLink(outlook_connector(settings.outlook))
 
 
 def _wire(
@@ -194,7 +212,8 @@ def _wire(
         AllowedFolders(settings.allowed_folders, settings.excluded_paths)
     )
     index_repository = IndexRepository(database)
-    outlook = connect_outlook(settings)
+    outlook_link = connect_outlook(settings)
+    outlook = outlook_link.connector
     index = IndexService(sources, classifier, index_repository, outlook)
     search = SearchService(index_repository)
     notes = NoteService(NoteRepository(database), index_repository, classifier, search)
@@ -243,4 +262,5 @@ def _wire(
         agent=agent,
         mode_overridden=resolution.effective != configured.mode,
         destinations=destinations,
+        notices=(outlook_link.notice,) if outlook_link.notice else (),
     )

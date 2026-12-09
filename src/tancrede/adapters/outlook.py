@@ -41,6 +41,10 @@ MAIL_PREFIX = "outlook:"
 MAX_BODY_CHARS = 20_000  # long threads repeat themselves; the start carries the content
 MAX_EVENT_DETAIL_CHARS = 2_000
 MAX_EVENTS_SCANNED = 1_000  # safety stop: recurring series are expanded by Outlook
+# COM answers when no classic Outlook is registered (new Outlook only, or none at all):
+# CO_E_CLASSSTRING and REGDB_E_CLASSNOTREG, as signed 32-bit HRESULT values.
+NOT_INSTALLED_HRESULTS = frozenset({-2147221005, -2147221164})
+OUTLOOK_PROG_ID = "Outlook.Application"
 
 type Connect = Callable[[], Any]
 type DateFormat = Callable[[datetime], str]
@@ -100,6 +104,12 @@ def _text(value: Any) -> str:
     return str(value or "").strip()
 
 
+def _hresult(error: BaseException) -> int | None:
+    """First argument of a pywin32 `com_error`: the HRESULT code."""
+    code = error.args[0] if error.args else None
+    return code if isinstance(code, int) else None
+
+
 def _folder(namespace: Any, name: str) -> Any:
     match name.strip().casefold():
         case "inbox":
@@ -135,6 +145,8 @@ class OutlookConnector:
             return self._connect()
         except self._com_errors as exc:
             log.info("outlook.unavailable", extra={"code": type(exc).__name__})
+            if _hresult(exc) in NOT_INSTALLED_HRESULTS:
+                raise SourceUnavailable("outlook_not_installed") from None
             raise SourceUnavailable("outlook_unavailable") from None
 
     def messages(self) -> list[MailMessage]:
@@ -288,7 +300,23 @@ def connect_outlook() -> Any:
     pythoncom = importlib.import_module("pythoncom")
     client = importlib.import_module("win32com.client")
     pythoncom.CoInitialize()
-    return client.Dispatch("Outlook.Application").GetNamespace("MAPI")
+    return client.Dispatch(OUTLOOK_PROG_ID).GetNamespace("MAPI")
+
+
+def outlook_installed() -> bool:
+    """Whether classic Outlook is registered for automation; nothing is started or read.
+
+    The new Outlook registers no COM server, so it counts as not installed (SPEC §17).
+    """
+    if sys.platform != "win32":
+        return False
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, rf"{OUTLOOK_PROG_ID}\CLSID"):
+            return True
+    except OSError:
+        return False
 
 
 def com_errors() -> tuple[type[BaseException], ...]:
