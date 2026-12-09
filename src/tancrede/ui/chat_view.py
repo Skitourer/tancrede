@@ -508,11 +508,17 @@ class ChatView(QWidget):
         self._pending.start_typing()
         self._set_busy(True)
         self._signals = run_in_background(
-            lambda: self._agent.run(plan, lambda: token.cancelled),
+            lambda report: self._agent.run(plan, lambda: token.cancelled, report),
             lambda result: self._done(token, plan, result),
             self._failed,
             token,
+            lambda text: self._partial(token, text),
         )
+
+    def _partial(self, token: CancelToken, text: object) -> None:
+        """Streamed reply text (T-STREAM-01): shown as it comes, replaced when done."""
+        if token is self._token and self._pending is not None and isinstance(text, str):
+            self._pending.set_html(model_text_html(text))  # the thread follows its growth
 
     def cancel(self) -> None:
         """Nothing is created by a cancelled turn: cards are built only in `finish`."""

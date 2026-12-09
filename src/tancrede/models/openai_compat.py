@@ -6,15 +6,17 @@ APIs. Error messages never include prompt or answer text.
 
 from __future__ import annotations
 
+import json
 import time
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
 
 from tancrede.domain.errors import ConfigError, ModelUnavailable
 from tancrede.models.tls import connection_error, ssl_context
-from tancrede.models.types import ModelRequest, ModelResponse
+from tancrede.models.types import ModelRequest, ModelResponse, StreamSink
 from tancrede.policy.network import is_loopback
 
 
@@ -57,17 +59,60 @@ class OpenAICompatibleGateway:
     def endpoint_hosts(self) -> frozenset[str]:
         return frozenset({self._host})
 
-    def complete(self, request: ModelRequest) -> ModelResponse:
+    def _payload(self, request: ModelRequest) -> dict[str, object]:
         messages: list[dict[str, str]] = []
         if request.system:
             messages.append({"role": "system", "content": request.system})
         messages.append({"role": "user", "content": request.prompt})
-        payload: dict[str, object] = {
+        return {
             "model": self._model,
             "messages": messages,
             "max_tokens": request.max_tokens,
             "temperature": request.temperature,
         }
+
+    def stream(self, request: ModelRequest, sink: StreamSink) -> ModelResponse:
+        """Server-sent events of the chat-completions API (`stream: true`)."""
+        payload = {**self._payload(request), "stream": True}
+        start = time.perf_counter()
+        text = ""
+        model = self._model
+        try:
+            with self._client.stream("POST", "chat/completions", json=payload) as response:
+                if response.status_code >= 400:
+                    raise ModelUnavailable(
+                        "gateway_http", name=self._name, status=response.status_code
+                    )
+                for line in response.iter_lines():
+                    piece, model = self._event(line, model)
+                    if piece:
+                        text += piece
+                        sink(text)
+        except httpx.HTTPError as exc:
+            raise connection_error(self._name, exc) from None
+        latency_ms = round((time.perf_counter() - start) * 1000)
+        return ModelResponse(text=text, gateway=self._name, model=model, latency_ms=latency_ms)
+
+    def _event(self, line: str, model: str) -> tuple[str, str]:
+        """Text piece and model name of one `data: {...}` line; other lines give ""."""
+        if not line.startswith("data:"):
+            return "", model
+        data = line[len("data:") :].strip()
+        if not data or data == "[DONE]":
+            return "", model
+        try:
+            event: dict[str, Any] = json.loads(data)
+            choice: dict[str, Any] = event["choices"][0]
+            delta: dict[str, Any] = choice.get("delta") or {}
+            piece: object = delta.get("content") or ""
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+            raise ModelUnavailable("gateway_bad_response", name=self._name) from None
+        if not isinstance(piece, str):
+            raise ModelUnavailable("gateway_bad_response", name=self._name)
+        return piece, str(event.get("model") or model)
+
+    def complete(self, request: ModelRequest) -> ModelResponse:
+        payload = self._payload(request)
         start = time.perf_counter()
         try:
             response = self._client.post("chat/completions", json=payload)

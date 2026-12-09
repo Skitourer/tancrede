@@ -128,3 +128,38 @@ def test_invalid_ca_bundle_is_a_config_error(tmp_path: Path) -> None:
     bundle.write_text("not a certificate", encoding="utf-8")
     with pytest.raises(ConfigError, match="illisible"):
         ssl_context(bundle)
+
+
+def _events(*pieces: str) -> bytes:
+    lines = [
+        "data: " + json.dumps({"model": "llama3.1:8b", "choices": [{"delta": {"content": p}}]})
+        for p in pieces
+    ]
+    return ("\n\n".join([": keep-alive", *lines, "data: [DONE]"]) + "\n\n").encode()
+
+
+def test_t_stream_01_server_sent_events_reach_the_sink() -> None:
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, content=_events('{"say": "Bon', 'jour"}'))
+
+    texts: list[str] = []
+    response = _gateway(handler).stream(ModelRequest(TaskKind.AGENT, PROMPT), texts.append)
+    assert seen["body"]["stream"] is True
+    assert texts == ['{"say": "Bon', '{"say": "Bonjour"}']
+    assert response.text == '{"say": "Bonjour"}' and response.model == "llama3.1:8b"
+
+
+def test_stream_errors_carry_no_text() -> None:
+    def failing(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(500)
+
+    def garbage(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"data: {not json}\n\n")
+
+    for handler in (failing, garbage):
+        with pytest.raises(ModelUnavailable) as error:
+            _gateway(handler).stream(ModelRequest(TaskKind.AGENT, PROMPT), lambda _: None)
+        assert PROMPT not in str(error.value)

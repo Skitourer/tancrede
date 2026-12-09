@@ -10,7 +10,13 @@ from typing import Protocol
 
 from tancrede.domain.errors import ConfigError, ModelUnavailable
 from tancrede.domain.task_kind import TaskKind
-from tancrede.models.types import ModelGateway, ModelRequest, ModelResponse
+from tancrede.models.types import (
+    ModelGateway,
+    ModelRequest,
+    ModelResponse,
+    StreamingGateway,
+    StreamSink,
+)
 
 log = logging.getLogger(__name__)
 
@@ -97,20 +103,26 @@ class ModelRouter:
     def gateway_for(self, kind: TaskKind) -> str | None:
         return self._routing.get(kind, self._default)
 
-    def complete(self, request: ModelRequest) -> ModelResponse:
-        """Route by task kind; fall back to the default gateway (T-LLM-02)."""
+    def complete(self, request: ModelRequest, sink: StreamSink | None = None) -> ModelResponse:
+        """Route by task kind; fall back to the default gateway (T-LLM-02).
+
+        With `sink`, a streaming gateway gives the text as it comes (T-STREAM-01); the
+        sink always receives unmasked text.
+        """
         primary = self.gateway_for(request.task_kind)
         candidates = [n for n in dict.fromkeys((primary, self._default)) if n is not None]
         last_error: ModelUnavailable | None = None
         for name in candidates:
             try:
-                return self.complete_with(name, request)
+                return self.complete_with(name, request, sink)
             except ModelUnavailable as exc:
                 last_error = exc
                 log.warning("router.unavailable", extra={"gateway": name})
         raise ModelUnavailable("no_gateway") from last_error
 
-    def complete_with(self, name: str, request: ModelRequest) -> ModelResponse:
+    def complete_with(
+        self, name: str, request: ModelRequest, sink: StreamSink | None = None
+    ) -> ModelResponse:
         """Call one named gateway, guard included (used by `check-gateway`)."""
         gateway = self._gateway(name)
         if self._guard is not None:
@@ -122,7 +134,13 @@ class ModelRouter:
                 system=self._mask.mask(request.system) if request.system else request.system,
             )
         start = time.perf_counter()
-        response = gateway.complete(request)
+        if sink is not None and isinstance(gateway, StreamingGateway):
+            mask = self._mask
+            response = gateway.stream(
+                request, lambda text: sink(mask.unmask(text) if mask is not None else text)
+            )
+        else:
+            response = gateway.complete(request)
         if self._recorder is not None:  # what was really sent and received
             self._recorder.record(request, response)
         if self._mask is not None:
