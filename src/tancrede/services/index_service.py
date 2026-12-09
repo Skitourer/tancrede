@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -62,11 +63,13 @@ class IndexService:
         classifier: ClassificationFilter,
         repository: IndexRepository,
         mailbox: MailSource | None = None,
+        people: Callable[[Iterable[str]], None] | None = None,
     ) -> None:
         self._sources = sources
         self._classifier = classifier
         self._repo = repository
         self._mailbox = mailbox
+        self._people = people  # header names to pseudonymise before any model call
 
     def refresh(self) -> IndexReport:
         report = IndexReport()
@@ -119,6 +122,8 @@ class IndexService:
                 log.info("index.mail_unavailable", extra={"code": exc.code})
                 report.mail_unavailable = True
                 return  # a closed Outlook must not empty the index
+        if self._people is not None:
+            self._people([field for m in messages for field in (m.sender, m.recipients)])
         seen: set[str] = set()
         for message in messages:
             key = mail_reference(message)

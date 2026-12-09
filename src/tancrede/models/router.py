@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Protocol
 
 from tancrede.domain.errors import ConfigError, ModelUnavailable
@@ -26,6 +27,14 @@ class EvalRecorder(Protocol):
     def record(self, request: ModelRequest, response: ModelResponse) -> None: ...
 
 
+class TextMask(Protocol):
+    """Pseudonyms (SPEC §5): applied to every prompt, reversed on every answer."""
+
+    def mask(self, text: str) -> str: ...
+
+    def unmask(self, text: str) -> str: ...
+
+
 class ModelRouter:
     def __init__(
         self,
@@ -34,6 +43,7 @@ class ModelRouter:
         routing: Mapping[TaskKind, str] | None = None,
         guard: EndpointGuard | None = None,
         recorder: EvalRecorder | None = None,
+        mask: TextMask | None = None,
     ) -> None:
         """`default=None` with no gateway: no-model mode, every call is unavailable."""
         if default is None:
@@ -50,6 +60,7 @@ class ModelRouter:
         self._routing = routing
         self._guard = guard
         self._recorder = recorder
+        self._mask = mask
         if guard is not None:  # startup refusal (T-MODE-01)
             for gateway in self._gateways.values():
                 guard.check(gateway)
@@ -57,6 +68,11 @@ class ModelRouter:
     @property
     def gateway_names(self) -> list[str]:
         return list(self._gateways)
+
+    @property
+    def masks(self) -> bool:
+        """True when prompts are pseudonymised (always, once wired by `bootstrap`)."""
+        return self._mask is not None
 
     @property
     def default(self) -> str | None:
@@ -99,10 +115,18 @@ class ModelRouter:
         gateway = self._gateway(name)
         if self._guard is not None:
             self._guard.check(gateway)  # `ModeViolation` is never swallowed
+        if self._mask is not None:
+            request = replace(
+                request,
+                prompt=self._mask.mask(request.prompt),
+                system=self._mask.mask(request.system) if request.system else request.system,
+            )
         start = time.perf_counter()
         response = gateway.complete(request)
-        if self._recorder is not None:
+        if self._recorder is not None:  # what was really sent and received
             self._recorder.record(request, response)
+        if self._mask is not None:
+            response = replace(response, text=self._mask.unmask(response.text))
         log.info(
             "router.call",
             extra={

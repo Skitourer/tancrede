@@ -133,6 +133,11 @@ mail_folders = ["inbox", "sent"]   # or a path such as "Projects/Orion"
 - Read only: Tancrède never sends, moves, flags, marks as read or deletes anything.
 - Items marked Private or Confidential are skipped (events show their times only); set
   `skip_private = false` to include them.
+- Email addresses, and the names of senders and recipients, are replaced by tokens such as
+  `[person-7]` before anything goes to a model, and put back in the answer on your
+  computer.
+- Without classic Outlook (none, or the new Outlook only), Tancrède says so once at start
+  and runs as if the connector were off.
 - If Outlook asks whether to allow access, your antivirus status is probably out of date:
   Outlook only allows programmatic access silently when Windows reports an up-to-date
   antivirus.

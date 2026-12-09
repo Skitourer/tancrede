@@ -73,6 +73,7 @@ Set at install in `config.toml` (`mode = "enclave" | "open"`); default `enclave`
 - A conversation message carrying an excluded label is refused before any processing: not stored, not searched, not sent to a model.
 - Agent context (§14): tasks, projects, notes, workload and recent conversation are sent to the model at each turn; every tool result goes through the classification filter first.
 - Accepted limitation: excluded content without a readable label is not detected (mitigation: chosen folders only).
+- Pseudonyms: `ModelRouter` replaces every email address, and every name read in email headers (sender, recipients), by a stable token (`[email-3]`, `[person-7]`) in each prompt, whatever the gateway, and puts the real values back in the answer before anything is shown or turned into a card. The token table stays in the profile database and is never sent; the evaluation journal records what was really sent. Accepted limitation: a name never seen in an email header is not detected.
 - Organization label sets may be shipped by an external plugin (`tancrede.labels` entry point).
 
 ## 6. Architecture
@@ -187,6 +188,8 @@ Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`
 - T-TAME-02 TAME task changed between proposal and confirmation (its `modified` moved) → write blocked, new proposal.
 - T-TAME-03 Task titles are passed after `--` and as separate arguments (no shell): a title like `pay due:fri +x` is stored as text.
 - T-TAME-04 `dev` refuses the TAME store without a `tame_home` inside the repo or a temporary directory; `tk` missing or failing → clear error, no silent switch to the internal store.
+- T-PSEUDO-01 Every prompt leaves `ModelRouter` with addresses and known header names replaced by tokens; the answer comes back with the real values; `bootstrap` always wires the pseudonyms.
+- T-PSEUDO-02 Sender and recipient names and addresses of an indexed email never reach the model.
 - T-OUTLOOK-01 Emails go through the classification filter before the index: a labelled email (subject, body or category) leaves no trace; Private and Confidential items are skipped by default.
 - T-OUTLOOK-02 An email gone or out of the window leaves the index; connector off → no email left; Outlook not answering → emails kept as they are, error shown.
 - T-OUTLOOK-03 Daily brief lists today's events; labelled events are dropped, private ones show their times only; Outlook not answering → stated in the brief, tasks still shown.

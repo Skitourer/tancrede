@@ -47,12 +47,14 @@ from tancrede.persistence.note_repository import NoteRepository
 from tancrede.persistence.personality_repository import PersonalityRepository
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
+from tancrede.persistence.pseudonym_repository import PseudonymRepository
 from tancrede.persistence.tame_link_repository import TameLinkRepository
 from tancrede.persistence.task_store import TaskStore
 from tancrede.policy.allowed_folders import AllowedFolders
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.policy.mode_guard import ModeGuard, check_settings
 from tancrede.policy.mode_switch import ModePrompt, resolve_mode
+from tancrede.policy.pseudonyms import Pseudonymizer
 from tancrede.services.agent_service import AgentService
 from tancrede.services.assistant_service import AssistantService
 from tancrede.services.calendar_service import CalendarService
@@ -201,8 +203,10 @@ def _wire(
     guard = ModeGuard.from_settings(settings)
     # Evaluation journal off by default; when on, stored in this profile's database (T-EVAL-01).
     recorder = JournalRecorder(EvalRepository(database)) if settings.eval_journal else None
+    # Every prompt leaves with email addresses and header names pseudonymised (T-PSEUDO-01).
+    pseudonyms = Pseudonymizer(PseudonymRepository(database))
     router = build_router(
-        settings, plugin_factories=factories, guard=guard, recorder=recorder
+        settings, plugin_factories=factories, guard=guard, recorder=recorder, mask=pseudonyms
     )  # T-MODE-01
 
     classifier = ClassificationFilter(
@@ -214,7 +218,9 @@ def _wire(
     index_repository = IndexRepository(database)
     outlook_link = connect_outlook(settings)
     outlook = outlook_link.connector
-    index = IndexService(sources, classifier, index_repository, outlook)
+    index = IndexService(
+        sources, classifier, index_repository, outlook, people=pseudonyms.register_headers
+    )
     search = SearchService(index_repository)
     notes = NoteService(NoteRepository(database), index_repository, classifier, search)
     project_repository = task_store(settings, database)

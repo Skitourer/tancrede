@@ -15,8 +15,10 @@ from tancrede.config.settings import LabelRule
 from tancrede.persistence.index_repository import IndexRepository
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
+from tancrede.persistence.pseudonym_repository import PseudonymRepository
 from tancrede.policy.allowed_folders import AllowedFolders
 from tancrede.policy.classification import ClassificationFilter
+from tancrede.policy.pseudonyms import Pseudonymizer
 from tancrede.services.agent_tools import ReadTools, ToolCall, available_tools, check_call
 from tancrede.services.calendar_service import CalendarService
 from tancrede.services.index_service import IndexService
@@ -169,3 +171,30 @@ def test_events_tool_offered_only_with_a_calendar() -> None:
     assert "list_events" not in without
     assert check_call(raw, without) is None  # not offered: the call is dropped
     assert check_call(raw, available_tools(calendar=True)) == ToolCall("list_events", {"days": 2})
+
+
+def test_t_pseudo_02_email_people_never_reach_the_model(
+    memory_db: sqlite3.Connection, tmp_path: Path
+) -> None:
+    pseudonyms = Pseudonymizer(PseudonymRepository(memory_db))
+    mail = FakeMail(
+        "id-1",
+        "Orion review",
+        NOW - timedelta(days=1),
+        "Call me back, or write to camille.petit@orion.example.",
+        SenderName="Camille Petit",
+        To="Sam Durand; Alex Martin",
+    )
+    index = IndexService(
+        LocalFolderRepository(AllowedFolders([tmp_path])),
+        FILTER,
+        IndexRepository(memory_db),
+        connector(FakeNamespace(inbox=[mail])),
+        people=pseudonyms.register_headers,
+    )
+    index.refresh()
+    hit = SearchService(IndexRepository(memory_db)).search("Orion review")[0]
+    sent = pseudonyms.mask(f"{hit.path_ref}\n{hit.text}")
+    for secret in ("Camille Petit", "Sam Durand", "Alex Martin", "@orion.example"):
+        assert secret not in sent
+    assert pseudonyms.unmask(sent) == f"{hit.path_ref}\n{hit.text}"
