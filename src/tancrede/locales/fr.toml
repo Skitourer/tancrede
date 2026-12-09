@@ -255,6 +255,7 @@ memory = "Retenir sur vous : « {text} » (visible et effaçable avec /memoire)"
 memory_saved = "C'est retenu. /memoire pour voir ce que je sais de vous."
 note = "Enregistrer la note : « {text} »"
 personality = "Personnalité : {dimension} → {value}"
+style = "Hypothèse de style — {change}. Pourquoi : {reason}"
 forget = "Oublier cette conversation : tous ses messages seront supprimés de la base."
 note_saved = "Note enregistrée."
 
@@ -268,6 +269,11 @@ memory_empty = "Rien pour l'instant. Dites par exemple « retiens que je préfè
 memory_forgotten = "C'est oublié."
 memory_unknown = "Aucun souvenir n° {id}. Tapez /memoire pour la liste."
 bad_memory = "Usage : /memoire, ou /memoire oublier <numéro>."
+style_on = "Apprentissage du style activé : quand vos messages montrent clairement comment vous préférez qu'on vous réponde, je le proposerai en carte. Rien n'est appliqué sans votre accord ; /apprendre non pour arrêter."
+style_off = "Apprentissage du style désactivé : je ne tire plus d'hypothèse de vos messages. Les réglages déjà confirmés restent (/perso annuler pour revenir en arrière)."
+style_on_state = "Apprentissage du style : activé. Chaque hypothèse arrive en carte, appliquée seulement si vous la confirmez. /apprendre non pour arrêter."
+style_off_state = "Apprentissage du style : désactivé (par défaut). /apprendre oui pour que je propose, en cartes, des réglages tirés de votre façon d'écrire ; rien n'est appliqué sans votre accord."
+bad_style = "Usage : /apprendre, /apprendre oui ou /apprendre non."
 bad_energy = "Indiquez votre énergie : /energie basse, /energie normale ou /energie haute."
 help = """## Commandes directes (sans passer par le modèle)
 • `/perso` : afficher la personnalité de Tancrède
@@ -279,6 +285,7 @@ help = """## Commandes directes (sans passer par le modèle)
 • `/energie basse | normale | haute` : votre énergie du jour (si activé), le plan du matin s'adapte
 • `/matin`, `/soir`, `/semaine` : plan du matin, bilan du soir, revue de la semaine (proposés aussi à l'ouverture)
 • `/memoire` : ce que je retiens de vous ; `/memoire oublier <n>` pour en effacer un
+• `/apprendre`, `/apprendre oui | non` : apprentissage du style (désactivé par défaut ; hypothèses en cartes, à confirmer)
 • `/effacer` : vider l'écran ; la conversation continue et je m'en souviens
 • `/nouvelle` : commencer une nouvelle conversation (je repars de zéro, l'ancienne reste enregistrée)
 • `/oublier` : supprimer la conversation en cours (après confirmation)
@@ -303,6 +310,7 @@ off_state = "Style désactivé"
 
 [commands.suggest]
 memory = "ce que je retiens de vous ; /memoire oublier <n> pour en effacer un"
+style = "apprentissage du style : état, /apprendre oui ou /apprendre non"
 energy_low = "énergie basse aujourd'hui : une seule priorité"
 energy_normal = "énergie normale : trois priorités"
 energy_high = "énergie haute : cinq priorités"
@@ -326,6 +334,7 @@ set_dimension = "régler : {dimension}"
 
 [commands.names]
 memory = "memoire mémoire memory souvenirs"
+style = "apprendre apprentissage"
 energy = "energie énergie energy"
 morning = "matin morning"
 evening = "soir evening"

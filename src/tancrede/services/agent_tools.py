@@ -105,6 +105,12 @@ TOOLS: dict[str, Tool] = {
             "card to change one personality dimension (see the style settings)",
             {"dimension": str, "value": str},
         ),
+        Tool(
+            "propose_style",
+            ToolKind.PROPOSE,
+            "card with a style hypothesis drawn from the person's own messages",
+            {"dimension": str, "value": str, "reason": str},
+        ),
     )
 }
 
@@ -131,11 +137,18 @@ def _coerce(value: object, expected: type) -> object | None:
 
 
 CALENDAR_TOOLS = frozenset({"list_events"})
+STYLE_TOOLS = frozenset({"propose_style"})
 
 
-def available_tools(*, calendar: bool) -> dict[str, Tool]:
-    """Tools offered to the model: calendar tools only when a calendar is connected."""
-    return {name: tool for name, tool in TOOLS.items() if calendar or name not in CALENDAR_TOOLS}
+def available_tools(*, calendar: bool, style: bool = False) -> dict[str, Tool]:
+    """Tools offered to the model: calendar tools only when a calendar is connected, style
+    hypotheses only after consent (T-STYLE-01); a call to a tool not offered is dropped."""
+    hidden: set[str] = set()
+    if not calendar:
+        hidden |= CALENDAR_TOOLS
+    if not style:
+        hidden |= STYLE_TOOLS
+    return {name: tool for name, tool in TOOLS.items() if name not in hidden}
 
 
 def check_call(raw: object, tools: Mapping[str, Tool] = TOOLS) -> ToolCall | None:

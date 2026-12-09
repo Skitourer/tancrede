@@ -255,6 +255,7 @@ memory = "Remember about you: “{text}” (visible and erasable with /memory)"
 memory_saved = "Remembered. /memory to see what I know about you."
 note = "Save the note: “{text}”"
 personality = "Personality: {dimension} → {value}"
+style = "Style hypothesis — {change}. Why: {reason}"
 forget = "Forget this conversation: all its messages will be deleted from the database."
 note_saved = "Note saved."
 
@@ -268,6 +269,11 @@ memory_empty = "Nothing yet. Say for example “remember that I prefer meetings 
 memory_forgotten = "Forgotten."
 memory_unknown = "No memory number {id}. Type /memory for the list."
 bad_memory = "Usage: /memory, or /memory forget <number>."
+style_on = "Style learning on: when your messages clearly show how you like to be answered, I will propose it as a card. Nothing is applied without your consent; /learn off to stop."
+style_off = "Style learning off: I no longer draw hypotheses from your messages. Settings already confirmed stay (/perso undo to go back)."
+style_on_state = "Style learning: on. Each hypothesis comes as a card, applied only if you confirm it. /learn off to stop."
+style_off_state = "Style learning: off (default). /learn on for me to propose, as cards, settings drawn from how you write; nothing is applied without your consent."
+bad_style = "Usage: /learn, /learn on or /learn off."
 bad_energy = "Give your energy: /energy low, /energy normal or /energy high."
 help = """## Direct commands (without the model)
 • `/style`: show Tancrède's personality
@@ -279,6 +285,7 @@ help = """## Direct commands (without the model)
 • `/energy low | normal | high`: today's energy (when enabled), the morning plan adapts
 • `/morning`, `/evening`, `/week`: morning plan, evening review, weekly review (also offered when the window opens)
 • `/memory`: what I remember about you; `/memory forget <n>` to erase one
+• `/learn`, `/learn on | off`: style learning (off by default; hypotheses as cards, to confirm)
 • `/clear`: clear the screen; the conversation goes on and I remember it
 • `/new`: start a new conversation (I start from scratch, the previous one stays stored)
 • `/forget`: delete the current conversation (after confirmation)
@@ -303,6 +310,7 @@ off_state = "Style off"
 
 [commands.suggest]
 memory = "what I remember about you; /memory forget <n> to erase one"
+style = "style learning: status, /learn on or /learn off"
 energy_low = "low energy today: one priority"
 energy_normal = "normal energy: three priorities"
 energy_high = "high energy: five priorities"
@@ -326,6 +334,7 @@ set_dimension = "set: {dimension}"
 
 [commands.names]
 memory = "memory memoire mémoire"
+style = "learn learning"
 energy = "energy energie énergie"
 morning = "morning matin"
 evening = "evening soir"

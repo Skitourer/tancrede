@@ -51,6 +51,7 @@ from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.persistence.pseudonym_repository import PseudonymRepository
 from tancrede.persistence.ritual_repository import RitualRepository
+from tancrede.persistence.style_repository import StyleConsentRepository
 from tancrede.persistence.tame_link_repository import TameLinkRepository
 from tancrede.persistence.task_store import TaskStore
 from tancrede.policy.allowed_folders import AllowedFolders
@@ -258,6 +259,7 @@ def _wire(
         conversations=ConversationRepository(database),
         personality=PersonalityRepository(database),
         memory=MemoryRepository(database),
+        style=StyleConsentRepository(database),
     )
 
     if resolution.change is not None:  # recorded once startup succeeded (T-MODE-06)

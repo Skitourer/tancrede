@@ -160,6 +160,14 @@ MIGRATIONS: tuple[str, ...] = (
     ALTER TABLE conversations ADD COLUMN summary TEXT NOT NULL DEFAULT '';
     ALTER TABLE conversations ADD COLUMN summary_upto INTEGER NOT NULL DEFAULT 0;
     """,
+    # 11 — consent to style learning (T-STYLE-01); no row means no consent.
+    """
+    CREATE TABLE style_consent (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        granted INTEGER NOT NULL,
+        changed_at TEXT NOT NULL
+    );
+    """,
 )
 
 
