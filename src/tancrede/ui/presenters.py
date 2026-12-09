@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 from html import escape
 
@@ -137,7 +138,7 @@ def _paragraph(text: str) -> str:
 
 def brief_html(workload: Workload, advice: str = "") -> str:
     """Daily brief: counts, overload alert, first priorities, optional model advice."""
-    parts = [f"<p><b>{escape(t('ui.brief.title', day=day(workload.today)))}</b></p>"]
+    parts = [f"<h3>{escape(t('ui.brief.title', day=day(workload.today)))}</h3>"]
     if not workload.open_tasks:
         parts.append(_paragraph(t("ui.brief.empty")))
     else:
@@ -191,31 +192,84 @@ def reply_html(reply: Reply) -> str:
 
 
 def model_text_html(text: str) -> str:
-    """Model text escaped first, then light markdown: **bold**, *italic*, bullet lines."""
+    """Model text escaped first, then light markdown: `#` headings, **bold**, *italic*,
+    `code`, /commands, bullet and numbered lists."""
     parts: list[str] = []
-    bullets: list[str] = []
+    items: list[str] = []
+    list_tag = ""
     for line in text.split("\n"):
         stripped = line.strip()
-        if stripped.startswith(BULLET_MARKERS):
-            bullets.append(f"<li>{_inline(stripped[2:].strip())}</li>")
+        tag, item = _list_item(stripped)
+        if tag and tag != list_tag and items:
+            parts.append(f"<{list_tag}>{''.join(items)}</{list_tag}>")
+            items = []
+        if tag:
+            list_tag = tag
+            items.append(f"<li>{_inline(item)}</li>")
             continue
-        if bullets:
-            parts.append("<ul>" + "".join(bullets) + "</ul>")
-            bullets = []
-        if stripped:
+        if items:
+            parts.append(f"<{list_tag}>{''.join(items)}</{list_tag}>")
+            items = []
+        if heading := HEADING.match(stripped):
+            parts.append(f"<h3>{_inline(heading.group(1))}</h3>")
+        elif stripped:
             parts.append(f"<p>{_inline(stripped)}</p>")
-    if bullets:
-        parts.append("<ul>" + "".join(bullets) + "</ul>")
+    if items:
+        parts.append(f"<{list_tag}>{''.join(items)}</{list_tag}>")
     return "".join(parts)
 
 
 BULLET_MARKERS = ("- ", "* ", "• ")
+NUMBERED = re.compile(r"^\d{1,3}[.)]\s+(.*)$")
+HEADING = re.compile(r"^#{1,4}\s+(.+)$")
 # A single star pair hugging non-blank text, not part of a word or of a "**" marker.
 ITALIC = re.compile(r"(?<![*\w])\*(?=[^\s*])([^*]*?[^\s*])\*(?![*\w])")
+CODE = re.compile(r"`([^`]+)`")
+# A chat command: a slash starting a word, not inside a date, a path or an address.
+COMMAND = re.compile(r"(?<![\w/&;<])(/[a-zA-Zà-ÿ]+)")
+
+
+def _list_item(line: str) -> tuple[str, str]:
+    if line.startswith(BULLET_MARKERS):
+        return "ul", line[2:].strip()
+    if numbered := NUMBERED.match(line):
+        return "ol", numbered.group(1)
+    return "", ""
 
 
 def _inline(text: str) -> str:
-    return ITALIC.sub(r"<i>\1</i>", _bold(escape(text)))
+    pieces = CODE.split(escape(text))  # odd pieces are code, left as typed
+    return "".join(
+        f"<code>{piece}</code>" if index % 2 else _styled(piece)
+        for index, piece in enumerate(pieces)
+    )
+
+
+def _styled(html: str) -> str:
+    html = ITALIC.sub(r"<i>\1</i>", _bold(html))
+    return COMMAND.sub(r"<code>\1</code>", html)
+
+
+CODE_FONT = "Atkinson Hyperlegible Mono"  # bundled with the app (ui/assets/fonts)
+
+
+@dataclass(frozen=True)
+class Theme:
+    """Theme colours used inside messages (Qt rich text has no style sheet classes)."""
+
+    accent: str = "#3f6b5a"
+    code_background: str = "#e2ded4"
+
+
+def themed_html(html: str, theme: Theme) -> str:
+    """Colour headings and code with the theme; the rest keeps the text colour."""
+    return html.replace(
+        "<h3>", f'<h3 style="color: {theme.accent}; margin-top: 4px; margin-bottom: 4px">'
+    ).replace(
+        "<code>",
+        f'<code style="color: {theme.accent}; background-color: {theme.code_background}; '
+        f"font-family: '{CODE_FONT}'\">",
+    )
 
 
 def _bold(html: str) -> str:
@@ -272,8 +326,7 @@ def agent_reply_html(reply: AgentReply) -> str:
     if reply.legacy is not None:
         parts.append(reply_html(reply.legacy))
     if reply.local:
-        text = t(reply.local).format(**reply.params)
-        parts.extend(_paragraph(line) for line in text.split("\n"))
+        parts.append(model_text_html(t(reply.local).format(**reply.params)))
     if reply.text:
         parts.append(model_text_html(reply.text))
         if reply.removed:

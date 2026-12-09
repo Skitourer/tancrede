@@ -120,6 +120,17 @@ def contrast(colour: str) -> str:
     return "#000000" if luminance > 0.5 else "#ffffff"
 
 
+def mix(colour: str, other: str, share: float) -> str:
+    """`colour` moved towards `other` by `share` (0 to 1), for hover shades.
+
+    Moving towards the text colour works in light and dark themes alike.
+    """
+    first = [int(colour[i : i + 2], 16) for i in (1, 3, 5)]
+    second = [int(other[i : i + 2], 16) for i in (1, 3, 5)]
+    channels = (round(a + (b - a) * share) for a, b in zip(first, second, strict=True))
+    return "#" + "".join(f"{value:02x}" for value in channels)
+
+
 def stylesheet(a: Appearance) -> str:
     """Colours only: the font is the application font (see `shell.apply_appearance`).
 
@@ -149,8 +160,18 @@ QPushButton {{
     background: {a.accent}; color: {contrast(a.accent)}; border: none; border-radius: 16px;
     padding: 6px 16px; min-height: 22px;
 }}
+QPushButton:hover {{ background: {mix(a.accent, a.text, 0.3)}; }}
 QPushButton#secondary {{ background: {a.outline}; color: {a.text}; }}
+QPushButton#secondary:hover {{ background: {mix(a.outline, a.text, 0.2)}; }}
 QPushButton:disabled {{ background: {a.outline}; color: {a.text}; }}
+QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
+QScrollBar::handle {{ background: {a.outline}; border-radius: 3px; }}
+QScrollBar::handle:vertical {{ min-height: 32px; }}
+QScrollBar::handle:horizontal {{ min-width: 32px; }}
+QScrollBar::handle:hover {{ background: {mix(a.outline, a.text, 0.35)}; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; border: none; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 QMenuBar, QStatusBar {{ background: {a.background}; color: {a.text}; }}
 QStatusBar::item {{ border: none; }}
 QMenu {{ background: {a.surface}; color: {a.text}; border: 1px solid {a.outline}; }}
@@ -159,6 +180,8 @@ QMenuBar::item {{ padding: 4px 10px; border-radius: 6px; }}
 QMenu::item:selected, QMenuBar::item:selected {{
     background: {a.user_bubble}; color: {a.text};
 }}
+QListWidget#commandList::item {{ padding: 3px 6px; border-radius: 6px; }}
+QListWidget#commandList::item:selected {{ background: {a.user_bubble}; color: {a.text}; }}
 QLabel#modeIndicator {{ border-radius: 9px; padding: 2px 10px; }}
 QLabel#modeIndicator[mode="local"] {{ background: {a.user_bubble}; color: {a.text}; }}
 QLabel#modeIndicator[mode="open"] {{ background: {OPEN_MODE_RED}; color: #ffffff; }}
@@ -186,6 +209,7 @@ def _terminal_rules(a: Appearance) -> str:
 {chat} QPushButton#secondary, {chat} QPushButton:disabled {{
     color: {a.text}; border: 1px solid {a.outline};
 }}
+{chat} QPushButton:hover {{ background: {a.user_bubble}; }}
 {chat} QPlainTextEdit#prompt {{
     background: {a.background}; border: none; border-top: 1px solid {a.outline};
     border-radius: 0;

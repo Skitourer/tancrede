@@ -8,13 +8,15 @@ from __future__ import annotations
 
 from html import escape
 
-from PySide6.QtCore import QEvent, QObject, Qt, Signal
-from PySide6.QtGui import QKeyEvent, QKeySequence, QShortcut
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QKeyEvent, QKeySequence, QPalette, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
     QLayout,
+    QListWidget,
+    QListWidgetItem,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -24,25 +26,94 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from tancrede.domain.text import normalize
 from tancrede.i18n import t
 from tancrede.services.agent_service import AgentPlan, AgentReply, AgentService, Card, Decision
+from tancrede.services.chat_commands import Suggestion, suggest
 from tancrede.services.project_service import ProjectService
-from tancrede.ui.presenters import agent_reply_html, describe_card, model_text_html
+from tancrede.ui.appearance import mix
+from tancrede.ui.presenters import (
+    Theme,
+    agent_reply_html,
+    describe_card,
+    model_text_html,
+    themed_html,
+)
 from tancrede.ui.worker import CancelToken, run_in_background
 
 SEND_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
 USER_INDENT = 140  # pixels: user messages on the right, as in usual chat apps
 ASSISTANT_INDENT = 40
 FOLLOW_MARGIN = 8  # pixels from the bottom still counted as "at the bottom"
+TYPING_INTERVAL_MS = 400  # one dot after the other, like usual messaging apps
+DIM_SHARE = 0.7  # dots not lit fade this far towards the background
+COMMAND_LIST_HEIGHT = 180  # pixels: about six commands, the list scrolls beyond
+SUGGESTION_ROLE = Qt.ItemDataRole.UserRole
 COLUMN_WIDTH = 760  # pixels: a centred reading column, lines stay easy to follow
 
 
+class CommandList(QListWidget):
+    """Direct commands matching what is typed after `/`; the prompt keeps the focus."""
+
+    chosen = Signal(object)  # Suggestion
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setObjectName("commandList")
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setMaximumHeight(COMMAND_LIST_HEIGHT)
+        self.itemClicked.connect(self._clicked)
+        self.hide()
+
+    def show_for(self, text: str) -> None:
+        self.clear()
+        entries = suggest(text)
+        if len(entries) == 1 and normalize(entries[0].usage) == normalize(text):
+            entries = []  # the command is complete: nothing left to propose
+        for entry in entries:
+            item = QListWidgetItem(f"{entry.usage.strip()}  —  {entry.description}")
+            item.setData(SUGGESTION_ROLE, entry)
+            self.addItem(item)
+        self.setVisible(bool(entries))
+        if entries:
+            self.setCurrentRow(0)
+
+    def current(self) -> Suggestion | None:
+        if not self.isVisible() or self.currentRow() < 0:
+            return None
+        entry: object = self.currentItem().data(SUGGESTION_ROLE)
+        return entry if isinstance(entry, Suggestion) else None
+
+    def _clicked(self, item: QListWidgetItem) -> None:
+        entry: object = item.data(SUGGESTION_ROLE)
+        if isinstance(entry, Suggestion):
+            self.chosen.emit(entry)
+
+    def step(self, step: int) -> None:
+        self.setCurrentRow((self.currentRow() + step) % max(self.count(), 1))
+
+
 class PromptEdit(QPlainTextEdit):
-    """Enter sends; Shift+Enter inserts a new line (T-UI-01)."""
+    """Enter sends; Shift+Enter inserts a new line (T-UI-01).
+
+    While commands are proposed, Up/Down choose, Tab or Enter completes, Escape closes.
+    """
 
     submitted = Signal()
 
+    def __init__(self) -> None:
+        super().__init__()
+        self.commands = CommandList()
+        self.commands.chosen.connect(self.complete_with)
+
+    def complete_with(self, entry: Suggestion) -> None:
+        self.setPlainText(entry.usage)
+        self.moveCursor(QTextCursor.MoveOperation.End)
+
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt override
+        if self._command_key(event):
+            event.accept()
+            return
         if event.key() in SEND_KEYS:
             if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
                 self.insertPlainText("\n")
@@ -52,6 +123,24 @@ class PromptEdit(QPlainTextEdit):
             return
         super().keyPressEvent(event)
 
+    def _command_key(self, event: QKeyEvent) -> bool:
+        entry = self.commands.current()
+        if entry is None:
+            return False
+        key = event.key()
+        if key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            self.commands.step(-1 if key == Qt.Key.Key_Up else 1)
+            return True
+        typed = normalize(self.toPlainText())
+        if key == Qt.Key.Key_Tab or (key in SEND_KEYS and normalize(entry.usage) != typed):
+            self.complete_with(entry)
+            return True
+        return False
+
+    def focusNextPrevChild(self, next: bool) -> bool:  # noqa: N802, A002 - Qt override
+        # Tab completes a command instead of leaving the prompt.
+        return False if self.commands.current() is not None else super().focusNextPrevChild(next)
+
 
 class Bubble(QFrame):
     def __init__(self, role: str, html: str) -> None:
@@ -60,6 +149,9 @@ class Bubble(QFrame):
         self.setObjectName(f"{role}Bubble")
         self._html = html
         self._prefix = ""
+        self._theme = Theme()
+        self._timer: QTimer | None = None
+        self._step = 0
         self.label = QLabel(html)
         self.label.setTextFormat(Qt.TextFormat.RichText)
         self.label.setWordWrap(True)
@@ -69,13 +161,54 @@ class Bubble(QFrame):
         layout.addWidget(self.label)
 
     def set_html(self, html: str) -> None:
+        self.stop_typing()
         self._html = html
-        self.label.setText(_with_prefix(self._prefix, html))
+        self._render()
 
-    def set_prefix(self, prefix: str) -> None:
-        """Speaker shown before the text in terminal style ("" in chat style)."""
+    @property
+    def typing(self) -> bool:
+        return self._timer is not None
+
+    def start_typing(self) -> None:
+        """Three dots lighting up in turn while the reply is being written."""
+        self.label.setToolTip(t("ui.chat.thinking"))
+        self.label.setAccessibleName(t("ui.chat.thinking"))
+        self._step = 0
+        self._timer = QTimer(self)
+        self._timer.setInterval(TYPING_INTERVAL_MS)
+        self._timer.timeout.connect(self._tick)
+        self._timer.start()
+        self._tick()
+
+    def stop_typing(self) -> None:
+        if self._timer is not None:
+            self._timer.stop()
+            self._timer.deleteLater()
+            self._timer = None
+            self.label.setToolTip("")
+            self.label.setAccessibleName("")
+
+    def _tick(self) -> None:
+        palette = self.window().palette()  # theme colours, set by the style sheet
+        text = palette.color(QPalette.ColorRole.WindowText).name()
+        dim = mix(text, palette.color(QPalette.ColorRole.Window).name(), DIM_SHARE)
+        dots = "".join(
+            f'<span style="color: {text if index == self._step % 3 else dim}">●</span> '
+            for index in range(3)
+        )
+        self._html = f'<p style="font-size: large">{dots.strip()}</p>'
+        self._render()
+        self._step += 1
+
+    def set_style(self, prefix: str, theme: Theme) -> None:
+        """Speaker shown before the text in terminal style ("" in chat style) and the
+        theme colours of headings and code."""
         self._prefix = prefix
-        self.label.setText(_with_prefix(prefix, self._html))
+        self._theme = theme
+        self._render()
+
+    def _render(self) -> None:
+        self.label.setText(_with_prefix(self._prefix, themed_html(self._html, self._theme)))
 
 
 class ActionCard(QFrame):
@@ -132,7 +265,7 @@ class ChatView(QWidget):
         self._agent = agent
         self._projects = projects
         self.terminal = False
-        self._accent = ""
+        self._theme = Theme()
         self._rows: list[tuple[QWidget, QSpacerItem, int]] = []
         self._token: CancelToken | None = None
         self._signals: object = None
@@ -161,7 +294,6 @@ class ChatView(QWidget):
         self.cancel_button = QPushButton(t("ui.conversation.cancel"))
         self.cancel_button.setObjectName("secondary")
         self.cancel_button.setEnabled(False)
-        self.status = QLabel()
 
         row = QHBoxLayout()
         row.addWidget(self.prompt, 1)
@@ -173,7 +305,7 @@ class ChatView(QWidget):
         composer.setMaximumWidth(COLUMN_WIDTH)
         composer_layout = QVBoxLayout(composer)
         composer_layout.setContentsMargins(0, 0, 0, 0)
-        composer_layout.addWidget(self.status)
+        composer_layout.addWidget(self.prompt.commands)
         composer_layout.addLayout(row)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 8, 16, 12)
@@ -185,6 +317,9 @@ class ChatView(QWidget):
         layout.addLayout(centred)
 
         self.prompt.submitted.connect(self.send)
+        self.prompt.textChanged.connect(
+            lambda: self.prompt.commands.show_for(self.prompt.toPlainText())
+        )
         self.send_button.clicked.connect(self.send)
         self.cancel_button.clicked.connect(self.cancel)
         QShortcut(QKeySequence("Escape"), self, self.cancel)
@@ -215,21 +350,19 @@ class ChatView(QWidget):
 
     def add_bubble(self, role: str, html: str) -> Bubble:
         bubble = Bubble(role, html)
-        bubble.set_prefix(self._prefix(role))
+        bubble.set_style(self._prefix(role), self._theme)
         self._append(bubble, indent=role == "user")
         return bubble
 
-    def set_terminal(self, terminal: bool, accent: str) -> None:
-        """Terminal style: speaker prefixes, every message on the left.
-
-        The monospace font and the shapes come from the theme style sheet.
-        """
+    def set_style(self, terminal: bool, theme: Theme) -> None:
+        """Theme colours in messages; terminal style: speaker prefixes, every message on
+        the left (the monospace font and the shapes come from the style sheet)."""
         self.terminal = terminal
-        self._accent = accent
+        self._theme = theme
         for widget, spacer, width in self._rows:
             spacer.changeSize(0 if terminal else width, 0, QSizePolicy.Policy.Fixed)
             if isinstance(widget, Bubble):
-                widget.set_prefix(self._prefix(widget.role))
+                widget.set_style(self._prefix(widget.role), theme)
         self.thread_layout.invalidate()
 
     def _prefix(self, role: str) -> str:
@@ -237,7 +370,9 @@ class ChatView(QWidget):
             return ""
         if role == "user":
             return f"<b>{escape(t('ui.chat.terminal_user'))}</b>"
-        return f'<b style="color: {self._accent}">{escape(t("ui.chat.terminal_assistant"))}</b>'
+        return (
+            f'<b style="color: {self._theme.accent}">{escape(t("ui.chat.terminal_assistant"))}</b>'
+        )
 
     def add_card(self, card: Card) -> ActionCard:
         widget = ActionCard(card, self._agent, self._projects)
@@ -329,7 +464,8 @@ class ChatView(QWidget):
             return
         token = CancelToken()
         self._token = token
-        self._pending = self.add_bubble("assistant", _note("ui.chat.thinking"))
+        self._pending = self.add_bubble("assistant", "")
+        self._pending.start_typing()
         self._set_busy(True)
         self._signals = run_in_background(
             lambda: self._agent.run(plan, lambda: token.cancelled),
@@ -371,7 +507,6 @@ class ChatView(QWidget):
     def _set_busy(self, busy: bool) -> None:
         self.send_button.setEnabled(not busy)
         self.cancel_button.setEnabled(busy)
-        self.status.setText(t("ui.chat.running") if busy else "")
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt override
         # Escape inside the prompt cancels too (the prompt has the focus most of the time).
@@ -381,7 +516,10 @@ class ChatView(QWidget):
             and isinstance(event, QKeyEvent)
             and event.key() == Qt.Key.Key_Escape
         ):
-            self.cancel()
+            if self.prompt.commands.isVisible():
+                self.prompt.commands.hide()  # first Escape closes the command list
+            else:
+                self.cancel()
             return True
         return super().eventFilter(watched, event)
 

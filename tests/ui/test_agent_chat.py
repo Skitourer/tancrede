@@ -8,11 +8,12 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QLabel
 from pytestqt.qtbot import QtBot
 
 from tancrede.app.bootstrap import AppContext
 from tancrede.i18n import t
-from tancrede.ui.chat_view import ChatView
+from tancrede.ui.chat_view import Bubble, ChatView
 from tests.helpers_agent import ScriptedGateway, build_agent, say
 from tests.helpers_app import open_app, write_config
 
@@ -54,6 +55,19 @@ def test_agent_turn_runs_in_background_and_shows_cards(ctx: AppContext, qtbot: Q
     assert "Helios" in card.label.text() and ctx.projects.projects() == []
     card.confirm()
     assert [p.title for p in ctx.projects.projects()] == ["Helios"]
+
+
+def test_running_turn_shows_typing_dots_once(ctx: AppContext, qtbot: QtBot) -> None:
+    view = _chat(ctx, qtbot, say("Voici."))
+    _send(view, "Bonjour")
+    assert view.busy
+    typing = [item for item in view.items if isinstance(item, Bubble) and item.typing]
+    assert len(typing) == 1 and typing[0].label.toolTip() == t("ui.chat.thinking")
+    first = typing[0].label.text()
+    qtbot.waitUntil(lambda: typing[0].label.text() != first, timeout=2000)  # dots move
+    assert not [label for label in view.findChildren(QLabel) if "Échap" in label.text()]
+    qtbot.waitUntil(lambda: not view.busy, timeout=5000)
+    assert not typing[0].typing and "Voici." in typing[0].label.text()
 
 
 def test_cancel_during_the_agent_turn(ctx: AppContext, qtbot: QtBot) -> None:
@@ -113,3 +127,25 @@ def test_thread_follows_the_last_message(ctx: AppContext, qtbot: QtBot) -> None:
     _send(view, "Et maintenant ?")  # sending brings the end back
     qtbot.waitUntil(lambda: not view.busy, timeout=5000)
     qtbot.waitUntil(lambda: bar.value() == bar.maximum(), timeout=2000)
+
+
+def test_typing_a_slash_proposes_commands_and_tab_completes(ctx: AppContext, qtbot: QtBot) -> None:
+    view = _chat(ctx, qtbot)
+    commands = view.prompt.commands
+    QTest.keyClicks(view.prompt, "/perso hu")
+    assert commands.isVisible() and commands.count() == 1
+    QTest.keyClick(view.prompt, Qt.Key.Key_Tab)
+    assert view.prompt.toPlainText() == "/perso humour "
+    QTest.keyClick(view.prompt, Qt.Key.Key_Down)  # 0 then 1
+    QTest.keyClick(view.prompt, Qt.Key.Key_Return)  # completes, does not send
+    assert view.prompt.toPlainText() == "/perso humour 1" and not commands.isVisible()
+    QTest.keyClick(view.prompt, Qt.Key.Key_Return)  # now sends
+    assert view.prompt.toPlainText() == "" and "Humour" in view.transcript()
+
+
+def test_escape_closes_the_command_list_first(ctx: AppContext, qtbot: QtBot) -> None:
+    view = _chat(ctx, qtbot)
+    QTest.keyClicks(view.prompt, "/")
+    assert view.prompt.commands.isVisible()
+    QTest.keyClick(view.prompt, Qt.Key.Key_Escape)
+    assert not view.prompt.commands.isVisible() and view.prompt.toPlainText() == "/"
