@@ -41,19 +41,24 @@ written until you confirm, and a proposal whose target changed meanwhile is repl
 one instead of being applied. Switching from `enclave` to `open` asks for a blocking
 confirmation; without it Tancrède stays in `enclave`.
 
-To test your own model, copy [`docs/config.example.toml`](docs/config.example.toml) to
-`config.toml` in your user data directory (`%LOCALAPPDATA%\Tancrede` on Windows,
-`~/.local/share/Tancrede` on Linux), start your model server (e.g. Ollama), then from a plain
-terminal (not VS Code):
+To use your own model, start your model server (e.g. Ollama), then from a plain terminal (not
+VS Code):
 
 ```
-uv run tancrede --profile real check-gateway
+uv run tancrede --profile real config init    # questions, writes config.toml, tests the model
+uv run tancrede --profile real config check   # validate the configuration and test the model again
 uv run tancrede --profile real index
 uv run tancrede --profile real ask "…"
 ```
 
+`config show` prints the effective configuration (API keys masked), `config path` the files used,
+`config edit` opens `config.toml` in `$VISUAL`, `$EDITOR` or Notepad and validates it on close.
+The commented template is [`docs/config.example.toml`](docs/config.example.toml); the file lives
+in your user data directory (`%LOCALAPPDATA%\Tancrede` on Windows, `~/.local/share/Tancrede` on
+Linux).
+
 Installed as a tool (`uv tool install git+https://github.com/Skitourer/tancrede`), Tancrède
-defaults to the `real` profile: `tancrede check-gateway`, `tancrede ui`.
+defaults to the `real` profile: `tancrede config init`, `tancrede ui`.
 
 ## Development
 

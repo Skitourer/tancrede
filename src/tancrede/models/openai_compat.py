@@ -90,3 +90,37 @@ class OpenAICompatibleGateway:
 
     def close(self) -> None:
         self._client.close()
+
+
+def list_models(
+    base_url: str,
+    *,
+    api_key: str | None = None,
+    timeout_s: float = 5.0,
+    transport: httpx.BaseTransport | None = None,
+) -> list[str]:
+    """Model names served by an OpenAI-compatible endpoint (`GET /models`).
+
+    Not a model call: no prompt is sent. Used by `tancrede config init`.
+    """
+    host = urlsplit(base_url).hostname or ""
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    try:
+        with httpx.Client(
+            base_url=base_url.rstrip("/") + "/",
+            headers=headers,
+            timeout=timeout_s,
+            transport=transport,
+            trust_env=not is_loopback(host),
+        ) as client:
+            response = client.get("models")
+    except httpx.HTTPError as exc:
+        raise ModelUnavailable("gateway_connection", name=host, error=type(exc).__name__) from None
+    if response.status_code >= 400:
+        raise ModelUnavailable("gateway_http", name=host, status=response.status_code)
+    try:
+        items = response.json()["data"]
+        names = [str(item["id"]) for item in items]
+    except (ValueError, KeyError, TypeError):
+        raise ModelUnavailable("gateway_bad_response", name=host) from None
+    return sorted(names)

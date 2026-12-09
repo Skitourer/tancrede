@@ -1,5 +1,6 @@
 # Tancrède — example configuration for the `real` profile.
-# Copy to config.toml in %LOCALAPPDATA%\Tancrede (Windows) or ~/.local/share/Tancrede (Linux) and adapt. Never commit a real config.
+# `tancrede config init` writes a config.toml for you; or copy this file to config.toml in
+# %LOCALAPPDATA%\Tancrede (Windows) or ~/.local/share/Tancrede (Linux) and adapt. Never commit a real config.
 
 # "enclave": guardrails enforced in code (SPEC §4). "open": no restriction, you are warned.
 mode = "enclave"
