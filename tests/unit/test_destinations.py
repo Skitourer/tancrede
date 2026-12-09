@@ -24,7 +24,7 @@ def test_each_gateway_gives_its_model_and_address() -> None:
     assert model_destinations(settings) == (
         Destination("example-model", URL),
         Destination(t("mode.server_model"), URL),
-        Destination(t("mode.server_model"), t("mode.mock_address")),
+        Destination("mock", t("mode.mock_address")),
     )
 
 

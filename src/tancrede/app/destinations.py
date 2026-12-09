@@ -33,9 +33,8 @@ def refuse_open(prompt: ModePrompt, destinations: str) -> bool:
 
 def destination(base_url: str | None, model: str | None, gateway_type: str) -> Destination:
     if gateway_type == MOCK_TYPE:
-        address = t("mode.mock_address")
-    else:
-        address = base_url or t("mode.plugin_address", type=gateway_type)
+        return Destination(model or MOCK_TYPE, t("mode.mock_address"))
+    address = base_url or t("mode.plugin_address", type=gateway_type)
     return Destination(model or t("mode.server_model"), address)
 
 

@@ -53,9 +53,7 @@ def test_t_mode_05_indicator_visible_on_every_view(tmp_path: Path, qtbot: QtBot)
             window.show_view(index)
             assert window.stack.currentIndex() == index
             assert window.mode_indicator.isVisible()
-            assert window.mode_indicator.text() == t(
-                "mode.indicator_open", models=t("mode.server_model")
-            )
+            assert window.mode_indicator.text() == t("mode.indicator_open", models="mock")
     finally:
         ctx.close()
 
