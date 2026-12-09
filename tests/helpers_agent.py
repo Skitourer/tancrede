@@ -15,6 +15,7 @@ from tancrede.persistence.memory_repository import MemoryRepository
 from tancrede.persistence.personality_repository import PersonalityRepository
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
+from tancrede.persistence.style_repository import StyleConsentRepository
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.services.agent_service import AgentService
 from tancrede.services.assistant_service import AssistantService
@@ -95,5 +96,6 @@ def build_agent(ctx: AppContext, model: ScriptedGateway) -> AgentService:
         conversations=ConversationRepository(ctx.database),
         personality=PersonalityRepository(ctx.database),
         memory=MemoryRepository(ctx.database),
+        style=StyleConsentRepository(ctx.database),
         clock=lambda: NOW,
     )

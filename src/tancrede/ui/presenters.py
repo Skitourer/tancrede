@@ -467,10 +467,11 @@ def describe_card(
             return t("agent.card.memory", text=card.text)
         case CardKind.PERSONALITY:
             assert card.dimension is not None and card.value is not None
-            return t(
+            text = t(
                 "agent.card.personality",
                 dimension=dimension_label(card.dimension),
                 value=level_label(card.dimension, card.value),
             )
+            return t("agent.card.style", change=text, reason=card.text) if card.text else text
         case CardKind.FORGET:
             return t("agent.card.forget")

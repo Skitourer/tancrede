@@ -40,6 +40,7 @@ from tancrede.models import ModelRequest, ModelResponse, ModelRouter
 from tancrede.persistence.conversation_repository import ConversationRepository, StoredMessage
 from tancrede.persistence.memory_repository import MemoryFact, MemoryRepository
 from tancrede.persistence.personality_repository import PersonalityRepository, PersonalityVersion
+from tancrede.persistence.style_repository import StyleConsentRepository
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.services.agent_tools import (
     TOOLS,
@@ -108,6 +109,13 @@ PROTOCOL = """How you work:
   same project, each doable in under an hour.
 - You cannot send messages, invitations or emails, nor delete anything."""
 
+STYLE_PROTOCOL = """Style learning (the person agreed to it):
+- When the person's own messages in this conversation clearly show how they like to be
+  answered (length, tu or vous, tone, structure), you may propose it with propose_style:
+  one dimension, one value, and a short factual reason quoting what they did.
+- Only about how to talk to them; never judge their character, mood or health.
+- At most one style card per answer, and never again for a dimension already at that value."""
+
 
 class CardKind(StrEnum):
     PROPOSAL = "proposal"  # persisted project or task proposal (ProposalService)
@@ -124,6 +132,7 @@ class Card:
     text: str = ""
     dimension: Dimension | None = None
     value: str | int | None = None
+    source: str = "card"  # personality version source: "card", or "style" (T-STYLE-01)
 
 
 @dataclass(frozen=True)
@@ -262,6 +271,7 @@ class AgentService:
         conversations: ConversationRepository,
         personality: PersonalityRepository,
         memory: MemoryRepository,
+        style: StyleConsentRepository,
         clock: Callable[[], datetime] = lambda: datetime.now().astimezone(),
     ) -> None:
         self._router = router
@@ -276,6 +286,7 @@ class AgentService:
         self._conversations = conversations
         self._personality = personality
         self._memory = memory
+        self._style = style
         self._conversation = conversations.latest() or conversations.start()
         self._fallback_noticed = False
 
@@ -446,13 +457,21 @@ class AgentService:
 
     def _system_prompt(self) -> str:
         tools = "\n".join(f"- {tool.signature()}" for tool in self._offered_tools().values())
-        return (
-            f"{ROLE_PROMPT.format(language=t('meta.language'))}\n\n{personality_instructions(self.profile())}\n\n{PROTOCOL}\n\n"
-            f"{personality_catalogue()}\n\nTools:\n{tools}"
-        )
+        parts = [
+            ROLE_PROMPT.format(language=t("meta.language")),
+            personality_instructions(self.profile()),
+            PROTOCOL,
+            personality_catalogue(),
+        ]
+        if self._style.granted():
+            parts.append(STYLE_PROTOCOL)
+        parts.append(f"Tools:\n{tools}")
+        return "\n\n".join(parts)
 
     def _offered_tools(self) -> dict[str, Tool]:
-        return available_tools(calendar=self._workload.calendar is not None)
+        return available_tools(
+            calendar=self._workload.calendar is not None, style=self._style.granted()
+        )
 
     def _coming_events(self, days: int) -> list[CalendarEvent]:
         assert self._workload.calendar is not None
@@ -571,6 +590,13 @@ class AgentService:
                 return Card(CardKind.MEMORY, text=str(args["text"]))
             case "propose_personality":
                 return self._personality_card(str(args["dimension"]), str(args["value"]))
+            case "propose_style":
+                card = self._personality_card(str(args["dimension"]), str(args["value"]))
+                if card is None or card.dimension is None:
+                    return None
+                if self.profile().value(card.dimension) == card.value:
+                    return None  # already so: not a hypothesis
+                return replace(card, text=str(args["reason"]), source="style")
             case _:
                 return None
 
@@ -603,7 +629,8 @@ class AgentService:
             case CardKind.PERSONALITY:
                 assert card.dimension is not None and card.value is not None
                 current = self._personality.current()
-                self._personality.save(current.with_value(card.dimension, card.value), "card")
+                profile = current.with_value(card.dimension, card.value)
+                self._personality.save(profile, card.source)
                 return Decision("ui.chat.applied")
             case CardKind.FORGET:
                 self._conversations.forget(self._conversation)
@@ -689,6 +716,12 @@ class AgentService:
             case CommandKind.ENERGY:
                 assert command.energy is not None
                 return AgentReply(legacy=self._fallback.check_in(command.energy))
+            case CommandKind.STYLE:
+                if command.value is None:
+                    granted = self._style.granted()
+                    return AgentReply(local=f"commands.style_{'on' if granted else 'off'}_state")
+                self._style.set(bool(command.value))
+                return AgentReply(local=f"commands.style_{'on' if command.value else 'off'}")
             case CommandKind.INVALID:
                 return AgentReply(local=command.error, params=dict(command.params))
 
