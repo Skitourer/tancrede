@@ -17,9 +17,19 @@ from tancrede.domain.workload import Priority, TaskItem, Urgency, Workload
 
 EVENING_HOUR = 17  # from 17:00 the opening offers the evening review (maintainer's choice)
 FOCUS_COUNT = 3  # a short list is the point of a morning plan
+# Focus list length by energy level (T-ENERGY-01): low energy, one thing at a time.
 STUCK_IN_PROGRESS_DAYS = 7  # started, then untouched for a week
 STUCK_OPEN_DAYS = 21  # not started and untouched for three weeks
 WEEK_DAYS = 7
+
+
+class Energy(StrEnum):
+    LOW = "low"
+    NORMAL = "normal"
+    HIGH = "high"
+
+
+FOCUS_BY_ENERGY = {Energy.LOW: 1, Energy.NORMAL: FOCUS_COUNT, Energy.HIGH: 5}
 
 
 class RitualKind(StrEnum):
@@ -40,6 +50,8 @@ class Ritual:
     done: tuple[TaskItem, ...] = ()  # evening: done today; weekly: done in the last 7 days
     carry_over: tuple[Priority, ...] = ()  # evening: still open, due today or overdue
     coming: tuple[Priority, ...] = ()  # weekly: due within the next 7 days
+    energy: Energy | None = None  # morning: today's check-in, when given
+    ask_energy: bool = False  # morning: check-in on and not given yet today
 
 
 def _changed(item: TaskItem) -> date | None:
@@ -78,13 +90,28 @@ def done_since(items: Iterable[TaskItem], since: date) -> tuple[TaskItem, ...]:
     )
 
 
-def build_ritual(kind: RitualKind, items: Iterable[TaskItem], workload: Workload) -> Ritual:
+def build_ritual(
+    kind: RitualKind,
+    items: Iterable[TaskItem],
+    workload: Workload,
+    energy: Energy | None = None,
+    *,
+    ask_energy: bool = False,
+) -> Ritual:
     tasks = list(items)
     today = workload.today
     stuck = stuck_tasks(tasks, today)
     match kind:
         case RitualKind.MORNING:
-            return Ritual(kind, workload, focus=workload.priorities[:FOCUS_COUNT], stuck=stuck)
+            count = FOCUS_BY_ENERGY[energy] if energy else FOCUS_COUNT
+            return Ritual(
+                kind,
+                workload,
+                focus=workload.priorities[:count],
+                stuck=stuck,
+                energy=energy,
+                ask_energy=ask_energy and energy is None,
+            )
         case RitualKind.EVENING:
             late = (Urgency.OVERDUE, Urgency.TODAY)
             carry = tuple(p for p in workload.priorities if p.urgency in late)

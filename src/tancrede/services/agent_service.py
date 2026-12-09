@@ -535,6 +535,9 @@ class AgentService:
             case CommandKind.RITUAL:
                 assert command.ritual is not None
                 return AgentReply(legacy=self._fallback.ritual(command.ritual))
+            case CommandKind.ENERGY:
+                assert command.energy is not None
+                return AgentReply(legacy=self._fallback.check_in(command.energy))
             case CommandKind.INVALID:
                 return AgentReply(local=command.error, params=dict(command.params))
 

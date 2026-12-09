@@ -9,6 +9,7 @@ from tancrede.adapters.tame import parse_export
 from tancrede.domain.projects import Task, TaskStatus
 from tancrede.domain.rituals import (
     ALL_RITUALS,
+    Energy,
     RitualKind,
     build_ritual,
     done_since,
@@ -134,3 +135,21 @@ def test_ritual_runs_are_kept_per_kind(memory_db: sqlite3.Connection) -> None:
     runs.mark(RitualKind.MORNING, TUESDAY)
     runs.mark(RitualKind.WEEKLY, MONDAY)
     assert runs.shown() == {RitualKind.MORNING: TUESDAY, RitualKind.WEEKLY: MONDAY}
+
+
+def test_t_energy_01_energy_sets_the_focus_length() -> None:
+    items = [_item(n, due=TUESDAY + timedelta(days=n)) for n in range(1, 7)]
+    workload = assess(items, TUESDAY)
+    low = build_ritual(RitualKind.MORNING, items, workload, Energy.LOW, ask_energy=True)
+    assert len(low.focus) == 1 and not low.ask_energy
+    assert len(build_ritual(RitualKind.MORNING, items, workload, Energy.HIGH).focus) == 5
+    unknown = build_ritual(RitualKind.MORNING, items, workload, ask_energy=True)
+    assert len(unknown.focus) == 3 and unknown.ask_energy
+
+
+def test_energy_check_in_kept_per_day(memory_db: sqlite3.Connection) -> None:
+    runs = RitualRepository(memory_db)
+    assert runs.energy(TUESDAY) is None
+    runs.set_energy(TUESDAY, Energy.LOW)
+    runs.set_energy(TUESDAY, Energy.NORMAL)
+    assert runs.energy(TUESDAY) is Energy.NORMAL and runs.energy(MONDAY) is None

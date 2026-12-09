@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from tancrede.domain.personality import HUMOUR_MAX, LEVELS, PRESETS, Dimension
-from tancrede.domain.rituals import RitualKind
+from tancrede.domain.rituals import Energy, RitualKind
 from tancrede.domain.text import normalize
 from tancrede.i18n import t
 
@@ -30,6 +30,7 @@ class CommandKind(StrEnum):
     CLEAR = "clear"
     FORGET = "forget"
     RITUAL = "ritual"  # morning plan, evening review, weekly review
+    ENERGY = "energy"  # energy check-in (T-ENERGY-01)
     INVALID = "invalid"  # message key in `error`, details in `params`
 
 
@@ -40,6 +41,7 @@ class Command:
     value: str | int | None = None
     preset: str | None = None
     ritual: RitualKind | None = None
+    energy: Energy | None = None
     error: str = ""
     params: tuple[tuple[str, str], ...] = ()
 
@@ -145,6 +147,11 @@ def parse_command(message: str) -> Command | None:
         return Command(CommandKind.CLEAR)
     if _is(name, "commands.names.forget"):
         return Command(CommandKind.FORGET)
+    if _is(name, "commands.names.energy"):
+        for level in Energy:
+            if rest.strip() and _is(rest.strip(), f"commands.energy.{level.value}"):
+                return Command(CommandKind.ENERGY, energy=level)
+        return Command(CommandKind.INVALID, error="commands.bad_energy")
     for kind in RitualKind:
         if _is(name, f"commands.names.{kind.value}"):
             return Command(CommandKind.RITUAL, ritual=kind)
@@ -210,6 +217,10 @@ def command_catalogue() -> tuple[Suggestion, ...]:
         if word:
             usage = f"{perso}{_name(f'personality.words.{word}')}"
         entries.append(Suggestion(usage + (" " if word == "preset" else ""), t(key)))
+    energy = f"/{_name('commands.names.energy')} "
+    for level in Energy:
+        usage = energy + _name(f"commands.energy.{level.value}")
+        entries.append(Suggestion(usage, t(f"commands.suggest.energy_{level.value}")))
     preset = f"{perso}{_name('personality.words.preset')} "
     for name in PRESETS:
         label = t(f"personality.preset.{name}")

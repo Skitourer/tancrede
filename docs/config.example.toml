@@ -55,6 +55,7 @@ skip_private = true        # Private/Confidential: emails skipped, events show t
 morning = true             # morning plan: first opening of the day before 17:00
 evening = true             # evening review: first opening from 17:00
 weekly = true              # weekly review: first opening of the week
+energy = false             # morning energy check-in (/energie basse|normale|haute)
 
 [enclave]
 # Hosts reachable besides localhost, and plugins allowed to load.

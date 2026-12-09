@@ -205,6 +205,8 @@ def ritual_html(ritual: Ritual, advice: str = "") -> str:
                 parts.append(_paragraph(t("ui.brief.empty")))
             if workload.overloaded:
                 parts.append(f"<p><b>{escape(t('ui.brief.overloaded'))}</b></p>")
+            if ritual.energy is not None:
+                parts.append(_paragraph(t(f"ui.ritual.energy_{ritual.energy.value}")))
             focus = [priority_line(p) for p in ritual.focus]
             parts.append(_section(t("ui.ritual.focus"), focus, ordered=True))
         case RitualKind.EVENING:
@@ -227,6 +229,8 @@ def ritual_html(ritual: Ritual, advice: str = "") -> str:
             coming = [priority_line(p) for p in ritual.coming]
             parts.append(_section(t("ui.ritual.coming"), coming))
     parts.append(_section(t("ui.ritual.stuck"), [_stuck_line(i) for i in ritual.stuck]))
+    if ritual.ask_energy:
+        parts.append(_paragraph(t("ui.ritual.ask_energy")))
     if advice:
         body = escape(advice).replace("\n", "<br>")
         parts.append(f"<p><i>{escape(t('ui.brief.advice'))}</i> {body}</p>")

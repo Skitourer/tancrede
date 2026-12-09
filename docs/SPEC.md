@@ -272,6 +272,7 @@ Rituals (deterministic, no model needed; `[rituals]` in `config.toml`, all on by
 - morning plan, evening review and weekly review replace the daily brief at opening according to T-RITUAL-01, and are always available as `/matin`, `/soir`, `/semaine` (`/morning`, `/evening`, `/week`);
 - each ritual shown is recorded per kind with its day in the profile database;
 - stuck tasks (T-STUCK-01) use the date of the last change of each task: recorded by Tancrède's store, `modified` for TAME.
+- energy check-in (`[rituals] energy`, off by default): the morning plan asks for today's energy, answered with `/energie basse | normale | haute` (`/energy low | normal | high`); focus list of 1, 3 or 5 priorities; one answer per day in the profile database, never sent to a model.
 
 ## 15. Personality
 `PersonalityProfile`, versioned in the profile database: on/off switch, 12 bounded fields, neutral fallback, restore neutral or a previous version, every change recorded. Defaults validated by the user (2026-12-09):

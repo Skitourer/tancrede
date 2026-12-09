@@ -236,7 +236,12 @@ def _wire(
     enabled = frozenset(
         kind for kind in RitualKind if getattr(settings.rituals, kind.value)
     )  # config keys are the ritual kinds
-    rituals = RitualService(workload, RitualRepository(database), enabled)
+    rituals = RitualService(
+        workload,
+        RitualRepository(database),
+        enabled,
+        energy_check=settings.rituals.energy,
+    )
     assistant = AssistantService(
         conversation, notes, projects, proposals, workload, classifier, router, rituals
     )
