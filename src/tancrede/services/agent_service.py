@@ -40,6 +40,7 @@ from tancrede.domain.personality import (
     check_value,
 )
 from tancrede.domain.proposals import (
+    EVENT_TARGET,
     MAIL_TARGET,
     NEW_APPOINTMENT,
     NEW_MAIL,
@@ -48,6 +49,7 @@ from tancrede.domain.proposals import (
     ActionKind,
     Proposal,
 )
+from tancrede.domain.strong_actions import STRONG_ACTIONS, StrongPreview
 from tancrede.domain.task_kind import TaskKind
 from tancrede.i18n import t
 from tancrede.models import ModelRequest, ModelResponse, ModelRouter
@@ -133,6 +135,14 @@ STYLE_PROTOCOL = """Style learning (the person agreed to it):
 
 MAIL_ID = re.compile(r"(?<![0-9a-f])([0-9a-f]{8})(?![0-9a-f])")
 READ_STATES = frozenset({"read", "lu", "yes", "oui", "true", "1"})
+
+
+def event_target(reference: object) -> str:
+    """`event:<id>` from the `#id` of an invitation shown by `list_events`."""
+    found = MAIL_ID.findall(str(reference).lower())
+    if not found:
+        raise InvalidInput("unknown_target", target=str(reference))
+    return f"{EVENT_TARGET}{found[-1]}"
 
 
 def mail_target(reference: object) -> str:
@@ -632,6 +642,18 @@ class AgentService:
                 return self._proposal(target, Action(ActionKind.MAIL_DRAFT, dict(args)))
             case "propose_appointment":
                 return self._proposal(NEW_APPOINTMENT, Action(ActionKind.APPOINTMENT, dict(args)))
+            case "propose_send":
+                mode = str(args.get("mode") or "new")
+                target = NEW_MAIL if mode == "new" else mail_target(args.get("mail", ""))
+                return self._proposal(target, Action(ActionKind.MAIL_SEND, dict(args)))
+            case "propose_delete":
+                return self._proposal(mail_target(args["mail"]), Action(ActionKind.MAIL_DELETE, {}))
+            case "propose_meeting":
+                action = Action(ActionKind.MEETING_INVITE, dict(args))
+                return self._proposal(NEW_APPOINTMENT, action)
+            case "propose_meeting_response":
+                action = Action(ActionKind.MEETING_RESPOND, {"response": args["response"]})
+                return self._proposal(event_target(args["event"]), action)
             case "propose_style":
                 card = self._personality_card(str(args["dimension"]), str(args["value"]))
                 if card is None or card.dimension is None:
@@ -684,6 +706,8 @@ class AgentService:
             if not accept:
                 self._proposals.reject(proposal.id)
                 return Decision("ui.chat.rejected")
+            if proposal.action.kind in STRONG_ACTIONS:  # only `confirm_strong` runs it (#38)
+                return Decision("ui.strong.use_dialog")
             result = self._proposals.confirm(proposal.id)
         except StaleVersion:
             return Decision("ui.proposals.gone")
@@ -694,6 +718,24 @@ class AgentService:
         if result.replacement is not None:
             return Decision("ui.chat.stale", Card(CardKind.PROPOSAL, proposal=result.replacement))
         return Decision("ui.proposals.gone")
+
+    def strong_preview(self, card: Card) -> StrongPreview:
+        """The exact action read from Outlook now, for the strong dialog (#38)."""
+        assert card.proposal is not None
+        return self._proposals.strong_preview(card.proposal.id)
+
+    def confirm_strong(self, card: Card, fingerprint: str, accepted_unknown: bool) -> Decision:
+        """Runs a strong action if Outlook still shows the preview the person confirmed."""
+        assert card.proposal is not None
+        try:
+            self._proposals.confirm_strong(card.proposal.id, fingerprint, accepted_unknown)
+        except StaleVersion as error:
+            if error.code == "strong_changed":
+                return Decision("ui.strong.changed")
+            return Decision("ui.proposals.gone")
+        except (SourceUnavailable, InvalidInput) as error:  # nothing applied
+            return Decision("tasks.failed", params={"message": str(error)})
+        return Decision("ui.strong.done")
 
     # --- chat commands (local, no model) -------------------------------------------
 

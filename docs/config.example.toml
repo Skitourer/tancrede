@@ -49,9 +49,12 @@ mail_days = 90             # emails received in the last 90 days
 mail_max_items = 2000
 calendar_days = 7          # events the assistant can list from today
 skip_private = true        # Private/Confidential: emails skipped, events show times only
-# Reversible actions Tancrède may propose, each confirmed on a card: "read_state", "move",
-# "draft" (saved in Drafts, never sent), "appointment" (no attendees). None by default.
+# Actions Tancrède may propose. Reversible, confirmed on a card: "read_state", "move",
+# "draft" (saved in Drafts, never sent), "appointment" (no attendees). Strong, confirmed
+# in a dialog showing the exact item: "send", "delete" (to Deleted Items only), "invite",
+# "respond" (answer an invitation). None by default.
 actions = []
+internal_domains = []      # your own mail domains, e.g. ["example.org"]; others are external
 
 [rituals]
 # Shown when the window opens; always available as /matin, /soir, /semaine.

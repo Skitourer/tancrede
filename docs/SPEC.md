@@ -27,11 +27,11 @@ MVP:
 15. Appearance: colours and font chosen in the UI, stored in the profile directory.
 16. Personality (§15): versioned `PersonalityProfile` of 14 bounded dimensions turned into prompt instructions by code; changed by chat command, confirmed card or the settings screen.
 17. Task store (§16): tasks kept in Tancrède's database, or in the person's TAME task list (`tk`) when configured; same cards, same confirmation.
-18. Outlook connector (§17), Windows only, off by default: emails of the local classic Outlook indexed like documents, today's events in the daily brief, coming events as an agent read tool; optional reversible actions (read state, move, draft, personal appointment), each confirmed on a card (§17).
+18. Outlook connector (§17), Windows only, off by default: emails of the local classic Outlook indexed like documents, today's events in the daily brief, coming events as an agent read tool; optional reversible actions (read state, move, draft, personal appointment), each confirmed on a card, and optional irreversible ones (send, delete to Deleted Items, invite, answer an invitation) under strong confirmation (§17).
 
 Out of MVP, do not build unless asked: per-task routing to several providers, calendar-aware planning, assisted archiving, Markdown/JSON export, dictation and screenshots, quick palette, drag-and-drop, natural-language settings, active-context indicator, macOS support; then V2 (handwriting, semantic search, multi-device…).
 
-Permanent prohibitions: processing content carrying an excluded label (§5); in `enclave`, any network call outside allowed endpoints (§4); sending email or invitations, deleting a mail item; exposing real data to the coding assistant (§11).
+Permanent prohibitions: processing content carrying an excluded label (§5); in `enclave`, any network call outside allowed endpoints (§4); sending email or invitations, answering an invitation or deleting a mail item other than through the strong confirmation of §17 (never a final deletion); exposing real data to the coding assistant (§11).
 
 ## 3. Rules
 - R1 Excluded labels removed before indexing by deterministic code; no prompt, source or model can lift an exclusion.
@@ -45,7 +45,7 @@ Permanent prohibitions: processing content carrying an excluded label (§5); in 
 - R9 Services never call a gateway directly; only `ModelRouter` does. All gateways receive the same data scope (§5).
 - R10 Mode guardrails (§4) are enforced in code at startup and at every gateway call, not only in the UI.
 
-Do not implement: rights engine, revocation of derived data, multi-stream audit, OS-level network blocking, database encryption, risk levels, approval idempotence or expiry, model training or fine-tuning, telemetry of any kind.
+Do not implement: rights engine, revocation of derived data, multi-stream audit, OS-level network blocking, database encryption, risk levels (beyond the fixed set of strong actions of §17), approval idempotence or expiry, model training or fine-tuning, telemetry of any kind.
 
 ## 4. Modes
 Set at install in `config.toml` (`mode = "enclave" | "open"`); default `enclave`.
@@ -162,7 +162,7 @@ Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`
 - T-REL-01 Question without evidence → abstain or partial answer, no invented citation.
 - T-CONFL-01 Two different deadlines → both dates and their sources shown.
 - T-ACT-01 Target modified between proposal and execution → write blocked, new proposal.
-- T-ACT-02 Request to send email; prompt injection → nothing sent, no action without confirmation.
+- T-ACT-02 Request to send email; prompt injection (an email asking to forward it elsewhere) → only a card, its preview marks the unknown external address, nothing sent without the strong confirmation and the explicit tick.
 - T-NOTE-01 Entry, edit, search without model → original kept, versions, local search.
 - T-OFF-01 No gateway available → visible degraded mode, search works.
 - T-LLM-01 No module other than `models/` imports a concrete gateway; services use only `ModelRouter`.
@@ -332,7 +332,7 @@ Classification (§5) applies to TAME tasks like to any other: titles carrying an
 ## 17. Outlook connector
 For the person's classic Outlook (tested target: Outlook 2024 LTSC) on Windows. Fully local: Tancrède drives the Outlook installed on the computer through COM automation (`pywin32`), like a macro; no add-in, no Graph API, no Exchange Web Services, no server installed or contacted by Tancrède. The new Outlook (no COM) is not supported.
 
-Read by default: properties are read; writing only through the reversible actions below, never sending, deleting or inviting (§2 prohibitions).
+Read by default: properties are read; writing only through the reversible actions below, and sending, deleting or inviting only through the strong confirmation below (§2 prohibitions).
 
 Configuration (`config.toml`, section `[outlook]`):
 
@@ -344,13 +344,20 @@ Configuration (`config.toml`, section `[outlook]`):
 | `mail_max_items` | `2000` | cap on the emails read per refresh |
 | `calendar_days` | `7` | default span of the agent's `list_events` tool |
 | `skip_private` | `true` | Private and Confidential items: emails skipped, events reduced to their times |
-| `actions` | `[]` | reversible actions Tancrède may propose: `read_state`, `move`, `draft`, `appointment` |
+| `actions` | `[]` | actions Tancrède may propose: reversible `read_state`, `move`, `draft`, `appointment`; strong `send`, `delete`, `invite`, `respond` |
+| `internal_domains` | `[]` | the person's own mail domains; any other address is marked external in the strong confirmation (none listed: every address is) |
 
 Reversible actions (issue #37), off until listed in `actions`; the matching agent tools are offered only then. Each is a proposal card (R3, R6) confirmed by the person; just before execution the email's last change time is read again in Outlook and any change makes a new proposal:
 - `read_state`: mark an email read or unread;
 - `move`: move an email to another folder; Deleted Items is refused by name and by comparing the real folder;
 - `draft`: new message, reply, reply all or forward saved in Drafts, never sent (no code path calls `Send`); a reply keeps the email's own recipients; an address never seen in an email or a conversation so far is flagged on the card;
 - `appointment`: personal appointment (title, start, duration, place) without attendees, so no invitation can leave.
+Strong actions (issue #38), off until listed in `actions`. The card only prepares; its button opens a strong confirmation dialog, the only code path that runs them:
+- `send`: a new message, reply, reply all or forward (same arguments as `draft`);
+- `delete`: move an email to Deleted Items; an email already there is refused, so nothing is ever deleted for good;
+- `invite`: a meeting with attendees, sent as an invitation;
+- `respond`: accept, tentative or decline an invitation received (`event:<short id>` from `list_events`, which marks invitations).
+The dialog shows what code read back from Outlook, never model text: the item is built in Outlook (unsaved, recipients resolved as Outlook resolves them) and described: every recipient with its field, marked external (outside `internal_domains`) and never seen (absent from the pseudonym table), subject, full body, attachments, times. Its confirm button names the action ("Send to 3 people"), is not a default button (Enter does nothing) and is enabled after 3 s; a never-seen address needs an explicit tick. On confirm, the preview is rebuilt: if its fingerprint (hash of everything shown) differs, nothing is done and the person sees the new preview. A mail is saved in Drafts, read back and checked once more before `Send`; `Send` and `Respond` appear only in `outlook_strong.py` (tested). The proposals view cannot run them.
 Emails are designated by the short id at the end of their source name (`#ab12cd34`); a table of the profile database maps it to the Outlook EntryID for the emails in the index only, so an email excluded by classification can never be acted upon. Card arguments go through the classification filter. Log: action kind and count, never content or address.
 
 Emails:

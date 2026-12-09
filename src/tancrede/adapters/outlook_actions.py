@@ -94,7 +94,7 @@ class OutlookWriter:
             original = self._item(entry_id or "", namespace)
             create = {"reply": "Reply", "reply_all": "ReplyAll", "forward": "Forward"}[draft.mode]
             message = self._call(lambda: getattr(original, create)())
-        self._call(lambda: _fill_draft(message, draft))
+        self._call(lambda: fill_draft(message, draft))
 
     def create_appointment(self, appointment: Appointment) -> None:
         """Personal appointment: no recipient is ever added, so no invitation can leave."""
@@ -130,7 +130,8 @@ class OutlookWriter:
             raise SourceUnavailable("outlook_unavailable") from None
 
 
-def _fill_draft(message: Any, draft: Draft) -> None:
+def fill_draft(message: Any, draft: Draft, *, save: bool = True) -> None:
+    """Fill addressees, subject and body; the quoted thread of a reply or forward stays below."""
     if draft.to:
         message.To = "; ".join(draft.to)
     if draft.cc:
@@ -143,7 +144,8 @@ def _fill_draft(message: Any, draft: Draft) -> None:
     else:  # plain text: the quoted thread (reply, forward) stays below
         existing = str(message.Body or "")
         message.Body = f"{draft.body}\n\n{existing}" if existing else draft.body
-    message.Save()
+    if save:
+        message.Save()
 
 
 def outlook_writer() -> OutlookWriter:

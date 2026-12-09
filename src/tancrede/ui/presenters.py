@@ -79,21 +79,45 @@ def outlook_action_text(kind: ActionKind, params: dict[str, Any]) -> str:
             return t("ui.proposals.mail_move", mail=params["mail"], folder=params["folder"])
         case ActionKind.MAIL_DRAFT:
             return _draft_text(params)
-        case _:
-            start = datetime.fromisoformat(params["start"])
-            location = params["location"]
-            return t(
-                "ui.proposals.appointment",
-                title=params["title"],
-                day=_day_text(start.date().isoformat()),
-                time=f"{start:%H:%M}",
-                minutes=params["minutes"],
-                location=t("ui.proposals.location", location=location) if location else "",
+        case ActionKind.MAIL_SEND:
+            return t("ui.proposals.strong_prefix") + _draft_text(params, "send")
+        case ActionKind.MAIL_DELETE:
+            return t("ui.proposals.strong_prefix") + t(
+                "ui.proposals.mail_delete", mail=params["mail"]
             )
+        case ActionKind.MEETING_INVITE:
+            attendees = "; ".join(params["attendees"])
+            text = t("ui.proposals.meeting_invite", attendees=attendees) + "\n"
+            text += _appointment_text(params, "meeting_when")
+            if params["unknown"]:
+                text += "\n" + t(
+                    "ui.proposals.draft_unknown", addresses="; ".join(params["unknown"])
+                )
+            return t("ui.proposals.strong_prefix") + text
+        case ActionKind.MEETING_RESPOND:
+            response = t(f"ui.strong.response_{params['response']}")
+            return t("ui.proposals.strong_prefix") + t(
+                "ui.proposals.meeting_respond", response=response, event=params["event"]
+            )
+        case _:
+            return _appointment_text(params)
 
 
-def _draft_text(params: dict[str, Any]) -> str:
-    lines = [t(f"ui.proposals.draft_{params['mode']}", mail=params.get("mail", ""))]
+def _appointment_text(params: dict[str, Any], key: str = "appointment") -> str:
+    start = datetime.fromisoformat(params["start"])
+    location = params["location"]
+    return t(
+        f"ui.proposals.{key}",
+        title=params["title"],
+        day=_day_text(start.date().isoformat()),
+        time=f"{start:%H:%M}",
+        minutes=params["minutes"],
+        location=t("ui.proposals.location", location=location) if location else "",
+    )
+
+
+def _draft_text(params: dict[str, Any], prefix: str = "draft") -> str:
+    lines = [t(f"ui.proposals.{prefix}_{params['mode']}", mail=params.get("mail", ""))]
     if params["to"]:
         lines.append(t("ui.proposals.draft_to", addresses="; ".join(params["to"])))
     if params["cc"]:
@@ -152,6 +176,10 @@ def describe_proposal(
             | ActionKind.MAIL_MOVE
             | ActionKind.MAIL_DRAFT
             | ActionKind.APPOINTMENT
+            | ActionKind.MAIL_SEND
+            | ActionKind.MAIL_DELETE
+            | ActionKind.MEETING_INVITE
+            | ActionKind.MEETING_RESPOND
         ):
             return outlook_action_text(proposal.action.kind, params)  # its version is a time
     if not with_version:

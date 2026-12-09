@@ -332,6 +332,21 @@ def test_writer_code_never_calls_send_delete_or_respond() -> None:
         assert member not in body
 
 
+def test_only_the_strong_writer_sends_or_responds() -> None:
+    from pathlib import Path
+
+    import tancrede
+
+    root = Path(tancrede.__file__).parent
+    offenders = [
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*.py")
+        if path.name != "outlook_strong.py"
+        and any(m in path.read_text(encoding="utf-8") for m in (".Send(", ".Respond(", ".Delete("))
+    ]
+    assert offenders == []
+
+
 def test_agent_card_then_confirmation(tmp_path: Any, outlook: Namespace) -> None:
     from tests.helpers_agent import ScriptedGateway, build_agent, say
     from tests.helpers_app import open_app, write_config

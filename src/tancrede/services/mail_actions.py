@@ -1,8 +1,11 @@
-"""Reversible Outlook actions behind proposal cards (issue #37, SPEC §17).
+"""Outlook actions behind proposal cards (issues #37 and #38, SPEC §17).
 
 The model only proposes; this module checks each action against `outlook.actions`,
 normalises it, gives the version of its target (checked again just before execution)
-and runs it through `OutlookWriter`. Nothing here can send, delete or invite.
+and runs it. Reversible actions run from their card through `OutlookWriter`. Sending,
+deleting, inviting and answering never run from a card: `execute` refuses them, and
+`execute_strong` runs them only when Outlook still shows the fingerprint confirmed in
+the strong dialog.
 """
 
 from __future__ import annotations
@@ -10,18 +13,22 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
 from tancrede.adapters.outlook_actions import DRAFT_MODES, Appointment, Draft, OutlookWriter
-from tancrede.domain.errors import InvalidInput
+from tancrede.adapters.outlook_strong import Check, Meeting, OutlookStrongWriter
+from tancrede.domain.errors import InvalidInput, StaleVersion
 from tancrede.domain.proposals import (
+    EVENT_TARGET,
     MAIL_TARGET,
     NEW_APPOINTMENT,
     NEW_MAIL,
     Action,
     ActionKind,
 )
+from tancrede.domain.strong_actions import RESPONSES, STRONG_ACTIONS, StrongPreview, is_external
 from tancrede.persistence.mail_item_repository import MailItemRepository
 from tancrede.policy.pseudonyms import EMAIL_PATTERN
 
@@ -33,11 +40,17 @@ CONFIG_NAMES: dict[str, ActionKind] = {
     "move": ActionKind.MAIL_MOVE,
     "draft": ActionKind.MAIL_DRAFT,
     "appointment": ActionKind.APPOINTMENT,
+    # Strong confirmation (#38): prepared by the card, run from the strong dialog only.
+    "send": ActionKind.MAIL_SEND,
+    "delete": ActionKind.MAIL_DELETE,
+    "invite": ActionKind.MEETING_INVITE,
+    "respond": ActionKind.MEETING_RESPOND,
 }
 # Folder names that mean deleting; the writer also compares the real folder.
 DELETED_NAMES = frozenset(
     {"deleted items", "éléments supprimés", "elements supprimes", "corbeille", "trash"}
 )
+STRONG_NAMES = frozenset({"send", "delete", "invite", "respond"})
 MIN_MINUTES, MAX_MINUTES, DEFAULT_MINUTES = 5, 24 * 60, 60
 ATTENDEE_KEYS = frozenset({"attendees", "to", "cc", "bcc", "recipients"})
 
@@ -61,6 +74,16 @@ def _addresses(params: dict[str, Any], key: str) -> list[str]:
     return addresses
 
 
+def _response(p: dict[str, Any], target: str) -> dict[str, str]:
+    ref = target.removeprefix(EVENT_TARGET)
+    if not target.startswith(EVENT_TARGET) or not ref:
+        raise InvalidInput("action_target", action="meeting_respond", target=target)
+    response = _text(p, "response", required=True)
+    if response not in RESPONSES:
+        raise InvalidInput("invalid_value", field="response", value=response)
+    return {"event": ref, "response": response}
+
+
 def _digest(target: str) -> str:
     digest = target.removeprefix(MAIL_TARGET)
     if not target.startswith(MAIL_TARGET) or target == NEW_MAIL or not digest:
@@ -75,11 +98,16 @@ class MailActions:
         items: MailItemRepository,
         enabled: frozenset[str],
         known_address: Callable[[str], bool],
+        strong: OutlookStrongWriter | None = None,
+        internal_domains: frozenset[str] = frozenset(),
     ) -> None:
         self._writer = writer
         self._items = items
-        self._enabled = frozenset(CONFIG_NAMES[name] for name in enabled)
+        names = enabled if strong is not None else enabled - STRONG_NAMES
+        self._enabled = frozenset(CONFIG_NAMES[name] for name in names)
         self._known = known_address
+        self._strong = strong
+        self._internal = frozenset(d.casefold() for d in internal_domains)
 
     @property
     def enabled(self) -> frozenset[ActionKind]:
@@ -98,10 +126,16 @@ class MailActions:
                 if folder.strip("/").casefold() in DELETED_NAMES:
                     raise InvalidInput("outlook_move_deleted")
                 return Action(action.kind, {"folder": folder, **self._mail(target)})
-            case ActionKind.MAIL_DRAFT:
+            case ActionKind.MAIL_DRAFT | ActionKind.MAIL_SEND:
                 return Action(action.kind, self._draft(p, target))
             case ActionKind.APPOINTMENT:
                 return Action(action.kind, self._appointment(p, target))
+            case ActionKind.MAIL_DELETE:
+                return Action(action.kind, self._mail(target))
+            case ActionKind.MEETING_INVITE:
+                return Action(action.kind, self._meeting(p, target))
+            case ActionKind.MEETING_RESPOND:
+                return Action(action.kind, _response(p, target))
             case _:
                 raise InvalidInput("action_target", action=action.kind, target=target)
 
@@ -150,6 +184,18 @@ class MailActions:
             "location": _text(p, "location"),
         }
 
+    def _meeting(self, p: dict[str, Any], target: str) -> dict[str, Any]:
+        attendees = _addresses(p, "attendees")
+        if not attendees:
+            raise InvalidInput("field_required", field="attendees")
+        without = {k: v for k, v in p.items() if k not in ATTENDEE_KEYS}
+        return {
+            **self._appointment(without, target),
+            "attendees": attendees,
+            "body": _text(p, "body"),
+            "unknown": [a for a in attendees if not self._known(a)],
+        }
+
     def _mail(self, target: str) -> dict[str, str]:
         """Source name of an indexed email; excluded or unknown emails get no card."""
         reference = self._items.reference(_digest(target))
@@ -158,12 +204,14 @@ class MailActions:
         return {"mail": reference}
 
     def version(self, target: str) -> int | None:
-        if target in (NEW_MAIL, NEW_APPOINTMENT):
-            return 0
+        if target in (NEW_MAIL, NEW_APPOINTMENT) or target.startswith(EVENT_TARGET):
+            return 0  # strong actions compare their whole preview instead
         entry_id = self._items.entry_id(target.removeprefix(MAIL_TARGET))
         return self._writer.version(entry_id) if entry_id else None
 
     def execute(self, action: Action, target: str) -> None:
+        if action.kind in STRONG_ACTIONS:  # never from a card: only `execute_strong`
+            raise InvalidInput("strong_confirmation_required")
         checked = self.validate(action, target)  # config may have changed since the card
         p = checked.params
         match checked.kind:
@@ -184,6 +232,56 @@ class MailActions:
                 raise InvalidInput("action_target", action=checked.kind, target=target)
         # Local action log: kind and count only, never content or address.
         log.info("outlook.action", extra={"code": checked.kind.value, "count": 1})
+
+    # --- strong confirmation (#38) -------------------------------------------------------
+
+    def preview(self, action: Action, target: str) -> StrongPreview:
+        """What would really happen, read from Outlook; nothing is done."""
+        return self._flag(self._strong_run(self.validate(action, target), target, None))
+
+    def execute_strong(
+        self, action: Action, target: str, fingerprint: str, accepted_unknown: bool
+    ) -> StrongPreview:
+        """Runs only if Outlook still shows exactly what was confirmed."""
+        checked = self.validate(action, target)
+        current = self.preview(checked, target)
+        if current.fingerprint != fingerprint:
+            raise StaleVersion("strong_changed")
+        if current.unknown and not accepted_unknown:
+            raise InvalidInput("unknown_not_accepted")
+        done = self._strong_run(checked, target, lambda seen: seen.fingerprint == fingerprint)
+        return self._flag(done)
+
+    def _strong_run(self, checked: Action, target: str, check: Check | None) -> StrongPreview:
+        if self._strong is None or checked.kind not in STRONG_ACTIONS:
+            raise InvalidInput("outlook_action_off", action=checked.kind.value)
+        p = checked.params
+        match checked.kind:
+            case ActionKind.MAIL_SEND:
+                draft = Draft(p["mode"], p["body"], p["subject"], tuple(p["to"]), tuple(p["cc"]))
+                original = None if p["mode"] == "new" else self._entry(target)
+                return self._strong.send_mail(draft, original, check)
+            case ActionKind.MAIL_DELETE:
+                return self._strong.delete(self._entry(target), check)
+            case ActionKind.MEETING_INVITE:
+                start = datetime.fromisoformat(p["start"])
+                meeting = Meeting(
+                    p["title"], start, p["minutes"], tuple(p["attendees"]), p["location"], p["body"]
+                )
+                return self._strong.invite(meeting, check)
+            case _:
+                return self._strong.respond(p["event"], p["response"], check)
+
+    def _flag(self, preview: StrongPreview) -> StrongPreview:
+        recipients = tuple(
+            replace(
+                r,
+                external=is_external(r.address, self._internal),
+                unknown=not self._known(r.address),
+            )
+            for r in preview.recipients
+        )
+        return replace(preview, recipients=recipients)
 
     def _entry(self, target: str) -> str:
         entry_id = self._items.entry_id(_digest(target))

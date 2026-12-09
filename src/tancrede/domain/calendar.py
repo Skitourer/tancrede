@@ -1,4 +1,4 @@
-"""Calendar events read from a local calendar (SPEC §17); read only, never changed."""
+"""Calendar events read from a local calendar (SPEC §17)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ class CalendarEvent:
     all_day: bool = False
     private: bool = False
     detail: str = ""  # body excerpt, only for the classification filter
+    ref: str = ""  # short id of this occurrence, to answer an invitation (#38)
+    invitation: bool = False  # a meeting received from someone else
 
     def text(self) -> str:
         """Everything the classification filter must see (SPEC §5)."""

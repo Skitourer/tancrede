@@ -1,0 +1,357 @@
+"""Strong Outlook actions (issue #38) on fake COM objects: preview first, execution only
+with the confirmed fingerprint, never a final deletion."""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+import pytest
+
+from tancrede.adapters.outlook import (
+    CLASS_APPOINTMENT,
+    FOLDER_CALENDAR,
+    FOLDER_INBOX,
+    MEETING_RECEIVED,
+    occurrence_ref,
+)
+from tancrede.adapters.outlook_actions import FOLDER_DELETED, OutlookWriter
+from tancrede.adapters.outlook_strong import OutlookStrongWriter
+from tancrede.domain.errors import InvalidInput, StaleVersion
+from tancrede.domain.proposals import NEW_APPOINTMENT, NEW_MAIL, Action, ActionKind, ProposalState
+from tancrede.persistence.mail_item_repository import MailItemRepository
+from tancrede.persistence.project_repository import ProjectRepository
+from tancrede.persistence.proposal_repository import ProposalRepository
+from tancrede.services.mail_actions import CONFIG_NAMES, MailActions
+from tancrede.services.proposal_service import ProposalService
+from tests.helpers_outlook import FakeComError
+
+ALL = frozenset(CONFIG_NAMES)
+KNOWN = {"sam.durand@orion.example", "alex.martin@orion.example"}
+SOURCE = "outlook: 2027-03-09 10:00 Alex Martin — Orion review #ab12cd34"
+NOW = datetime(2027, 3, 9, 9, 0)
+MEETING_START = datetime(2027, 3, 11, 14, 0)
+
+
+@dataclass
+class Recipient:
+    Address: str
+    Type: int = 1
+    Name: str = ""
+    AddressEntry: Any = None
+
+
+@dataclass
+class Recipients:
+    entries: list[Recipient] = field(default_factory=list[Recipient])
+    resolved: int = 0
+
+    @property
+    def Count(self) -> int:
+        return len(self.entries)
+
+    def Item(self, index: int) -> Recipient:
+        return self.entries[index - 1]
+
+    def Add(self, address: str) -> Recipient:
+        entry = Recipient(address)
+        self.entries.append(entry)
+        return entry
+
+    def ResolveAll(self) -> bool:
+        self.resolved += 1
+        return True
+
+
+@dataclass
+class Attachment:
+    FileName: str
+
+
+@dataclass
+class Attachments:
+    files: list[Attachment] = field(default_factory=list[Attachment])
+
+    @property
+    def Count(self) -> int:
+        return len(self.files)
+
+    def Item(self, index: int) -> Attachment:
+        return self.files[index - 1]
+
+
+@dataclass
+class Folder:
+    EntryID: str
+    Name: str = ""
+    FolderPath: str = ""
+
+
+@dataclass
+class Item:
+    """A mail or appointment; `To`/`CC` strings become recipients, as Outlook does."""
+
+    EntryID: str = ""
+    Subject: str = ""
+    Body: str = ""
+    HTMLBody: str = ""
+    BodyFormat: int = 1
+    To: str = ""
+    CC: str = ""
+    SenderName: str = ""
+    SenderEmailAddress: str = ""
+    ReceivedTime: datetime = datetime(2027, 3, 9, 8, 0)
+    LastModificationTime: datetime = datetime(2027, 3, 9, 8, 0)
+    Parent: Folder = field(default_factory=lambda: Folder("inbox-folder", "Inbox", r"\\Inbox"))
+    Recipients: Recipients = field(default_factory=Recipients)
+    Attachments: Attachments = field(default_factory=Attachments)
+    Class: int = CLASS_APPOINTMENT
+    MeetingStatus: int = 0
+    Organizer: str = ""
+    Start: datetime = MEETING_START
+    End: datetime = datetime(2027, 3, 11, 15, 0)
+    Location: str = ""
+    log: list[str] = field(default_factory=list[str])
+    answer: Item | None = None
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        super().__setattr__(name, value)
+        if name in ("To", "CC") and value:
+            kind = 1 if name == "To" else 2
+            for address in str(value).split("; "):
+                self.Recipients.entries.append(Recipient(address, kind))
+
+    def Save(self) -> None:
+        self.log.append("save")
+
+    def Close(self, mode: int) -> None:
+        self.log.append(f"close:{mode}")
+
+    def Send(self) -> None:
+        self.log.append("send")
+
+    def Move(self, folder: Folder) -> Item:
+        self.log.append(f"move:{folder.EntryID}")
+        self.Parent = folder
+        return self
+
+    def Delete(self) -> None:
+        raise AssertionError("never a final deletion")
+
+    def Reply(self) -> Item:
+        reply = Item(Subject="RE: Orion review", Body="> quoted", log=self.log)
+        reply.To = "alex.martin@orion.example"
+        return reply
+
+    def Forward(self) -> Item:
+        return Item(Subject="TR: Orion review", Body="> quoted", log=self.log)
+
+    def Respond(self, code: int, no_ui: bool) -> Item:
+        self.log.append(f"respond:{code}:{no_ui}")
+        self.answer = Item(log=self.log)
+        return self.answer
+
+
+class Items:
+    def __init__(self, items: list[Item]) -> None:
+        self.items = items
+        self.IncludeRecurrences = False
+        self._index = 0
+
+    def Sort(self, _: str) -> None:
+        pass
+
+    def Restrict(self, _: str) -> Items:
+        return Items(self.items)
+
+    def GetFirst(self) -> Item | None:
+        self._index = 0
+        return self.GetNext()
+
+    def GetNext(self) -> Item | None:
+        if self._index >= len(self.items):
+            return None
+        self._index += 1
+        return self.items[self._index - 1]
+
+
+@dataclass
+class Calendar:
+    Items: Items
+
+
+class Application:
+    def __init__(self) -> None:
+        self.created: list[Item] = []
+
+    def CreateItem(self, _: int) -> Item:
+        item = Item()
+        self.created.append(item)
+        return item
+
+
+class Namespace:
+    def __init__(self) -> None:
+        self.mail = Item(
+            EntryID="entry-1",
+            Subject="Orion review",
+            Body="Agenda attached.",
+            SenderName="Alex Martin",
+            SenderEmailAddress="alex.martin@orion.example",
+        )
+        self.invitation = Item(
+            EntryID="meeting-1",
+            Subject="Orion prototype review",
+            MeetingStatus=MEETING_RECEIVED,
+            Organizer="Alex Martin",
+        )
+        self.deleted = Folder("deleted-folder", "Deleted Items")
+        self.Application = Application()
+
+    def GetDefaultFolder(self, number: int) -> Any:
+        if number == FOLDER_CALENDAR:
+            return Calendar(Items([self.invitation]))
+        return {FOLDER_INBOX: Folder("inbox-folder"), FOLDER_DELETED: self.deleted}[number]
+
+    def GetItemFromID(self, entry_id: str) -> Item:
+        if entry_id != self.mail.EntryID:
+            raise FakeComError(entry_id)
+        return self.mail
+
+
+@pytest.fixture
+def outlook() -> Namespace:
+    return Namespace()
+
+
+def _service(
+    db: sqlite3.Connection, outlook: Namespace, enabled: frozenset[str] = ALL
+) -> ProposalService:
+    items = MailItemRepository(db)
+    items.replace_all({"ab12cd34": ("entry-1", SOURCE)})
+    writer = OutlookWriter(lambda: outlook, (FakeComError,))
+    strong = OutlookStrongWriter(lambda: outlook, (FakeComError,), str, lambda: NOW)
+    mail = MailActions(
+        writer, items, enabled, lambda a: a in KNOWN, strong, frozenset({"orion.example"})
+    )
+    return ProposalService(db, ProposalRepository(db), ProjectRepository(db), mail)
+
+
+def _created(outlook: Namespace) -> list[str]:
+    return [entry for item in outlook.Application.created for entry in item.log]
+
+
+def test_send_previews_then_sends_the_confirmed_mail(
+    memory_db: sqlite3.Connection, outlook: Namespace
+) -> None:
+    service = _service(memory_db, outlook)
+    params = {"to": "sam.durand@orion.example; lee@partner.example", "body": "Hello"}
+    proposal = service.propose(NEW_MAIL, Action(ActionKind.MAIL_SEND, params))
+    with pytest.raises(InvalidInput, match="renforcée"):
+        service.confirm(proposal.id)  # never from the plain card
+    preview = service.strong_preview(proposal.id)
+    assert [r.address for r in preview.recipients] == [
+        "sam.durand@orion.example",
+        "lee@partner.example",
+    ]
+    assert [r.address for r in preview.external] == ["lee@partner.example"]
+    assert [r.address for r in preview.unknown] == ["lee@partner.example"]
+    assert "send" not in _created(outlook)  # previews are discarded, never sent
+    assert "close:1" in _created(outlook)
+    with pytest.raises(InvalidInput):  # the never-seen address was not ticked
+        service.confirm_strong(proposal.id, preview.fingerprint, accepted_unknown=False)
+    service.confirm_strong(proposal.id, preview.fingerprint, accepted_unknown=True)
+    sent = outlook.Application.created[-1]
+    assert sent.log[-2:] == ["save", "send"]  # saved in Drafts, then sent
+    assert service.pending() == []
+
+
+def test_a_changed_preview_needs_a_new_confirmation(
+    memory_db: sqlite3.Connection, outlook: Namespace
+) -> None:
+    service = _service(memory_db, outlook)
+    proposal = service.propose(
+        "mail:ab12cd34", Action(ActionKind.MAIL_SEND, {"mode": "reply", "body": "Thanks"})
+    )
+    preview = service.strong_preview(proposal.id)
+    assert preview.subject == "RE: Orion review"
+    with pytest.raises(StaleVersion):
+        service.confirm_strong(proposal.id, "another fingerprint", accepted_unknown=True)
+    assert "send" not in outlook.mail.log
+    assert [p.state for p in service.pending()] == [ProposalState.PENDING]
+    service.confirm_strong(proposal.id, preview.fingerprint, accepted_unknown=False)
+    assert outlook.mail.log[-2:] == ["save", "send"]
+
+
+def test_delete_moves_to_deleted_items_never_for_good(
+    memory_db: sqlite3.Connection, outlook: Namespace
+) -> None:
+    service = _service(memory_db, outlook)
+    proposal = service.propose("mail:ab12cd34", Action(ActionKind.MAIL_DELETE, {}))
+    preview = service.strong_preview(proposal.id)
+    assert ("sender", "Alex Martin <alex.martin@orion.example>") in preview.details
+    outlook.mail.LastModificationTime = datetime(2027, 3, 9, 9, 30)  # changed meanwhile
+    with pytest.raises(StaleVersion):
+        service.confirm_strong(proposal.id, preview.fingerprint, accepted_unknown=False)
+    assert outlook.mail.log == []
+    preview = service.strong_preview(proposal.id)
+    service.confirm_strong(proposal.id, preview.fingerprint, accepted_unknown=False)
+    assert outlook.mail.log == ["move:deleted-folder"]
+    again = service.propose("mail:ab12cd34", Action(ActionKind.MAIL_DELETE, {}))
+    with pytest.raises(InvalidInput, match="définitif"):
+        service.strong_preview(again.id)
+
+
+def test_invitations_are_sent_only_after_confirmation(
+    memory_db: sqlite3.Connection, outlook: Namespace
+) -> None:
+    service = _service(memory_db, outlook)
+    params = {
+        "title": "Orion check-in",
+        "start": "2027-03-12T10:00",
+        "attendees": "sam.durand@orion.example",
+    }
+    proposal = service.propose(NEW_APPOINTMENT, Action(ActionKind.MEETING_INVITE, params))
+    preview = service.strong_preview(proposal.id)
+    assert ("start", "2027-03-12 10:00") in preview.details
+    assert not preview.unknown and not preview.external
+    service.confirm_strong(proposal.id, preview.fingerprint, accepted_unknown=False)
+    invitation = outlook.Application.created[-1]
+    assert invitation.MeetingStatus == 1 and invitation.log[-2:] == ["save", "send"]
+
+
+def test_answer_an_invitation_received(memory_db: sqlite3.Connection, outlook: Namespace) -> None:
+    service = _service(memory_db, outlook)
+    ref = occurrence_ref("meeting-1", MEETING_START)
+    proposal = service.propose(
+        f"event:{ref}", Action(ActionKind.MEETING_RESPOND, {"response": "accept"})
+    )
+    preview = service.strong_preview(proposal.id)
+    assert ("organizer", "Alex Martin") in preview.details and not preview.recipients
+    service.confirm_strong(proposal.id, preview.fingerprint, accepted_unknown=False)
+    assert outlook.invitation.log == ["respond:3:True", "send"]
+    outlook.invitation.MeetingStatus = 0
+    own = service.propose(
+        f"event:{ref}", Action(ActionKind.MEETING_RESPOND, {"response": "decline"})
+    )
+    with pytest.raises(InvalidInput):
+        service.strong_preview(own.id)
+    with pytest.raises(InvalidInput):
+        service.propose(f"event:{ref}", Action(ActionKind.MEETING_RESPOND, {"response": "maybe"}))
+
+
+def test_strong_actions_off_are_refused(memory_db: sqlite3.Connection, outlook: Namespace) -> None:
+    service = _service(memory_db, outlook, frozenset({"read_state", "draft"}))
+    for target, kind in (
+        ("mail:ab12cd34", ActionKind.MAIL_SEND),
+        ("mail:ab12cd34", ActionKind.MAIL_DELETE),
+        (NEW_APPOINTMENT, ActionKind.MEETING_INVITE),
+    ):
+        with pytest.raises(InvalidInput):
+            service.propose(target, Action(kind, {"mode": "reply", "body": "x"}))
+    items = MailItemRepository(memory_db)
+    writer = OutlookWriter(lambda: outlook, (FakeComError,))
+    without = MailActions(writer, items, ALL, lambda _: True)  # no strong writer: none on
+    assert ActionKind.MAIL_SEND not in without.enabled
