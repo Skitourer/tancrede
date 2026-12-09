@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from html import escape
 
+from tancrede.domain.calendar import CalendarEvent
 from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
 from tancrede.domain.personality import Dimension, PersonalityProfile
 from tancrede.domain.projects import Project, Task
@@ -143,9 +144,28 @@ def _paragraph(text: str) -> str:
     return f"<p>{escape(text)}</p>"
 
 
+def event_line(event: CalendarEvent) -> str:
+    """ "09:00–10:00 Subject (place)"; private events show their times only."""
+    hours = f"{event.start:%H:%M}–{event.end:%H:%M}"
+    when = t("ui.brief.all_day") if event.all_day else hours
+    subject = t("ui.brief.private_event") if event.private else event.subject or "-"
+    place = f" ({event.location})" if event.location else ""
+    return f"{when} {subject}{place}"
+
+
+def _events_html(workload: Workload) -> str:
+    if workload.calendar_unavailable:
+        return _paragraph(t("ui.brief.calendar_unavailable"))
+    if not workload.events:
+        return ""
+    items = "".join(f"<li>{escape(event_line(e))}</li>" for e in workload.events)
+    return f"<p>{escape(t('ui.brief.events', count=len(workload.events)))}</p><ul>{items}</ul>"
+
+
 def brief_html(workload: Workload, advice: str = "") -> str:
-    """Daily brief: counts, overload alert, first priorities, optional model advice."""
+    """Daily brief: events, counts, overload alert, first priorities, optional advice."""
     parts = [f"<h3>{escape(t('ui.brief.title', day=day(workload.today)))}</h3>"]
+    parts.append(_events_html(workload))
     if not workload.open_tasks:
         parts.append(_paragraph(t("ui.brief.empty")))
     else:

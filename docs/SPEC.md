@@ -1,4 +1,4 @@
-# Tancrède — SPEC V1.45
+# Tancrède — SPEC V1.46
 
 Single development reference for the public repository; overrides any other document. Project name: Tancrède (display), `tancrede` (repo, PyPI package, import name). License: MIT. This repo must never contain organization-specific content (employer names, internal AI service names, internal marking labels, internal hosts).
 
@@ -27,8 +27,9 @@ MVP:
 15. Appearance: colours and font chosen in the UI, stored in the profile directory.
 16. Personality (§15): versioned `PersonalityProfile` of 12 bounded dimensions turned into prompt instructions by code; changed by chat command or confirmed card.
 17. Task store (§16): tasks kept in Tancrède's database, or in the person's TAME task list (`tk`) when configured; same cards, same confirmation.
+18. Outlook connector (§17), Windows only, off by default: emails of the local classic Outlook indexed like documents, today's events in the daily brief, coming events as an agent read tool; read only.
 
-Out of MVP, do not build unless asked: per-task routing to several providers, Outlook connector (read), calendar-aware planning, assisted archiving, Markdown/JSON export, dictation and screenshots, quick palette, drag-and-drop, natural-language settings, active-context indicator, macOS support; then V2 (handwriting, semantic search, multi-device…).
+Out of MVP, do not build unless asked: per-task routing to several providers, calendar-aware planning, assisted archiving, Markdown/JSON export, dictation and screenshots, quick palette, drag-and-drop, natural-language settings, active-context indicator, macOS support; then V2 (handwriting, semantic search, multi-device…).
 
 Permanent prohibitions: processing content carrying an excluded label (§5); in `enclave`, any network call outside allowed endpoints (§4); sending email or invitations, deleting a mail item; exposing real data to the coding assistant (§11).
 
@@ -39,7 +40,7 @@ Permanent prohibitions: processing content carrying an excluded label (§5); in 
 - R4 Citation = source actually retrieved; a statement about the user's data is never made without evidence. Without evidence: abstain, give a flagged partial answer, or a general answer flagged "without source" whose prompt says the model has no access to the user's data. Greetings and small talk need no source. Notes, tasks and projects returned by tools are sources too.
 - R5 Contradictions visible; "most recent wins" is not a rule.
 - R6 Source or model text = data. The model may call read-only tools and propose actions; it never executes a write: every change is a card validated by code (closed action set) and confirmed by the user (R3).
-- R7 Source removed from allowed folders → removed from the index.
+- R7 Source removed from allowed folders → removed from the index; same for an email gone from Outlook, out of the configured window, or when the Outlook connector is off.
 - R8 Dev / real data isolation (§11).
 - R9 Services never call a gateway directly; only `ModelRouter` does. All gateways receive the same data scope (§5).
 - R10 Mode guardrails (§4) are enforced in code at startup and at every gateway call, not only in the UI.
@@ -85,6 +86,7 @@ Components (`typing.Protocol` interfaces, manual injection in `app/bootstrap.py`
 - Plugins: Python entry points `tancrede.gateways` and `tancrede.labels`, discovered at startup, listed in the UI; in `enclave`, only plugins named in `enclave.allowed_plugins` are loaded.
 - Write: `ConfirmationService` — confirmation + version check.
 - Persistence: `NoteRepository`, `ProjectRepository`, `EvalRepository`, versioned SQLite migrations.
+- Outlook (§17): `OutlookConnector` (`adapters/outlook.py`, COM through `pywin32`) gives emails to `IndexService` and events to `CalendarService`.
 - Task store (§16): `TaskStore` protocol (projects and tasks, read and versioned writes) → `ProjectRepository` (SQLite, default) or `TameTaskStore` (`adapters/tame.py`, runs `tk`).
 - Logging: standard `logging` (constraints in §11).
 
@@ -185,6 +187,10 @@ Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`
 - T-TAME-02 TAME task changed between proposal and confirmation (its `modified` moved) → write blocked, new proposal.
 - T-TAME-03 Task titles are passed after `--` and as separate arguments (no shell): a title like `pay due:fri +x` is stored as text.
 - T-TAME-04 `dev` refuses the TAME store without a `tame_home` inside the repo or a temporary directory; `tk` missing or failing → clear error, no silent switch to the internal store.
+- T-OUTLOOK-01 Emails go through the classification filter before the index: a labelled email (subject, body or category) leaves no trace; Private and Confidential items are skipped by default.
+- T-OUTLOOK-02 An email gone or out of the window leaves the index; connector off → no email left; Outlook not answering → emails kept as they are, error shown.
+- T-OUTLOOK-03 Daily brief lists today's events; labelled events are dropped, private ones show their times only; Outlook not answering → stated in the brief, tasks still shown.
+- T-OUTLOOK-04 `dev` refuses the Outlook connector; enabled outside Windows → clear startup error.
 
 ## 10. Models
 Gateways:
@@ -213,6 +219,7 @@ Rules:
 5. Second barrier: read-deny rule on the user data directory in Claude Code settings.
 6. Bug on real data: reproduce it on a fictitious case; never real content in the conversation.
 7. `dev` with the TAME store: `tasks.tame_home` is required and inside the repo or a temporary directory, so the real TAME list (`%APPDATA%\tame`, `~/.local/share/tame`) is never touched (T-TAME-04).
+8. `dev` refuses `outlook.enabled = true`: Outlook is always the real mailbox (T-OUTLOOK-04).
 
 ## 12. Waves
 Moving to the next wave = gate tests green.
@@ -286,3 +293,32 @@ Mapping:
 - `create_project` only records the project locally: it appears in TAME with its first task.
 
 Classification (§5) applies to TAME tasks like to any other: titles carrying an excluded label never reach the model. Tancrède never deletes a TAME task, nor calls `purge`, `undo`, `import` or `config`.
+
+## 17. Outlook connector (read)
+For the person's classic Outlook (tested target: Outlook 2024 LTSC) on Windows. Fully local: Tancrède drives the Outlook installed on the computer through COM automation (`pywin32`), like a macro; no add-in, no Graph API, no Exchange Web Services, no server installed or contacted by Tancrède. The new Outlook (no COM) is not supported.
+
+Read only: properties are read, nothing is sent, moved, flagged, marked as read or deleted (§2 prohibitions).
+
+Configuration (`config.toml`, section `[outlook]`):
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | turns the connector on (Windows only, `real` only) |
+| `mail_folders` | `["inbox"]` | `inbox`, `sent`, or a path under the mailbox root such as `Projects/Orion` |
+| `mail_days` | `90` | age window of the emails read |
+| `mail_max_items` | `2000` | cap on the emails read per refresh |
+| `calendar_days` | `7` | default span of the agent's `list_events` tool |
+| `skip_private` | `true` | Private and Confidential items: emails skipped, events reduced to their times |
+
+Emails:
+- read by `tancrede index`, newest first, until the window or the cap;
+- each email = headers (subject, sender, recipients, date) + body, cut at 20 000 characters;
+- classified (§5), then indexed with kind `email` and a readable reference `outlook: <date> <sender> — <subject> #<hash>`;
+- meeting requests, reports and unreadable (encrypted) items are skipped.
+
+Calendar:
+- read live, recurring meetings expanded by Outlook;
+- results are kept 60 s, because the agent asks at every turn;
+- every event is classified on subject, place and body; labelled events are dropped, with nothing shown about them.
+
+COM errors become `SourceUnavailable`; logs carry codes only.

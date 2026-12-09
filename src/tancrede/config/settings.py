@@ -54,6 +54,19 @@ class TasksConfig(_Strict):
     tame_home: Path | None = None  # sets TAME_HOME; default: TAME's own data folder
 
 
+class OutlookConfig(_Strict):
+    """Read-only access to the local classic Outlook on Windows (SPEC §17); off by default."""
+
+    enabled: bool = False
+    # "inbox", "sent", or a folder path under the mailbox root such as "Projects/Orion".
+    mail_folders: list[str] = Field(default_factory=lambda: ["inbox"])
+    mail_days: int = Field(default=90, ge=1, le=3650)
+    mail_max_items: int = Field(default=2000, ge=1, le=50_000)
+    calendar_days: int = Field(default=7, ge=1, le=90)
+    # Items marked Private or Confidential in Outlook: emails skipped, events kept as times only.
+    skip_private: bool = True
+
+
 class Settings(_Strict):
     mode: Literal["enclave", "open"] = "enclave"
     allowed_folders: list[Path] = Field(default_factory=list[Path])
@@ -65,6 +78,7 @@ class Settings(_Strict):
     classification: ClassificationConfig = Field(default_factory=ClassificationConfig)
     eval_journal: bool = False
     tasks: TasksConfig = Field(default_factory=TasksConfig)
+    outlook: OutlookConfig = Field(default_factory=OutlookConfig)
     language: Literal["auto", "fr", "en"] = "auto"  # "auto": the system language
 
     @model_validator(mode="after")

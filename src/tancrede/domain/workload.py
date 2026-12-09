@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import date
 from enum import IntEnum
 
+from tancrede.domain.calendar import CalendarEvent
 from tancrede.domain.projects import Task, TaskStatus
 
 SOON_DAYS = 7  # "due within 7 days" (SPEC §14)
@@ -45,6 +46,8 @@ class Workload:
     due_soon: int  # open tasks due from today to today + SOON_DAYS
     open_tasks: int
     pending_proposals: int
+    events: tuple[CalendarEvent, ...] = ()  # today's events, when a calendar is connected
+    calendar_unavailable: bool = False
 
     @property
     def overloaded(self) -> bool:

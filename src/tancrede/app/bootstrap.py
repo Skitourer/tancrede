@@ -5,11 +5,13 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from tancrede import i18n
+from tancrede.adapters.outlook import OutlookConnector, outlook_connector
 from tancrede.adapters.sources import LocalFolderRepository
 from tancrede.adapters.tame import TameCli, TameTaskStore
 from tancrede.app.destinations import (
@@ -53,6 +55,7 @@ from tancrede.policy.mode_guard import ModeGuard, check_settings
 from tancrede.policy.mode_switch import ModePrompt, resolve_mode
 from tancrede.services.agent_service import AgentService
 from tancrede.services.assistant_service import AssistantService
+from tancrede.services.calendar_service import CalendarService
 from tancrede.services.conversation_service import ConversationService
 from tancrede.services.index_service import IndexService
 from tancrede.services.note_service import NoteService
@@ -146,6 +149,15 @@ def task_store(settings: Settings, database: sqlite3.Connection) -> TaskStore:
     return store
 
 
+def connect_outlook(settings: Settings) -> OutlookConnector | None:
+    """The Outlook connector when enabled (SPEC §17); Windows only, checked at startup."""
+    if not settings.outlook.enabled:
+        return None
+    if sys.platform != "win32":
+        raise ConfigError("outlook_windows_only")
+    return outlook_connector(settings.outlook)
+
+
 def _wire(
     profile: Profile,
     paths: ProfilePaths,
@@ -182,14 +194,16 @@ def _wire(
         AllowedFolders(settings.allowed_folders, settings.excluded_paths)
     )
     index_repository = IndexRepository(database)
-    index = IndexService(sources, classifier, index_repository)
+    outlook = connect_outlook(settings)
+    index = IndexService(sources, classifier, index_repository, outlook)
     search = SearchService(index_repository)
     notes = NoteService(NoteRepository(database), index_repository, classifier, search)
     project_repository = task_store(settings, database)
     proposal_repository = ProposalRepository(database)
     proposals = ProposalService(database, proposal_repository, project_repository)
     projects = ProjectService(project_repository)
-    workload = WorkloadService(project_repository, proposal_repository)
+    calendar = CalendarService(outlook, classifier) if outlook is not None else None
+    workload = WorkloadService(project_repository, proposal_repository, calendar=calendar)
     conversation = ConversationService(search, router)
     assistant = AssistantService(
         conversation, notes, projects, proposals, workload, classifier, router

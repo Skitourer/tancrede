@@ -133,6 +133,8 @@ def check_profile(
         if not_mock:
             raise ProfileViolation("dev_mock_only", names=", ".join(not_mock))
         _check_dev_tame(settings, repo)
+        if settings.outlook.enabled:  # it would read the real mailbox (T-OUTLOOK-04)
+            raise ProfileViolation("dev_outlook")
     else:
         if repo is not None and _is_within(paths.root, repo):
             raise ProfileViolation("real_data_in_repo")

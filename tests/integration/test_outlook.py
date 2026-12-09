@@ -1,0 +1,163 @@
+"""Outlook connector end to end on fake COM objects: index, daily brief, agent tool."""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tancrede.adapters.outlook import MAIL_KIND, MAIL_PREFIX
+from tancrede.adapters.sources import LocalFolderRepository
+from tancrede.config.settings import LabelRule
+from tancrede.persistence.index_repository import IndexRepository
+from tancrede.persistence.project_repository import ProjectRepository
+from tancrede.persistence.proposal_repository import ProposalRepository
+from tancrede.policy.allowed_folders import AllowedFolders
+from tancrede.policy.classification import ClassificationFilter
+from tancrede.services.agent_tools import ReadTools, ToolCall
+from tancrede.services.calendar_service import CalendarService
+from tancrede.services.index_service import IndexService
+from tancrede.services.project_service import ProjectService
+from tancrede.services.search_service import SearchService
+from tancrede.services.workload_service import WorkloadService
+from tancrede.ui.presenters import brief_html
+from tests.helpers_outlook import NOW, FakeAppointment, FakeMail, FakeNamespace, connector
+
+FILTER = ClassificationFilter([LabelRule(name="FICTIVE-SECRET")])
+TODAY = NOW.date()
+MIDNIGHT = datetime.combine(TODAY, datetime.min.time())
+
+
+def _mail(number: int, body: str) -> FakeMail:
+    return FakeMail(f"id-{number}", f"Orion {number}", NOW - timedelta(days=number), body)
+
+
+@pytest.fixture
+def repo(memory_db: sqlite3.Connection) -> IndexRepository:
+    return IndexRepository(memory_db)
+
+
+def _index(repo: IndexRepository, folder: Path, mailbox: Any) -> IndexService:
+    return IndexService(LocalFolderRepository(AllowedFolders([folder])), FILTER, repo, mailbox)
+
+
+def test_t_outlook_01_emails_indexed_through_the_classification_filter(
+    repo: IndexRepository, tmp_path: Path
+) -> None:
+    (tmp_path / "plan.md").write_text("Orion plan, nothing about mail.", encoding="utf-8")
+    inbox = [
+        _mail(1, "The prototype review moves to Thursday."),
+        _mail(2, "FICTIVE-SECRET budget figures for Helios."),
+    ]
+    namespace = FakeNamespace(inbox=inbox)
+    report = _index(repo, tmp_path, connector(namespace)).refresh()
+    assert (report.indexed, report.excluded, report.emails) == (2, 1, 1)  # file + one email
+    hits = repo.search("prototype")
+    assert len(hits) == 1 and hits[0].path_ref.startswith(MAIL_PREFIX)
+    assert repo.search("Helios") == []  # T-CLS: no trace of the labelled email
+
+    again = _index(repo, tmp_path, connector(namespace)).refresh()
+    assert (again.indexed, again.unchanged, again.emails) == (0, 2, 1)
+
+
+def test_t_outlook_02_emails_leave_the_index(repo: IndexRepository, tmp_path: Path) -> None:
+    namespace = FakeNamespace(inbox=[_mail(1, "First prototype note."), _mail(2, "Second one.")])
+    _index(repo, tmp_path, connector(namespace)).refresh()
+    assert len(repo.known_paths(MAIL_KIND)) == 2
+
+    gone = FakeNamespace(inbox=[_mail(1, "First prototype note.")])
+    report = _index(repo, tmp_path, connector(gone)).refresh()
+    assert report.removed == 1 and len(repo.known_paths(MAIL_KIND)) == 1
+
+    closed = _index(repo, tmp_path, connector(None)).refresh()  # Outlook does not answer
+    assert closed.mail_unavailable and len(repo.known_paths(MAIL_KIND)) == 1
+
+    off = _index(repo, tmp_path, None).refresh()  # connector turned off
+    assert off.removed == 1 and repo.known_paths(MAIL_KIND) == set()
+
+
+def test_file_refresh_keeps_emails(repo: IndexRepository, tmp_path: Path) -> None:
+    (tmp_path / "plan.md").write_text("Orion plan.", encoding="utf-8")
+    namespace = FakeNamespace(inbox=[_mail(1, "Prototype note.")])
+    _index(repo, tmp_path, connector(namespace)).refresh()
+    (tmp_path / "plan.md").unlink()
+    report = _index(repo, tmp_path, connector(namespace)).refresh()
+    assert report.removed == 1 and len(repo.known_paths(MAIL_KIND)) == 1
+
+
+def _calendar() -> FakeNamespace:
+    return FakeNamespace(
+        calendar=[
+            FakeAppointment(
+                "Orion review",
+                MIDNIGHT + timedelta(hours=14),
+                MIDNIGHT + timedelta(hours=15),
+                "Room 2",
+            ),
+            FakeAppointment(
+                "FICTIVE-SECRET board",
+                MIDNIGHT + timedelta(hours=10),
+                MIDNIGHT + timedelta(hours=11),
+            ),
+            FakeAppointment(
+                "Doctor",
+                MIDNIGHT + timedelta(hours=8),
+                MIDNIGHT + timedelta(hours=9),
+                Sensitivity=2,
+            ),
+            FakeAppointment(
+                "Workshop",
+                MIDNIGHT + timedelta(days=2, hours=9),
+                MIDNIGHT + timedelta(days=2, hours=12),
+            ),
+        ]
+    )
+
+
+def _workload(db: sqlite3.Connection, namespace: FakeNamespace | None) -> WorkloadService:
+    calendar = CalendarService(connector(namespace), FILTER)
+    return WorkloadService(
+        ProjectRepository(db), ProposalRepository(db), lambda: TODAY, calendar=calendar
+    )
+
+
+def test_t_outlook_03_brief_shows_todays_events(memory_db: sqlite3.Connection) -> None:
+    workload = _workload(memory_db, _calendar()).assess()
+    assert [e.start.hour for e in workload.events] == [8, 14]
+    html = brief_html(workload)
+    assert "08:00–09:00 (privé)" in html and "14:00–15:00 Orion review (Room 2)" in html
+    assert "Doctor" not in html and "FICTIVE" not in html and "Workshop" not in html
+
+    closed = _workload(memory_db, None).assess()
+    assert closed.calendar_unavailable and "Outlook" in brief_html(closed)
+
+
+def test_agent_lists_coming_events(memory_db: sqlite3.Connection) -> None:
+    workload = _workload(memory_db, _calendar())
+    calendar = workload.calendar
+    assert calendar is not None
+    tools = ReadTools(
+        SearchService(IndexRepository(memory_db)),
+        ProjectService(ProjectRepository(memory_db)),
+        workload.assess,
+        lambda text: "FICTIVE-SECRET" not in text,
+        lambda days: calendar.coming(TODAY, days),
+    )
+    listed = tools.run(ToolCall("list_events", {"days": 3}))
+    assert listed.splitlines() == [
+        "event 2027-03-10 08:00-09:00 | private event",
+        "event 2027-03-10 14:00-15:00 | Orion review | Room 2",
+        "event 2027-03-12 09:00-12:00 | Workshop",
+    ]
+    assert "Orion review" in tools.run(ToolCall("get_workload", {}))
+
+    without = ReadTools(
+        SearchService(IndexRepository(memory_db)),
+        ProjectService(ProjectRepository(memory_db)),
+        workload.assess,
+        lambda text: True,
+    )
+    assert without.run(ToolCall("list_events", {})) == "no calendar connected"

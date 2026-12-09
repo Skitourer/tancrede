@@ -55,6 +55,11 @@ def _index(ctx: AppContext) -> int:
             removed=report.removed,
         )
     )
+    if ctx.settings.outlook.enabled:
+        print(t("index.emails", count=report.emails))
+    if report.mail_unavailable:
+        print(t("index.mail_unavailable"))
+        return 1
     return 0
 
 

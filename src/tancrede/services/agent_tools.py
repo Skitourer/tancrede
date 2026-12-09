@@ -13,7 +13,8 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Any
 
-from tancrede.domain.errors import TaskStoreError
+from tancrede.domain.calendar import CalendarEvent
+from tancrede.domain.errors import SourceUnavailable, TaskStoreError
 from tancrede.domain.evidence import Evidence
 from tancrede.domain.projects import ProjectStatus, TaskStatus
 from tancrede.domain.workload import Workload
@@ -23,6 +24,8 @@ from tancrede.services.search_service import SearchService
 
 MAX_EXCERPT_CHARS = 600
 MAX_LISTED = 40
+MAX_EVENT_DAYS = 31
+DEFAULT_EVENT_DAYS = 7
 
 
 class ToolKind(StrEnum):
@@ -61,6 +64,12 @@ TOOLS: dict[str, Tool] = {
         ),
         Tool("list_projects", ToolKind.READ, "projects with their status"),
         Tool("get_workload", ToolKind.READ, "today's priorities and overload, computed by the app"),
+        Tool(
+            "list_events",
+            ToolKind.READ,
+            "calendar events from today on (days: 1 to 31, default 7), read from Outlook",
+            optional={"days": int},
+        ),
         Tool(
             "propose_task",
             ToolKind.PROPOSE,
@@ -149,11 +158,13 @@ class ReadTools:
         projects: ProjectService,
         workload: Callable[[], Workload],
         allowed: Callable[[str], bool],
+        events: Callable[[int], list[CalendarEvent]] | None = None,
     ) -> None:
         self._search = search
         self._projects = projects
         self._workload = workload
         self._allowed = allowed
+        self._events = events  # None: no calendar connected
         self.evidence: list[Evidence] = []  # every excerpt shown to the model in this turn
 
     def run(self, call: ToolCall) -> str:
@@ -161,6 +172,8 @@ class ReadTools:
             return self._run(call)
         except TaskStoreError:  # TAME missing or failing: the model is told, nothing breaks
             return "task list unavailable"
+        except SourceUnavailable:  # Outlook closed or failing: same
+            return "calendar unavailable"
 
     def _run(self, call: ToolCall) -> str:
         match call.name:
@@ -172,6 +185,8 @@ class ReadTools:
                 return self._list_projects()
             case "get_workload":
                 return self._get_workload()
+            case "list_events":
+                return self._list_events(call.args.get("days"))
             case _:
                 return "unknown tool"
 
@@ -226,7 +241,27 @@ class ReadTools:
             f" {p.urgency.name.lower()} | due {p.due.isoformat() if p.due else '-'}"
             for n, p in enumerate(workload.priorities, start=1)
         ]
+        if workload.calendar_unavailable:
+            head += "; calendar unavailable"
+        lines += [event_line(e) for e in workload.events]
         return head + "\n" + self._keep(lines)
+
+    def _list_events(self, days: object) -> str:
+        if self._events is None:
+            return "no calendar connected"
+        count = days if isinstance(days, int) else DEFAULT_EVENT_DAYS
+        return self._keep([event_line(e) for e in self._events(max(1, min(count, MAX_EVENT_DAYS)))])
+
+
+def event_line(event: CalendarEvent) -> str:
+    """One event for the model; private events carry their times only."""
+    if event.all_day:
+        when = f"{event.start:%Y-%m-%d} all day"
+    else:
+        when = f"{event.start:%Y-%m-%d %H:%M}-{event.end:%H:%M}"
+    subject = "private event" if event.private else event.subject or "-"
+    place = f" | {event.location}" if event.location else ""
+    return f"event {when} | {subject}{place}"
 
 
 PROJECT_STATUSES = frozenset(s.value for s in ProjectStatus)

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from tancrede.adapters.extraction import ExtractedDocument
+from tancrede.domain.calendar import CalendarEvent
 from tancrede.domain.dates import parse_due
 from tancrede.domain.errors import InvalidInput, ModelUnavailable, StaleVersion, TaskStoreError
 from tancrede.domain.evidence import Evidence
@@ -237,7 +238,13 @@ class AgentService:
     ) -> AgentRun | ModelResponse | None:
         if plan.legacy is not None:
             return self._fallback.call_model(plan.legacy)
-        tools = ReadTools(self._search, self._projects, self._workload.assess, self.allowed)
+        tools = ReadTools(
+            self._search,
+            self._projects,
+            self._workload.assess,
+            self.allowed,
+            self._coming_events if self._workload.calendar is not None else None,
+        )
         system = self._system_prompt()
         context = self._context(plan.message)
         echoes: list[str] = []
@@ -325,6 +332,10 @@ class AgentService:
             f"{ROLE_PROMPT.format(language=t('meta.language'))}\n\n{personality_instructions(self.profile())}\n\n{PROTOCOL}\n\n"
             f"{personality_catalogue()}\n\nTools:\n{tools}"
         )
+
+    def _coming_events(self, days: int) -> list[CalendarEvent]:
+        assert self._workload.calendar is not None
+        return self._workload.calendar.coming(self._workload.today(), days)
 
     def _context(self, message: str) -> str:
         today = self._workload.today()

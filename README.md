@@ -30,6 +30,8 @@ with checked sources, keeps an eye on your workload, and proposes changes you co
   endpoints, classification filtering) and `open` (no restriction, clearly warned).
 - **Works with [TAME](https://github.com/Skitourer/tame)**: your tasks can live in your
   TAME list (see below).
+- **Reads your Outlook** (Windows, classic Outlook, read only, nothing sent anywhere): your
+  emails become searchable sources and today's meetings open the daily brief.
 
 ## Quick start
 
@@ -112,6 +114,31 @@ flowchart LR
 - If `tk` cannot be found, Tancrède stops with a clear message rather than silently using
   its own database.
 
+## Outlook (Windows)
+
+On Windows, Tancrède can read the emails and the calendar of **classic Outlook** (tested
+target: Outlook 2024 LTSC). It asks the Outlook installed on your computer, as a macro would:
+nothing is installed on a server and Tancrède contacts no server. The new Outlook is not
+supported.
+
+```toml
+[outlook]
+enabled = true
+mail_folders = ["inbox", "sent"]   # or a path such as "Projects/Orion"
+```
+
+- `tancrede index` adds the emails of the last 90 days (`mail_days`, at most
+  `mail_max_items`) to the search, through the same classification filter as documents.
+- The daily brief starts with today's events; the assistant can list the coming ones.
+- Read only: Tancrède never sends, moves, flags, marks as read or deletes anything.
+- Items marked Private or Confidential are skipped (events show their times only); set
+  `skip_private = false` to include them.
+- If Outlook asks whether to allow access, your antivirus status is probably out of date:
+  Outlook only allows programmatic access silently when Windows reports an up-to-date
+  antivirus.
+
+All keys are in [`docs/config.example.toml`](docs/config.example.toml).
+
 ## Try it without your data
 
 From a clone, the `dev` profile only reads the synthetic corpus in `fixtures/synthetic/` and
@@ -128,7 +155,7 @@ uv run tancrede ui
 ## Documentation
 
 - [`docs/SPEC.md`](docs/SPEC.md): the product specification (modes, classification,
-  agent, personality, TAME task store, tests, waves).
+  agent, personality, TAME task store, Outlook connector, tests, waves).
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): one line per technical decision.
 - [`docs/config.example.toml`](docs/config.example.toml): every configuration option.
 

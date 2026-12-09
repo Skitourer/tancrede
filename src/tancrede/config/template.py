@@ -80,6 +80,7 @@ def render_config(answers: ConfigAnswers) -> str:
             'store = "tame"',
             f"tame_command = {_string(answers.tame_command)}",
         ]
+    lines += ["", "[outlook]", _comment("outlook"), "enabled = false"]
     for label in answers.excluded_labels:
         lines += [
             "",
