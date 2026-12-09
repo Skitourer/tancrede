@@ -222,13 +222,16 @@ due = "due date"
 
 
 [assistant]
+idea_note = "Idea: {text}"
+breakdown_no_model = "I need a model to break a task down, and none is available."
 greeting = "Hello! I can give you today's overview, write down an idea, add a task or search your notes and documents. What can I do for you?"
 thanks = "My pleasure! Let me know if you need anything else."
 help = """Here is what I can do:
 • “What do I do today?”: today's overview, priorities and overload alert.
 • “Note: …” or “Remember that …”: I save a note.
 • “Add a task … to project … for Friday” or “Create a project …”: I prepare a proposal for you to confirm.
-• “Brain dump: …” (or a bulleted list): I turn your ideas into tasks to confirm.
+• “Brain dump: …” (or a bulleted list): I sort it into tasks, notes, ideas and worries; tasks and notes are for you to confirm.
+• “Break down the task …”: I propose small steps to confirm.
 • Any other question: I search your notes and documents and cite my sources; otherwise I give a general answer and say so.
 Enter sends the message, Shift+Enter starts a new line, Escape cancels."""
 refused = "This message carries an excluded label: I did not store it, search it or send it to a model."
@@ -443,6 +446,8 @@ en = "English"
 restart = "The new language will be used at the next start of Tancrède."
 
 [ui.chat]
+dump_notes = "{count} note(s) or idea(s) to keep: confirm the ones you want to save."
+worries = "What is on your mind (nothing is saved; naming it often helps to see more clearly):"
 trimmed = "Older messages hidden to keep the window light: they stay stored."
 terminal_user = "you ›"
 terminal_assistant = "tancrède ›"

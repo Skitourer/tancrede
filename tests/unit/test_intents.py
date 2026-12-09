@@ -127,3 +127,16 @@ def test_english_task_with_project_and_for_date() -> None:
     )
     flowers = detect_intent("Add a task buy flowers for mum", TODAY)
     assert (flowers.text, flowers.due) == ("buy flowers for mum", None)  # not a date: kept
+
+
+@pytest.mark.parametrize(
+    ("message", "text"),
+    [
+        ("Découpe la tâche revue prototype", "revue prototype"),
+        ("décompose « Préparer le budget »", "Préparer le budget"),
+        ("Break down the task write the report.", "write the report"),
+    ],
+)
+def test_breakdown_requests(message: str, text: str) -> None:
+    intent = detect_intent(message, TODAY)
+    assert (intent.kind, intent.text) == (IntentKind.BREAKDOWN, text)

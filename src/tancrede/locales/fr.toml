@@ -222,13 +222,16 @@ due = "échéance"
 
 
 [assistant]
+idea_note = "Idée : {text}"
+breakdown_no_model = "Il me faut un modèle pour découper une tâche, et aucun n'est disponible."
 greeting = "Bonjour ! Je peux vous faire le point du jour, noter une idée, ajouter une tâche ou chercher dans vos notes et documents. Que puis-je faire pour vous ?"
 thanks = "Avec plaisir ! N'hésitez pas si vous avez besoin d'autre chose."
 help = """Voici ce que je sais faire :
 • « Qu'est-ce que je fais aujourd'hui ? » : point du jour, priorités et alerte de surcharge.
 • « Note : … » ou « Retiens que … » : j'enregistre une note.
 • « Ajoute une tâche … au projet … pour vendredi » ou « Crée un projet … » : je prépare une proposition à confirmer.
-• « En vrac : … » (ou une liste à puces) : je transforme vos idées en tâches à confirmer.
+• « En vrac : … » (ou une liste à puces) : je trie en tâches, notes, idées et soucis ; tâches et notes sont à confirmer.
+• « Découpe la tâche … » : je propose de petites étapes à confirmer.
 • Toute autre question : je cherche dans vos notes et documents et je cite mes sources ; sinon je réponds de façon générale, en le signalant.
 Entrée envoie le message, Maj+Entrée passe à la ligne, Échap annule."""
 refused = "Ce message porte un marquage exclu : je ne l'ai ni enregistré, ni cherché, ni envoyé à un modèle."
@@ -443,6 +446,8 @@ en = "English"
 restart = "La nouvelle langue sera utilisée au prochain démarrage de Tancrède."
 
 [ui.chat]
+dump_notes = "{count} note(s) ou idée(s) à garder : confirmez celles que vous voulez enregistrer."
+worries = "Ce qui vous préoccupe (rien n'est enregistré ; le nommer aide souvent à y voir plus clair) :"
 trimmed = "Messages plus anciens masqués pour garder la fenêtre légère : ils restent enregistrés."
 terminal_user = "vous ›"
 terminal_assistant = "tancrède ›"

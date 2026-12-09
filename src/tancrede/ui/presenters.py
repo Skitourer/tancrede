@@ -273,7 +273,13 @@ def reply_html(reply: Reply) -> str:
             assert reply.note is not None
             return _paragraph(t("ui.chat.note_saved", id=reply.note.id))
         case ReplyKind.PROPOSALS:
-            return _paragraph(t("ui.chat.proposals", count=len(reply.proposals)))
+            parts: list[str] = []
+            if reply.proposals or not (reply.notes or reply.worries):
+                parts.append(_paragraph(t("ui.chat.proposals", count=len(reply.proposals))))
+            if reply.notes:
+                parts.append(_paragraph(t("ui.chat.dump_notes", count=len(reply.notes))))
+            parts.append(_section(t("ui.chat.worries"), list(reply.worries)))
+            return "".join(parts)
         case ReplyKind.BRIEF:
             assert reply.workload is not None
             return brief_html(reply.workload, reply.text)
