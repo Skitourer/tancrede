@@ -254,7 +254,8 @@ help = """## Commandes directes (sans passer par le modèle)
 • `/perso neutre`, `/perso défaut` : revenir au profil neutre ou aux valeurs par défaut
 • `/perso off`, `/perso on` : désactiver ou réactiver le style (les garde-fous restent actifs)
 • `/perso annuler`, `/perso historique` : revenir à la version précédente, voir les dernières versions
-• `/nouvelle` : commencer une nouvelle conversation
+• `/effacer` : vider l'écran ; la conversation continue et je m'en souviens
+• `/nouvelle` : commencer une nouvelle conversation (je repars de zéro, l'ancienne reste enregistrée)
 • `/oublier` : supprimer la conversation en cours (après confirmation)
 Tapez `/` dans la zone de saisie pour voir les commandes : ↑ ↓ pour choisir, Tab ou Entrée pour compléter.
 Vous pouvez aussi simplement demander : « sois plus bref », « vouvoie-moi »… je proposerai le changement."""
@@ -265,6 +266,7 @@ disabled = "Style désactivé : je garde un ton neutre (les garde-fous restent a
 nothing_to_undo = "Il n'y a pas de version précédente."
 history = "Dernières versions de la personnalité :"
 history_item = "{date} — {source}"
+cleared = "Écran effacé. La conversation continue et je m'en souviens ; `/nouvelle` pour repartir de zéro, `/oublier` pour la supprimer."
 new_conversation = "Nouvelle conversation : l'ancienne reste en mémoire, sans être reprise ici."
 forget_card = "Voulez-vous vraiment oublier cette conversation ?"
 forgotten = "Conversation oubliée : ses messages sont supprimés."
@@ -276,6 +278,7 @@ off_state = "Style désactivé"
 
 [commands.suggest]
 help = "voir toutes les commandes"
+clear = "vider l'écran, la conversation continue"
 new = "commencer une nouvelle conversation"
 forget = "supprimer la conversation en cours (après confirmation)"
 personality = "afficher la personnalité de Tancrède"
@@ -293,6 +296,7 @@ set_dimension = "régler : {dimension}"
 help = "aide help ?"
 personality = "perso personnalite personality style"
 new = "nouvelle nouveau new"
+clear = "effacer clear cls"
 forget = "oublier forget"
 
 [commands.sources]
@@ -410,9 +414,12 @@ conversation = "Conversation"
 new_conversation = "Nouvelle conversation"
 forget_conversation = "Oublier cette conversation…"
 terminal = "Style terminal"
+timestamps = "Afficher l'heure des messages"
+clear_screen = "Effacer l'écran"
 commands = "Commandes disponibles"
 
 [ui.chat]
+trimmed = "Messages plus anciens masqués pour garder la fenêtre légère : ils restent enregistrés."
 terminal_user = "vous ›"
 terminal_assistant = "tancrède ›"
 placeholder = "Écrivez à Tancrède… (/ pour les commandes, Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"

@@ -298,3 +298,13 @@ def test_buttons_highlight_on_hover_in_both_styles() -> None:
     for terminal in (False, True):
         sheet = stylesheet(Appearance(terminal=terminal))
         assert "QPushButton:hover" in sheet and "QPushButton#secondary:hover" in sheet
+
+
+def test_ctrl_l_clears_the_screen_and_time_option_is_kept(
+    shell: DesktopShell, ctx: AppContext, qtbot: QtBot
+) -> None:
+    QTest.keyClick(shell, Qt.Key.Key_L, Qt.KeyboardModifier.ControlModifier)
+    assert t("commands.cleared").split(".")[0] in shell.chat.transcript()
+    assert len(shell.chat.items) == 1
+    shell.timestamps_action.trigger()
+    assert shell.chat.timestamps and load_appearance(ctx.paths.root).timestamps

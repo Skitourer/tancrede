@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from html import escape
 
 from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
@@ -126,6 +126,13 @@ def _value(field: str, value: object) -> str:
     if field == "due" and value:
         return _day_text(value)
     return str(value) if value else t("status.none")
+
+
+def message_time(moment: datetime, now: datetime) -> str:
+    """Time only for a message of the day, full date and time for an older one."""
+    if moment.date() == now.date():
+        return moment.strftime("%H:%M")
+    return f"{day(moment.date())} {moment.strftime('%H:%M')}"
 
 
 def day(value: date) -> str:
@@ -259,6 +266,7 @@ class Theme:
 
     accent: str = "#3f6b5a"
     code_background: str = "#e2ded4"
+    muted: str = "#7d8782"  # message times
 
 
 def themed_html(html: str, theme: Theme) -> str:

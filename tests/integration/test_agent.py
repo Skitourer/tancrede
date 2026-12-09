@@ -192,6 +192,22 @@ def test_history_is_sent_and_kept_across_restarts(ctx: AppContext) -> None:
     assert contents[:2] == ["Je m'appelle Camille", "Bonjour Camille."]
 
 
+def test_clear_hides_the_screen_but_keeps_the_conversation(ctx: AppContext) -> None:
+    s = scripted(ctx, say("Bonjour Camille."), say("Vous vous appelez Camille."))
+    s.agent.turn("Je m'appelle Camille")
+    reply = s.agent.turn("/effacer")
+    assert reply.reset and reply.local == "commands.cleared"
+    assert s.agent.recent_messages() == []
+    assert build_agent(ctx, ScriptedGateway([])).recent_messages() == []  # after a restart
+    s.agent.turn("Comment je m'appelle ?")
+    assert "Je m'appelle Camille" in s.model.calls[-1].prompt  # still remembered
+    assert [m.content for m in s.agent.recent_messages()] == [
+        "Comment je m'appelle ?",
+        "Vous vous appelez Camille.",
+    ]
+    assert s.agent.turn("/clear").reset
+
+
 def test_new_and_forget(ctx: AppContext) -> None:
     s = scripted(ctx, say("Bonjour."))
     s.agent.turn("Salut")
