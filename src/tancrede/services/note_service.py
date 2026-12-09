@@ -10,7 +10,7 @@ import hashlib
 from pathlib import Path
 
 from tancrede.adapters.extraction import ExtractedDocument
-from tancrede.domain.errors import ExcludedByClassification
+from tancrede.domain.errors import ExcludedByClassification, InvalidInput
 from tancrede.domain.notes import Note, NoteRevision
 from tancrede.persistence.index_repository import IndexRepository
 from tancrede.persistence.note_repository import NoteRepository
@@ -72,10 +72,10 @@ class NoteService:
 
     def _check(self, text: str) -> str | None:
         if not text.strip():
-            raise ValueError("a note cannot be empty")
+            raise InvalidInput("note_empty")
         decision = self._classifier.classify(ExtractedDocument(Path("note"), NOTE_KIND, text))
         if not decision.allowed:
-            raise ExcludedByClassification("the note carries an excluded label")
+            raise ExcludedByClassification("note_excluded")
         return decision.label
 
     def _reindex(self, note: Note, label: str | None) -> None:

@@ -29,9 +29,9 @@ class OpenAICompatibleGateway:
     ) -> None:
         parts = urlsplit(base_url)
         if parts.scheme not in {"http", "https"} or not parts.hostname:
-            raise ConfigError(f"gateway {name}: base_url must be an http(s) URL with a host")
+            raise ConfigError("gateway_bad_url", name=name)
         if not model:
-            raise ConfigError(f"gateway {name}: model is required")
+            raise ConfigError("gateway_no_model", name=name)
         self._name = name
         self._host = parts.hostname
         self._model = model
@@ -69,18 +69,18 @@ class OpenAICompatibleGateway:
             response = self._client.post("chat/completions", json=payload)
         except httpx.HTTPError as exc:
             raise ModelUnavailable(
-                f"gateway {self._name}: connection failed ({type(exc).__name__})"
+                "gateway_connection", name=self._name, error=type(exc).__name__
             ) from None
         latency_ms = round((time.perf_counter() - start) * 1000)
         if response.status_code >= 400:
-            raise ModelUnavailable(f"gateway {self._name}: HTTP {response.status_code}")
+            raise ModelUnavailable("gateway_http", name=self._name, status=response.status_code)
         try:
             data = response.json()
             text = data["choices"][0]["message"]["content"]
         except (ValueError, KeyError, IndexError, TypeError):
-            raise ModelUnavailable(f"gateway {self._name}: invalid response") from None
+            raise ModelUnavailable("gateway_bad_response", name=self._name) from None
         if not isinstance(text, str):
-            raise ModelUnavailable(f"gateway {self._name}: invalid response")
+            raise ModelUnavailable("gateway_bad_response", name=self._name)
         return ModelResponse(
             text=text,
             gateway=self._name,

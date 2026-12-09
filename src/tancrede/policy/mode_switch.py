@@ -41,7 +41,7 @@ def resolve_mode(configured: Mode, recorded: Mode | None, confirm: ConfirmMode) 
         return ModeResolution("enclave", (recorded, "enclave"))
     if recorded is None:
         if not confirm(ModePrompt.FIRST_LAUNCH_OPEN):
-            raise ModeViolation("open mode was not acknowledged at first launch")
+            raise ModeViolation("open_not_acknowledged")
         return ModeResolution("open", (None, "open"))
     if confirm(ModePrompt.SWITCH_TO_OPEN):
         return ModeResolution("open", ("enclave", "open"))

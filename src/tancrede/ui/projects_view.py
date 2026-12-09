@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from tancrede.domain.errors import InvalidInput
 from tancrede.domain.projects import TaskStatus
 from tancrede.domain.proposals import NEW_PROJECT, Action, ActionKind
 from tancrede.i18n import t
@@ -139,7 +140,7 @@ class ProjectsView(QWidget):
     def _propose(self, target: str, action: Action) -> None:
         try:
             self._proposals.propose(target, action)
-        except ValueError as exc:
+        except InvalidInput as exc:
             self.message.setText(t("ui.projects.invalid", error=exc))
             return
         self.message.setText(t("ui.projects.proposed"))

@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from tancrede.domain.errors import ExcludedByClassification, StaleVersion
+from tancrede.domain.errors import ExcludedByClassification, InvalidInput, StaleVersion
 from tancrede.domain.notes import Note
 from tancrede.i18n import t
 from tancrede.services.note_service import NoteService
@@ -98,7 +98,7 @@ class NotesView(QWidget):
                 note = self._notes.create(text)
             else:
                 note = self._notes.edit(self._current.id, self._current.version, text)
-        except ValueError:
+        except InvalidInput:
             self.message.setText(t("ui.notes.empty"))
             return
         except StaleVersion:

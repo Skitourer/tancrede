@@ -78,7 +78,7 @@ def test_t_mode_02_runtime_endpoint_change_is_refused() -> None:
 
 def test_t_mode_03_enclave_requires_excluded_labels() -> None:
     settings = Settings(default_gateway="m", gateways={"m": GatewayConfig(type="mock")})
-    with pytest.raises(ModeViolation, match="excluded label"):
+    with pytest.raises(ModeViolation, match="marquage exclu"):
         check_settings(settings)
     check_settings(settings.model_copy(update={"mode": "open"}))
 

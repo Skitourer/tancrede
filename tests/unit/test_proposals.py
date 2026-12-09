@@ -7,7 +7,7 @@ import sqlite3
 
 import pytest
 
-from tancrede.domain.errors import StaleVersion
+from tancrede.domain.errors import InvalidInput, StaleVersion
 from tancrede.domain.projects import TaskStatus
 from tancrede.domain.proposals import NEW_PROJECT, Action, ActionKind, ProposalState
 from tancrede.persistence.project_repository import ProjectRepository
@@ -85,9 +85,9 @@ def test_t_act_01_target_changed_blocks_write_and_creates_new_proposal(
 
 
 def test_target_removed_or_unknown(service: ProposalService) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidInput):
         service.propose("task:99", Action(ActionKind.SET_TASK, {"status": "done"}))
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidInput):
         service.propose("note:1", Action(ActionKind.SET_TASK, {"status": "done"}))
 
 
@@ -104,7 +104,7 @@ def test_target_removed_or_unknown(service: ProposalService) -> None:
 def test_invalid_proposals_are_refused(
     service: ProposalService, target: str, kind: ActionKind, params: dict[str, object]
 ) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidInput):
         service.propose(target, Action(kind, params))
 
 

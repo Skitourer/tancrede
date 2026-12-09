@@ -11,9 +11,10 @@ import logging
 import sqlite3
 from dataclasses import dataclass
 from datetime import date
+from enum import StrEnum
 from typing import Any
 
-from tancrede.domain.errors import StaleVersion
+from tancrede.domain.errors import InvalidInput, StaleVersion
 from tancrede.domain.projects import ProjectStatus, TaskStatus
 from tancrede.domain.proposals import (
     NEW_PROJECT,
@@ -42,24 +43,34 @@ class Confirmation:
 def _title(params: dict[str, Any]) -> str:
     title = str(params.get("title", "")).strip()
     if not title:
-        raise ValueError("a title is required")
+        raise InvalidInput("title_required")
     return title
 
 
 def _due(value: object) -> str | None:
     if value in (None, ""):
         return None
-    return date.fromisoformat(str(value)).isoformat()  # ValueError if not a date
+    try:
+        return date.fromisoformat(str(value)).isoformat()
+    except ValueError:
+        raise InvalidInput("invalid_date", value=value) from None
+
+
+def _status(kind: type[StrEnum], value: object) -> str:
+    try:
+        return kind(value).value
+    except ValueError:
+        raise InvalidInput("invalid_status", value=value) from None
 
 
 def validate(action: Action, target: str) -> Action:
-    """Normalized copy of `action`; raises `ValueError` if it cannot apply to `target`."""
+    """Normalized copy of `action`; raises `InvalidInput` if it cannot apply to `target`."""
     p = action.params
     match action.kind:
         case ActionKind.CREATE_PROJECT if target == NEW_PROJECT:
             return Action(action.kind, {"title": _title(p)})
         case ActionKind.SET_PROJECT_STATUS if target.startswith("project:"):
-            return Action(action.kind, {"status": ProjectStatus(p.get("status")).value})
+            return Action(action.kind, {"status": _status(ProjectStatus, p.get("status"))})
         case ActionKind.ADD_TASK if target.startswith("project:") and target != NEW_PROJECT:
             return Action(action.kind, {"title": _title(p), "due": _due(p.get("due"))})
         case ActionKind.SET_TASK if target.startswith("task:"):
@@ -67,14 +78,14 @@ def validate(action: Action, target: str) -> Action:
             if "title" in p:
                 changes["title"] = _title(p)
             if "status" in p:
-                changes["status"] = TaskStatus(p["status"]).value
+                changes["status"] = _status(TaskStatus, p["status"])
             if "due" in p:
                 changes["due"] = _due(p["due"])
             if not changes:
-                raise ValueError("nothing to change")
+                raise InvalidInput("nothing_to_change")
             return Action(action.kind, changes)
         case _:
-            raise ValueError(f"action {action.kind} cannot target {target}")
+            raise InvalidInput("action_target", action=action.kind, target=target)
 
 
 class ProposalService:
@@ -96,7 +107,7 @@ class ProposalService:
         checked = validate(action, target)
         version = self.target_version(target)
         if version is None:
-            raise ValueError(f"unknown target {target}")
+            raise InvalidInput("unknown_target", target=target)
         return self._proposals.add(target, version, checked)
 
     def reject(self, proposal_id: int) -> Proposal:
@@ -158,11 +169,11 @@ class ProposalService:
     def _pending(self, proposal_id: int) -> Proposal:
         proposal = self._require(proposal_id)
         if proposal.state is not ProposalState.PENDING:
-            raise StaleVersion(f"proposal {proposal_id} is {proposal.state}")
+            raise StaleVersion("proposal_closed", id=proposal_id, state=proposal.state)
         return proposal
 
     def _require(self, proposal_id: int) -> Proposal:
         proposal = self._proposals.get(proposal_id)
         if proposal is None:
-            raise ValueError(f"unknown proposal {proposal_id}")
+            raise InvalidInput("unknown_proposal", id=proposal_id)
         return proposal

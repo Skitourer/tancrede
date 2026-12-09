@@ -32,12 +32,10 @@ class ModeGuard:
             return
         denied = sorted(h for h in gateway.endpoint_hosts if not self.host_allowed(h))
         if denied:
-            raise ModeViolation(
-                f"gateway {gateway.name}: host not allowed in enclave mode ({', '.join(denied)})"
-            )
+            raise ModeViolation("host_not_allowed", name=gateway.name, hosts=", ".join(denied))
 
 
 def check_settings(settings: Settings) -> None:
     """T-MODE-03: the classification filter is mandatory in enclave mode."""
     if settings.mode == "enclave" and not settings.classification.excluded_labels:
-        raise ModeViolation("enclave mode requires at least one excluded label")
+        raise ModeViolation("enclave_needs_label")

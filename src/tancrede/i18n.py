@@ -25,6 +25,10 @@ def _strings(locale: str) -> dict[str, str]:
     return flat
 
 
+def has_key(key: str, locale: str = "fr") -> bool:
+    return key in _strings(locale)
+
+
 def t(key: str, locale: str = "fr", **kwargs: object) -> str:
     template = _strings(locale).get(key, key)
     return template.format(**kwargs) if kwargs else template
