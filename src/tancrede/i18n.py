@@ -1,11 +1,45 @@
-"""UI strings (French, SPEC §7)."""
+"""UI strings: French and English locale files, one current language (SPEC §7)."""
 
 from __future__ import annotations
 
+import locale
+import os
 import tomllib
+from collections.abc import Mapping
 from functools import cache
 from importlib.resources import files
 from typing import cast
+
+LOCALES = ("fr", "en")
+DEFAULT_LOCALE = "fr"
+_current = DEFAULT_LOCALE
+
+
+def set_locale(code: str) -> None:
+    """Language of every later `t()` call; unknown codes are refused."""
+    global _current
+    if code not in LOCALES:
+        raise ValueError(f"unknown locale: {code}")
+    _current = code
+
+
+def current_locale() -> str:
+    return _current
+
+
+def system_locale(environ: Mapping[str, str] = os.environ) -> str:
+    """The system language name, e.g. "fr_FR" (Linux) or "French_France" (Windows)."""
+    for variable in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        if environ.get(variable):
+            return environ[variable]
+    return locale.getlocale()[0] or ""
+
+
+def choose_locale(setting: str, system: str) -> str:
+    """`fr` or `en` as set; `auto`: French for a French system, English otherwise."""
+    if setting in LOCALES:
+        return setting
+    return "fr" if system.lower().startswith(("fr", "french")) else "en"
 
 
 @cache
@@ -25,12 +59,12 @@ def _strings(locale: str) -> dict[str, str]:
     return flat
 
 
-def has_key(key: str, locale: str = "fr") -> bool:
-    return key in _strings(locale)
+def has_key(key: str, locale: str | None = None) -> bool:
+    return key in _strings(locale or _current)
 
 
-def t(key: str, locale: str = "fr", **kwargs: object) -> str:
-    template = _strings(locale).get(key, key)
+def t(key: str, locale: str | None = None, **kwargs: object) -> str:
+    template = _strings(locale or _current).get(key, key)
     return template.format(**kwargs) if kwargs else template
 
 

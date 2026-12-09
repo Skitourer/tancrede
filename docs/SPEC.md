@@ -1,4 +1,4 @@
-# Tancrède — SPEC V1.44
+# Tancrède — SPEC V1.45
 
 Single development reference for the public repository; overrides any other document. Project name: Tancrède (display), `tancrede` (repo, PyPI package, import name). License: MIT. This repo must never contain organization-specific content (employer names, internal AI service names, internal marking labels, internal hosts).
 
@@ -28,7 +28,7 @@ MVP:
 16. Personality (§15): versioned `PersonalityProfile` of 12 bounded dimensions turned into prompt instructions by code; changed by chat command or confirmed card.
 17. Task store (§16): tasks kept in Tancrède's database, or in the person's TAME task list (`tk`) when configured; same cards, same confirmation.
 
-Out of MVP, do not build unless asked: per-task routing to several providers, English UI (`locales/en.toml`), Outlook connector (read), calendar-aware planning, assisted archiving, Markdown/JSON export, dictation and screenshots, quick palette, drag-and-drop, natural-language settings, active-context indicator, macOS support; then V2 (handwriting, semantic search, multi-device…).
+Out of MVP, do not build unless asked: per-task routing to several providers, Outlook connector (read), calendar-aware planning, assisted archiving, Markdown/JSON export, dictation and screenshots, quick palette, drag-and-drop, natural-language settings, active-context indicator, macOS support; then V2 (handwriting, semantic search, multi-device…).
 
 Permanent prohibitions: processing content carrying an excluded label (§5); in `enclave`, any network call outside allowed endpoints (§4); sending email or invitations, deleting a mail item; exposing real data to the coding assistant (§11).
 
@@ -122,7 +122,7 @@ tancrede/ pyproject.toml uv.lock .pre-commit-config.yaml .gitignore LICENSE READ
 - Python 3.13, PySide6 6.12 LTS, SQLite + FTS5, Pydantic v2 at boundaries, frozen dataclasses for the domain; `httpx` for `OpenAICompatibleGateway`.
 - uv, Ruff (format + lint, line 100), pyright strict, pytest, headless `pytest-qt`; pre-commit: Ruff, pyright, gitleaks. CI adds gitleaks on full history, `pip-audit`, CodeQL; Dependabot weekly.
 - Careful tests on `policy/`, modes and profiles; elsewhere useful tests; coverage floor 80 % in CI.
-- Code, identifiers, comments, commits, README in English; UI strings in French in `locales/fr.toml`.
+- Code, identifiers, comments, commits, README in English; UI strings in `locales/fr.toml` and `locales/en.toml` (same keys); language from `language` in `config.toml` (`auto` = system: French, otherwise English), overridden by Settings → Language.
 - GitHub Flow and Conventional Commits as in `AGENTS.md`; branches `<type>/<wave>-<topic>`. Public GitHub repo, MIT `LICENSE` from the first commit.
 - Forbidden: `eval`/`exec`, `pickle` on external data, `subprocess(shell=True)`.
 - Services off the UI thread via `QThreadPool`, cancellation by token.

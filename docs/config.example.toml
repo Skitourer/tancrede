@@ -17,6 +17,9 @@ excluded_paths = []
 default_gateway = "local"
 eval_journal = false
 
+# Interface language: "auto" (system language: French, otherwise English), "fr" or "en".
+language = "auto"
+
 # Optional per-task routing (answer, summarize, extract, classify_topic, tag).
 [routing]
 # tag = "local"

@@ -5,9 +5,16 @@ Windows and Linux. You talk to it in one chat window; it answers from your own d
 with checked sources, keeps an eye on your workload, and proposes changes you confirm.
 
 > **Status: preview (0.1.0.dev2).** Usable day to day for testing; the companion features
-> (W3d) and the standalone builds (W4) are still to come. Interface in French.
+> (W3d) and the standalone builds (W4) are still to come. Interface in French and English.
 
 ![Tancrède chat window: a structured answer and a proposal card with Confirm and Reject](https://raw.githubusercontent.com/Skitourer/tancrede/main/docs/images/chat-light.png)
+
+<details>
+<summary>The same window in English</summary>
+
+![Tancrède chat window in English: an answer about the Orion project and a task proposal card](https://raw.githubusercontent.com/Skitourer/tancrede/main/docs/images/chat-en.png)
+
+</details>
 
 ## Highlights
 
@@ -42,6 +49,10 @@ validates it on close. HTTPS certificates are checked against the system trust s
 company certificate authority trusted by your browser is trusted too. The commented template
 is [`docs/config.example.toml`](docs/config.example.toml). Data lives in your user data
 directory (`%LOCALAPPDATA%\Tancrede` on Windows, `~/.local/share/Tancrede` on Linux).
+
+The interface follows the system language (French, otherwise English). To choose it, set
+`language = "fr"` or `"en"` in `config.toml`, or use Settings → Language in the app (applied
+at the next start).
 
 ## Using the chat
 

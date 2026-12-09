@@ -65,6 +65,7 @@ class Settings(_Strict):
     classification: ClassificationConfig = Field(default_factory=ClassificationConfig)
     eval_journal: bool = False
     tasks: TasksConfig = Field(default_factory=TasksConfig)
+    language: Literal["auto", "fr", "en"] = "auto"  # "auto": the system language
 
     @model_validator(mode="after")
     def _check_references(self) -> Settings:

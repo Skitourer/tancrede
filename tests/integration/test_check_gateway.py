@@ -33,6 +33,7 @@ def _clean_env(tmp_path: Path) -> dict[str, str]:
     keep = ("PATH", "SYSTEMROOT", "HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "PYTHONPATH")
     env = {k: v for k, v in os.environ.items() if k in keep}
     env["TANCREDE_HOME"] = str(tmp_path / "Tancrede")
+    env["LANG"] = "fr_FR.UTF-8"  # the interface follows the system language
     return env
 
 

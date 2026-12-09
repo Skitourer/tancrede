@@ -1,0 +1,582 @@
+[meta]
+language = "English"
+
+[cli]
+description = "Tancrède — desktop assistant for notes, projects and cognitive load."
+profile_help = "Run profile: dev (fictitious corpus) or real (your data). Default: dev in a copy of the source repository, real in an installation."
+config_help = "Configuration file (dev profile only)."
+check_help = "Check that a model gateway answers (fictitious prompt)."
+gateway_help = "Name of the gateway to test (default: all)."
+version_help = "Show the version."
+index_help = "Index the allowed folders (read-only)."
+search_help = "Search the index (no model)."
+query_help = "Words to search for."
+ask_help = "Ask a question: sourced answer, contradictions reported."
+question_help = "The question."
+ui_help = "Open the desktop app."
+config_cmd_help = "Create, check or show the configuration."
+config_init_help = "Create config.toml through questions, then test the connection to the model."
+config_force_help = "Replace an existing config.toml (the old one is kept as .bak)."
+config_check_help = "Validate the configuration and test the connection to the model."
+config_show_help = "Show the effective configuration (API keys masked)."
+config_path_help = "Show the paths of the configuration, the database and the logs."
+config_edit_help = "Open config.toml in the editor, then validate it."
+
+[check]
+prompt = "Reply with the single word: pong."
+header = "Profile {profile}, mode {mode} — testing {count} gateway(s)."
+ok = "Gateway {name} ({hosts}): OK in {ms} ms — model {model}, reply: “{reply}”"
+failed = "Gateway {name} ({hosts}): unavailable — {error}"
+unknown = "Unknown gateway: {name}"
+no_hosts = "local"
+
+[error]
+startup = "Startup refused: {message}"
+config_only_dev = "The --config option is only allowed with the dev profile."
+bad_profile = "Unknown profile: {value} (expected: dev or real)."
+
+[errors]
+personality_value = "impossible value for the {dimension} dimension: {value}."
+# Profiles (SPEC §11)
+dev_needs_checkout = "the dev profile only works from a copy of the source repository. For your data, use the real profile (--profile real)."
+dev_folders_outside = "the dev profile refuses folders outside the repository ({count} found)."
+dev_mock_only = "the dev profile only accepts fictitious gateways (refused: {names})."
+dev_tame_home = "the dev profile only uses TAME with a tame_home folder in the repository or a temporary folder, never your real list."
+tame_missing = "TAME command not found: “{command}”. Install TAME or fix tasks.tame_command in the configuration."
+tame_failed = "TAME refused the “{action}” command (code {exit_code}). Nothing was changed in Tancrède."
+tame_timeout = "TAME does not answer (“{action}” command)."
+tame_unreadable = "the TAME list could not be read (invalid export)."
+tame_cannot_reopen = "TAME cannot reopen a completed task: create it again instead."
+tame_invalid_project = "project name not possible in TAME: “{project}”."
+tame_task_not_found = "the created task was not found in TAME."
+real_in_coding_terminal = "the real profile does not start from a VS Code or Claude Code terminal (detected: {markers}). Open an ordinary terminal."
+real_data_in_repo = "the data of the real profile must not be inside the repository."
+# Configuration
+config_only_dev = "an explicit configuration file is only allowed with the dev profile."
+config_missing = "configuration file not found: {path}. Create it with “tancrede config init” or from the template https://github.com/Skitourer/tancrede/blob/main/docs/config.example.toml"
+config_exists = "{path} already exists. Change it with “tancrede config edit” or replace it with “tancrede config init --force”."
+config_init_needs_terminal = "“tancrede config init” asks questions: run it in an interactive terminal."
+config_init_real_only = "“tancrede config init” creates the configuration of the real profile (the dev profile uses dev.toml or its fictitious configuration)."
+config_bad_toml = "the configuration file is not valid TOML: {path} ({details})"
+config_invalid = "invalid configuration ({details})"
+default_required = "default_gateway is required as soon as a gateway is declared."
+default_undeclared = "the default gateway “{name}” is not declared."
+routing_undeclared = "the routing of “{kind}” targets an undeclared gateway: “{name}”."
+unknown_gateway = "unknown gateway: “{name}”."
+gateway_incomplete = "gateway {name}: base_url and model are required."
+gateway_bad_url = "gateway {name}: base_url must be an http(s) URL with a host."
+gateway_no_model = "gateway {name}: model is required."
+plugin_missing = "gateway {name}: no plugin named “{type}” is available."
+plugin_invalid = "gateway {name}: the “{type}” plugin returned an invalid gateway."
+# Modes (SPEC §4)
+open_not_acknowledged = "open mode was not confirmed at first launch."
+host_not_allowed = "gateway {name}: host not allowed in enclave mode ({hosts})."
+enclave_needs_label = "enclave mode requires at least one excluded label (classification.excluded_labels)."
+# Models
+no_gateway = "no gateway available."
+gateway_unavailable = "gateway {name}: unavailable."
+gateway_connection = "gateway {name}: cannot connect ({error})."
+gateway_certificate = "gateway {name}: HTTPS certificate not recognised. Its certificate authority must be in the system store, or given by ca_bundle in the configuration."
+ca_bundle_missing = "certificate authority file not found: {path}"
+ca_bundle_invalid = "unreadable certificate authority file (PEM expected): {path}"
+gateway_http = "gateway {name}: HTTP error {status}."
+gateway_bad_response = "gateway {name}: invalid response."
+# Sources, notes, projects, proposals
+outside_allowed = "path outside the allowed folders."
+note_empty = "a note cannot be empty."
+note_excluded = "the note carries an excluded label."
+note_changed = "note {id} was changed in the meantime."
+note_missing = "note {id} does not exist."
+target_changed = "target {target} changed or no longer exists."
+task_fields = "unsupported task fields: {fields}."
+title_required = "a title is required."
+invalid_date = "invalid date: “{value}” (expected format: YYYY-MM-DD)."
+invalid_status = "invalid status: “{value}”."
+nothing_to_change = "nothing to change."
+action_target = "the {action} action cannot target {target}."
+unknown_target = "unknown target: {target}."
+unknown_proposal = "unknown proposal: {id}."
+proposal_closed = "proposal {id} is already {state}."
+
+[index]
+report = "Profile {profile} — indexed: {indexed}, unchanged: {unchanged}, excluded by label: {excluded}, unreadable: {non_extractable}, removed: {removed}."
+
+[search]
+none = "No results."
+hit = "{path} ({locator}, version {version})"
+
+[ask]
+no_evidence = "No source found: no answer (nothing is made up)."
+degraded = "Degraded mode: no model available. Here are the sources found."
+unsupported = "Warning: partial answer, no verifiable citation."
+removed = "Made-up citations removed: {ids}"
+contradiction = "Contradiction ({subject}):"
+claim = "  - {date} [{id}]"
+sources = "Sources:"
+source = "[{id}] {path} ({locator}, version {version})"
+
+[mode]
+first_launch_open = "Open mode: no confidentiality guarantee. Your questions, excerpts of your documents, your notes and your tasks may leave this machine towards:\n{destinations}"
+switch_to_open = "The configuration asks to switch from enclave mode to open mode. The confidentiality guardrails will be lifted and your data may leave this machine towards:\n{destinations}"
+confirm_question = "Confirm? Type “yes” to accept: "
+non_interactive = "No confirmation possible here: refused."
+title = "Mode confirmation"
+stays_enclave = "Switch to open mode refused: Tancrède stays in enclave mode."
+indicator_enclave = "Enclave mode — guardrails active"
+indicator_open = "Open mode"
+details_open = "Open mode: your messages leave this machine\nYour questions, excerpts of your documents, your notes and your tasks are sent to:\n{destinations}\nContent carrying an excluded label is never sent."
+details_enclave = "Enclave mode: nothing leaves this machine\nThe confidentiality guardrails are active."
+destination = "• model “{model}” at {address}"
+no_destination = "no model configured"
+server_model = "server's default model"
+mock_address = "simulated model, on this machine"
+plugin_address = "“{type}” gateway"
+indicator_overridden = "Enclave mode (switch to open mode not confirmed)"
+no_model = "No model available: degraded mode"
+
+[ui]
+title = "Tancrède"
+date_format = "%Y-%m-%d"
+nav_conversation = "Chat"
+nav_notes = "Notes"
+nav_projects = "Projects"
+nav_proposals = "Proposals"
+error_title = "Tancrède"
+
+[ui.conversation]
+send = "Send"
+cancel = "Cancel"
+cancelled = "Question cancelled."
+no_evidence = "I found nothing in your notes and documents, and no model is available for a general answer."
+general = "General answer, without source: nothing relevant in your notes and documents."
+degraded = "Degraded mode: no model available. Here are the sources found."
+unsupported = "Partial answer: no verifiable citation."
+removed = "Made-up citations removed: {ids}"
+contradictions = "Contradictions"
+contradiction = "{subject}:"
+sources = "Sources"
+source = "{path} ({locator}, version {version})"
+
+[ui.notes]
+search = "Search the notes (no model)…"
+new = "New note"
+save = "Save"
+history = "Versions"
+version = "Version {version} — {date}"
+saved = "Note saved (version {version})."
+empty = "A note cannot be empty."
+stale = "The note changed in the meantime: reload it before saving."
+excluded = "This note carries an excluded label: it is not saved."
+read_only = "Older version (read-only). Select the latest version to edit."
+
+[ui.projects]
+new_project = "New project…"
+add_task = "Add a task…"
+task_status = "Task status…"
+task_due = "Due date…"
+project_title = "Project title:"
+task_title = "Task title:"
+due_prompt = "Due date (YYYY-MM-DD, empty for none):"
+status_prompt = "New status:"
+columns = "Task|Status|Due|Version"
+proposed = "Proposal created: confirm it in “Proposals”."
+invalid = "Invalid proposal: {error}"
+select_project = "Select a project first."
+select_task = "Select a task first."
+
+[ui.proposals]
+confirm = "Confirm"
+reject = "Reject"
+none = "No pending proposal."
+applied = "Proposal applied."
+stale = "The target changed since the proposal: nothing was written. A new proposal awaits your confirmation."
+gone = "The target no longer exists: nothing was written."
+create_project = "Create the project “{title}”"
+set_project_status = "Project “{project}”: status → {status}"
+add_task = "Project “{project}”: add the task “{title}”{due}"
+set_task = "Task “{task}”: {changes}"
+due_suffix = " (due {due})"
+change = "{field} → {value}"
+version = " — version {version}"
+new_project = "{title} (new project)"
+
+[status]
+active = "active"
+paused = "paused"
+done = "done"
+todo = "to do"
+in_progress = "in progress"
+none = "none"
+
+[field]
+title = "title"
+status = "status"
+due = "due date"
+
+
+[assistant]
+greeting = "Hello! I can give you today's overview, write down an idea, add a task or search your notes and documents. What can I do for you?"
+thanks = "My pleasure! Let me know if you need anything else."
+help = """Here is what I can do:
+• “What do I do today?”: today's overview, priorities and overload alert.
+• “Note: …” or “Remember that …”: I save a note.
+• “Add a task … to project … for Friday” or “Create a project …”: I prepare a proposal for you to confirm.
+• “Brain dump: …” (or a bulleted list): I turn your ideas into tasks to confirm.
+• Any other question: I search your notes and documents and cite my sources; otherwise I give a general answer and say so.
+Enter sends the message, Shift+Enter starts a new line, Escape cancels."""
+refused = "This message carries an excluded label: I did not store it, search it or send it to a model."
+note_empty = "The note is empty: nothing was saved."
+nothing_to_propose = "I could not prepare a proposal: give the title (and the project if needed)."
+dump_no_model = "I need a model to sort a brain dump, and none is available. Add your tasks one by one: “Add a task …”."
+dump_nothing = "I found no task in this text."
+inbox_project = "Inbox"
+
+[agent]
+fallback = "Simple mode (no model able to converse): I only recognise a few phrases. Type /help for the commands."
+model_failed = "The model did not answer: simple mode for this message."
+empty = "I have no answer to suggest. Could you rephrase?"
+removed = "Unverifiable citations removed: {ids}"
+sources = "Sources consulted"
+legacy_summary = "(answer in simple mode)"
+cards_suffix = " [{count} card(s) proposed]"
+
+[agent.card]
+note = "Save the note: “{text}”"
+personality = "Personality: {dimension} → {value}"
+forget = "Forget this conversation: all its messages will be deleted from the database."
+note_saved = "Note saved."
+
+[tasks]
+failed = "Nothing was applied: {message}"
+
+[commands]
+help = """## Direct commands (without the model)
+• `/style`: show Tancrède's personality
+• `/style <dimension> <value>`: change one dimension, e.g. `/style humour 2`, `/style concision brief`, `/style warmth warm`
+• `/style preset <discreet | balanced | coach | companion>`: apply a preset
+• `/style neutral`, `/style default`: back to the neutral profile or to the default values
+• `/style off`, `/style on`: turn the style off or on (the guardrails stay active)
+• `/style undo`, `/style history`: back to the previous version, see the latest versions
+• `/clear`: clear the screen; the conversation goes on and I remember it
+• `/new`: start a new conversation (I start from scratch, the previous one stays stored)
+• `/forget`: delete the current conversation (after confirmation)
+Type `/` in the input box to see the commands: ↑ ↓ to choose, Tab or Enter to complete.
+You can also simply ask: “be more brief”, “be more formal”… I will propose the change."""
+show = "Current personality (change it with /style <dimension> <value>):"
+saved = "Noted, new personality saved:"
+enabled = "Style on:"
+disabled = "Style off: I keep a neutral tone (the guardrails stay active)."
+nothing_to_undo = "There is no previous version."
+history = "Latest versions of the personality:"
+history_item = "{date} — {source}"
+cleared = "Screen cleared. The conversation goes on and I remember it; `/new` to start from scratch, `/forget` to delete it."
+new_conversation = "New conversation: the previous one stays stored, but is not used here."
+forget_card = "Do you really want to forget this conversation?"
+forgotten = "Conversation forgotten: its messages are deleted."
+unknown = "Unknown command: /{word}. Type /help."
+bad_dimension = "Unknown dimension: “{word}”. Type /style to see the list."
+bad_value = "Impossible value for {dimension}. Possible values: {values}."
+bad_preset = "Unknown preset. Possible presets: {names}."
+off_state = "Style off"
+
+[commands.suggest]
+help = "see every command"
+clear = "clear the screen, the conversation goes on"
+new = "start a new conversation"
+forget = "delete the current conversation (after confirmation)"
+personality = "show Tancrède's personality"
+personality_preset = "apply a preset"
+personality_neutral = "back to the neutral profile"
+personality_default = "back to the default values"
+personality_off = "turn the style off (the guardrails stay active)"
+personality_on = "turn the style on again"
+personality_undo = "back to the previous version"
+personality_history = "see the latest versions"
+apply_preset = "apply this preset"
+set_dimension = "set: {dimension}"
+
+[commands.names]
+help = "help aide ?"
+personality = "style perso personality personnalite"
+new = "new nouvelle nouveau"
+clear = "clear effacer cls"
+forget = "forget oublier"
+
+[commands.sources]
+command = "command"
+card = "confirmed card"
+reset = "reset"
+undo = "undo"
+
+[personality.words]
+neutral = "neutral neutre"
+default = "default defaut"
+on = "on yes enable"
+off = "off no disable"
+undo = "undo annuler previous"
+history = "history historique"
+preset = "preset profil"
+
+[personality.preset]
+discreet = "discreet"
+balanced = "balanced"
+coach = "coach"
+companion = "companion"
+
+[personality]
+humour_scale = "from 0 (none) to 5 (very marked)"
+
+[personality.dimension]
+formality = "Formality"
+warmth = "Warmth"
+concision = "Concision"
+frankness = "Frankness"
+humour = "Humour"
+initiative = "Initiative"
+technical_depth = "Technical depth"
+structure = "Structure"
+teaching = "Teaching"
+register = "Register"
+address = "Tu/vous"
+follow_ups = "Follow-ups"
+
+[personality.aliases]
+formality = "formality formal"
+warmth = "warmth"
+concision = "concision length"
+frankness = "frankness"
+humour = "humour humor"
+initiative = "initiative"
+technical_depth = "technical depth"
+structure = "structure"
+teaching = "teaching explanations"
+register = "register vocabulary"
+address = "address tutoiement tu vous"
+follow_ups = "follow-ups followups reminders"
+
+[personality.level.formality]
+familiar = "familiar"
+natural = "natural professional"
+formal = "formal"
+
+[personality.level.warmth]
+reserved = "reserved"
+cordial = "cordial"
+warm = "warm"
+
+[personality.level.concision]
+brief = "brief"
+balanced = "balanced"
+detailed = "detailed"
+
+[personality.level.frankness]
+diplomatic = "diplomatic"
+direct = "direct and constructive"
+very_direct = "very direct"
+
+[personality.level.initiative]
+on_request = "on request"
+suggestions = "relevant suggestions"
+proactive = "proactive"
+
+[personality.level.technical_depth]
+summary = "summary"
+adapted = "adapted technical level"
+expert = "detailed expertise"
+
+[personality.level.structure]
+narrative = "narrative"
+light = "lightly structured"
+structured = "highly structured"
+
+[personality.level.teaching]
+minimal = "minimal"
+when_needed = "when needed"
+explanatory = "explanatory"
+
+[personality.level.register]
+everyday = "everyday"
+professional = "professional"
+specialised = "specialised"
+
+[personality.level.address]
+tu = "tu"
+vous = "vous"
+context = "depending on context"
+
+[personality.level.follow_ups]
+on_request = "on request"
+discreet = "discreet"
+proactive = "proactive"
+
+[ui.menu]
+views = "View"
+settings = "Settings"
+appearance = "Appearance…"
+language = "Language"
+conversation = "Conversation"
+new_conversation = "New conversation"
+forget_conversation = "Forget this conversation…"
+terminal = "Terminal style"
+timestamps = "Show message times"
+clear_screen = "Clear the screen"
+commands = "Available commands"
+
+[ui.language]
+auto = "Automatic (system language)"
+fr = "Français"
+en = "English"
+restart = "The new language will be used at the next start of Tancrède."
+
+[ui.chat]
+trimmed = "Older messages hidden to keep the window light: they stay stored."
+terminal_user = "you ›"
+terminal_assistant = "tancrède ›"
+placeholder = "Write to Tancrède… (/ for commands, Enter to send, Shift+Enter for a new line)"
+welcome = "Hello, I am Tancrède. Here is your daily overview."
+thinking = "Thinking… (Escape to cancel)"
+failed = "An error occurred ({error}): nothing was changed."
+note_saved = "Note no. {id} saved. You will find it in View → Notes."
+proposals = "Here are {count} proposal(s): nothing is written until you confirm."
+applied = "Applied."
+rejected = "Rejected: nothing was written."
+restored = "Continuing our last conversation (/new to start from scratch):"
+stale = "The target changed in the meantime: nothing was written. New proposal below."
+
+[ui.brief]
+title = "Daily overview — {day}"
+empty = "No open task. Tell me for example “Add a task …” or “Brain dump: …”."
+counts = "{open} open task(s): {overdue} overdue, {today} for today, {soon} within 7 days."
+overloaded = "Watch out, heavy load: handle the overdue tasks first, and see what can be postponed or delegated."
+priorities = "By order of priority:"
+item = "{title} — {project} ({urgency}{due})"
+due = ", due {day}"
+urgency_overdue = "overdue"
+urgency_today = "today"
+urgency_in_progress = "in progress"
+urgency_soon = "soon"
+urgency_later = "later"
+pending = "{count} proposal(s) await your decision (View → Proposals)."
+advice = "Advice (model):"
+
+[ui.appearance]
+title = "Appearance"
+preset = "Theme"
+custom = "Custom"
+preset_light = "Soft sage (light)"
+preset_dark = "Sage night (dark)"
+preset_linen = "Linen and terracotta"
+preset_sepia = "Sepia"
+preset_blue = "Blue (former theme)"
+font = "Font"
+size = "Size"
+background = "Background"
+surface = "Input areas"
+text = "Text"
+user_bubble = "Your messages"
+assistant_bubble = "Tancrède's messages"
+accent = "Accent colour"
+outline = "Soft outlines"
+
+[config]
+cancelled = "Cancelled: nothing was written."
+error = "Configuration: {message}"
+yes = "yes"
+
+[config.check]
+valid = "Valid configuration: {path}"
+missing_folder = "Warning: allowed folder not found: {path}"
+
+[config.path]
+config = "Configuration: {path} ({state})"
+database = "Database: {path} ({state})"
+logs = "Logs: {path} ({state})"
+exists = "present"
+absent = "absent"
+
+[config.show]
+file = "Profile {profile} — file {path}"
+mode = "Configured mode: {mode} — last confirmed mode: {recorded}"
+folders = "Allowed folders: {folders}"
+excluded_paths = "Excluded paths: {paths}"
+default_gateway = "Default gateway: {name}"
+gateway = "Gateway {name}: type {type}, address {url}, model {model}, API key {secret}"
+ca_bundle = "Gateway {name}: extra certificate authority {path}"
+key_set = "set (masked)"
+key_unset = "none"
+routing = "Routing: {routing}"
+hosts = "Hosts allowed in enclave mode: {hosts}"
+plugins = "Plugins allowed in enclave mode: {plugins}"
+excluded = "Excluded labels: {labels}"
+included = "Included labels: {labels}"
+journal = "Evaluation journal: {state}"
+language = "Language: {language}"
+on = "on"
+off = "off"
+none = "none"
+
+[config.edit]
+no_editor = "No editor found: set EDITOR or open {path} yourself, then run “tancrede config check”."
+
+[config.init]
+intro = "Creating {path}. Press Enter to keep the value suggested in brackets, Ctrl+C to cancel."
+mode = "Mode: enclave (guardrails active, recommended) or open"
+use_tame = "TAME is installed ({path}). Keep tasks and projects in your TAME list rather than in Tancrède? Type “yes”"
+confirm_open = "Confirm open mode towards this model? Type “yes” (otherwise: enclave mode)"
+open_later = "Open mode: you will confirm it after choosing the server and the model, seeing where your data will go."
+folders = "Folders Tancrède may read (read-only), one per line."
+folder = "Folder (Enter to finish)"
+folder_missing = "Folder not found: {path}"
+no_folder = "No folder: only the notes will be searchable. Add some later with “tancrede config edit”."
+endpoint_intro = "OpenAI-compatible model server (Ollama, LM Studio, llama.cpp, vLLM…)."
+endpoint = "Server address"
+bad_url = "Invalid address: expected http(s)://host[:port]/path."
+allow_host = "{host} is not on this machine: questions and excerpts will be sent there. Allow it in enclave mode? Type “yes”"
+api_key = "API key (Enter if none; it will be written in config.toml)"
+probe_failed = "Model list unavailable: {error}"
+retry_endpoint = "Enter another address? (yes or no)"
+broad_folder = "{path} is a very broad folder (whole home folder or root): everything in it could be read and sent to the model. Keep it anyway? Type “yes”"
+open_without_label = "Open mode without excluded label: no content will be filtered before being sent to the model. Continue this way? Type “yes”"
+models_found = "{count} model(s) available:"
+model = "Model (number or name)"
+model_required = "Give a model."
+labels_intro = "Labels to exclude: content carrying one of these texts is never indexed nor sent to a model."
+labels = "Labels, separated by commas"
+labels_required = "Enclave mode requires at least one excluded label."
+backup = "Previous configuration kept: {path}"
+written = "Configuration written: {path}. Testing the connection to the model:"
+
+[config.file]
+header = "Tancrède — configuration of the real profile, created by “tancrede config init”. Commented template: docs/config.example.toml in the repository."
+mode = "“enclave”: guardrails enforced by the code. “open”: no restriction."
+folders = "Folders read in read-only mode."
+api_key = "Keep this file private."
+hosts = "Hosts reachable in enclave mode besides this machine."
+tasks = "Tasks and projects read and changed in your TAME list (tk command)."
+language = "Interface language: “auto” (system language), “fr” or “en”."
+
+# Messages of Python's argparse, by their English message id (gettext style).
+[argparse]
+"usage: " = "usage: "
+"options" = "options"
+"positional arguments" = "positional arguments"
+"subcommands" = "subcommands"
+"%(heading)s:" = "%(heading)s:"
+"show this help message and exit" = "show this help message and exit"
+"show program's version number and exit" = "show program's version number and exit"
+" (default: %(default)s)" = " (default: %(default)s)"
+"%(prog)s: error: %(message)s\n" = "%(prog)s: error: %(message)s\n"
+"%(prog)s: warning: %(message)s\n" = "%(prog)s: warning: %(message)s\n"
+"the following arguments are required: %s" = "the following arguments are required: %s"
+"one of the arguments %s is required" = "one of the arguments %s is required"
+"unrecognized arguments: %s" = "unrecognized arguments: %s"
+"invalid choice: %(value)r (choose from %(choices)s)" = "invalid choice: %(value)r (choose from %(choices)s)"
+"invalid %(type)s value: %(value)r" = "invalid %(type)s value: %(value)r"
+"argument %(argument_name)s: %(message)s" = "argument %(argument_name)s: %(message)s"
+"expected one argument" = "expected one argument"
+"expected at least one argument" = "expected at least one argument"
+"expected at most one argument" = "expected at most one argument"
+"ambiguous option: %(option)s could match %(matches)s" = "ambiguous option: %(option)s could match %(matches)s"
+"not allowed with argument %s" = "not allowed with argument %s"
+"ignored explicit argument %r" = "ignored explicit argument %r"
+"can't open '%(filename)s': %(error)s" = "can't open '%(filename)s': %(error)s"

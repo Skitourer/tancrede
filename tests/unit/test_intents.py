@@ -116,3 +116,14 @@ def test_task_command(message: str, title: str, project: str | None, due: date |
 def test_project_command() -> None:
     intent = detect_intent("Crée un projet « Helios »", TODAY)
     assert (intent.kind, intent.text) == (IntentKind.PROJECT, "Helios")
+
+
+def test_english_task_with_project_and_for_date() -> None:
+    intent = detect_intent("Add a task proofread the minutes to project Orion for Friday", TODAY)
+    assert (intent.text, intent.project, intent.due) == (
+        "proofread the minutes",
+        "Orion",
+        date(2027, 3, 12),
+    )
+    flowers = detect_intent("Add a task buy flowers for mum", TODAY)
+    assert (flowers.text, flowers.due) == ("buy flowers for mum", None)  # not a date: kept

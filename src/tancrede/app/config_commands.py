@@ -220,6 +220,7 @@ def _show(
     say(t("config.show.included", labels=_names([r.name for r in classification.included_labels])))
     journal = t("config.show.on") if settings.eval_journal else t("config.show.off")
     say(t("config.show.journal", state=journal))
+    say(t("config.show.language", language=settings.language))
     return 0
 
 
@@ -387,7 +388,7 @@ def _ask_server(
             return base_url, hosts, api_key, lister(base_url, api_key)
         except ModelUnavailable as exc:
             console.say(t("config.init.probe_failed", error=exc))
-        if console.ask(t("config.init.retry_endpoint"), "oui").lower() not in YES_ANSWERS:
+        if console.ask(t("config.init.retry_endpoint"), t("config.yes")).lower() not in YES_ANSWERS:
             return base_url, hosts, api_key, []
 
 

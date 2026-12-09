@@ -20,6 +20,7 @@ from tancrede.domain.notes import Note
 from tancrede.domain.proposals import NEW_PROJECT, Action, ActionKind, Proposal
 from tancrede.domain.task_kind import TaskKind
 from tancrede.domain.workload import Workload
+from tancrede.i18n import t
 from tancrede.models import ModelRequest, ModelResponse, ModelRouter
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.services import brain_dump
@@ -37,7 +38,7 @@ ADVICE_MAX_TOKENS = 250
 ADVICE_SYSTEM_PROMPT = """You help a person reduce their mental load.
 You get their open tasks, already sorted by priority by the application.
 Give two or three short, kind sentences of advice: what to start with and what can wait.
-Use only the tasks given; never add facts, dates or tasks. Answer in French."""
+Use only the tasks given; never add facts, dates or tasks. Answer in {language}."""
 
 
 class ReplyKind(StrEnum):
@@ -195,7 +196,7 @@ class AssistantService:
         request = ModelRequest(
             task_kind=TaskKind.SUMMARIZE,
             prompt=f"Today: {workload.today.isoformat()}\nTasks:\n" + "\n".join(safe),
-            system=ADVICE_SYSTEM_PROMPT,
+            system=ADVICE_SYSTEM_PROMPT.format(language=t("meta.language")),
             max_tokens=ADVICE_MAX_TOKENS,
         )
         return TurnPlan(text, intent, request=request, workload=workload)

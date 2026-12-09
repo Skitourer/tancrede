@@ -8,7 +8,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from tancrede import __version__
+from tancrede import __version__, i18n
 from tancrede.app.bootstrap import AppContext, bootstrap
 from tancrede.app.config_commands import YES_ANSWERS, TerminalConsole, add_config_parser, run_config
 from tancrede.app.gateway_check import check_gateways
@@ -125,6 +125,9 @@ def confirm_in_terminal(prompt: ModePrompt, destinations: str) -> bool:
 
 def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = None) -> int:
     environ = os.environ if environ is None else environ
+    i18n.set_locale(
+        i18n.choose_locale("auto", i18n.system_locale(environ))
+    )  # until the settings are read
     args = build_parser().parse_args(argv)
     raw_profile = args.profile or default_profile(environ, repo_root())
     try:
