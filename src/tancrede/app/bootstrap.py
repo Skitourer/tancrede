@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from tancrede.adapters.sources import LocalFolderRepository
+from tancrede.adapters.tame import TameCli, TameTaskStore
 from tancrede.app.destinations import (
     ConfirmOpen,
     Destination,
@@ -29,6 +30,7 @@ from tancrede.config.profiles import (
 )
 from tancrede.config.settings import Settings, load_settings
 from tancrede.domain.errors import ConfigError
+from tancrede.i18n import t
 from tancrede.models import ModelRouter
 from tancrede.models.eval_recorder import JournalRecorder
 from tancrede.models.factory import build_router
@@ -42,6 +44,8 @@ from tancrede.persistence.note_repository import NoteRepository
 from tancrede.persistence.personality_repository import PersonalityRepository
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
+from tancrede.persistence.tame_link_repository import TameLinkRepository
+from tancrede.persistence.task_store import TaskStore
 from tancrede.policy.allowed_folders import AllowedFolders
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.policy.mode_guard import ModeGuard, check_settings
@@ -126,6 +130,20 @@ def bootstrap(
         raise
 
 
+def task_store(settings: Settings, database: sqlite3.Connection) -> TaskStore:
+    """Tancrède's database, or the TAME list when configured (SPEC §16).
+
+    TAME is read once here so a missing or failing `tk` stops the start with a clear
+    message instead of tasks silently disappearing (T-TAME-04).
+    """
+    if settings.tasks.store != "tame":
+        return ProjectRepository(database)
+    cli = TameCli(settings.tasks.tame_command, settings.tasks.tame_home)
+    store = TameTaskStore(cli, TameLinkRepository(database), t("assistant.inbox_project"))
+    store.list_projects()
+    return store
+
+
 def _wire(
     profile: Profile,
     paths: ProfilePaths,
@@ -165,7 +183,7 @@ def _wire(
     index = IndexService(sources, classifier, index_repository)
     search = SearchService(index_repository)
     notes = NoteService(NoteRepository(database), index_repository, classifier, search)
-    project_repository = ProjectRepository(database)
+    project_repository = task_store(settings, database)
     proposal_repository = ProposalRepository(database)
     proposals = ProposalService(database, proposal_repository, project_repository)
     projects = ProjectService(project_repository)

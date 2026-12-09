@@ -44,6 +44,11 @@ you confirm or reject; nothing is written before you confirm. Without a model ab
 converse (or with the dev mock), it falls back to keyword rules: "Note : …",
 "Ajoute une tâche … au projet … pour vendredi", "En vrac : …".
 
+If you use [TAME](https://github.com/Skitourer/tame) (`tk`), Tancrède can keep its tasks and
+projects in your TAME list instead of its own database: `config init` offers it when `tk` is
+installed, or set `[tasks] store = "tame"` in `config.toml`. Tancrède reads the list with
+`tk export` and changes it with `tk` commands, only after you confirm a card.
+
 Chat commands work without a model: `/aide`, `/perso` (show the personality),
 `/perso humour 2`, `/perso tutoiement vous`, `/perso concision bref`, `/perso profil coach`,
 `/perso neutre`, `/perso annuler`, `/nouvelle` (new conversation), `/oublier` (delete the

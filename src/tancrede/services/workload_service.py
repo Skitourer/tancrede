@@ -8,14 +8,14 @@ from datetime import date
 from tancrede.domain.projects import ProjectStatus
 from tancrede.domain.proposals import ProposalState
 from tancrede.domain.workload import TaskItem, Workload, assess
-from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
+from tancrede.persistence.task_store import TaskStore
 
 
 class WorkloadService:
     def __init__(
         self,
-        projects: ProjectRepository,
+        projects: TaskStore,
         proposals: ProposalRepository,
         today: Callable[[], date] = date.today,
     ) -> None:

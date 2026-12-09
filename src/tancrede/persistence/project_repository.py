@@ -17,6 +17,9 @@ class ProjectRepository:
     def __init__(self, conn: sqlite3.Connection) -> None:
         self._conn = conn
 
+    def refresh(self) -> None:
+        """Nothing cached: every read goes to the database."""
+
     def get_project(self, project_id: int) -> Project | None:
         row = self._conn.execute(
             "SELECT id, title, status, version FROM projects WHERE id = ?", (project_id,)

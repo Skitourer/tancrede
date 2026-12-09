@@ -22,6 +22,7 @@ class ConfigAnswers:
     excluded_labels: list[str] = field(default_factory=list[str])
     allowed_hosts: list[str] = field(default_factory=list[str])
     api_key: str | None = None
+    tame_command: str | None = None  # tasks kept in TAME through this command (SPEC §16)
 
 
 def _string(value: str) -> str:
@@ -68,6 +69,14 @@ def render_config(answers: ConfigAnswers) -> str:
         f"allowed_hosts = {_array(answers.allowed_hosts)}",
         "allowed_plugins = []",
     ]
+    if answers.tame_command:
+        lines += [
+            "",
+            "[tasks]",
+            _comment("tasks"),
+            'store = "tame"',
+            f"tame_command = {_string(answers.tame_command)}",
+        ]
     for label in answers.excluded_labels:
         lines += [
             "",

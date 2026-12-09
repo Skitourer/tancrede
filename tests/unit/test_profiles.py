@@ -16,7 +16,7 @@ from tancrede.config.profiles import (
     repo_root,
     resolve_paths,
 )
-from tancrede.config.settings import GatewayConfig, Settings
+from tancrede.config.settings import GatewayConfig, Settings, TasksConfig
 from tancrede.domain.errors import ProfileViolation
 
 
@@ -114,3 +114,16 @@ def test_default_profile(environ: dict[str, str], has_repo: bool, expected: str)
 def test_dev_without_checkout_suggests_real(clean_env: dict[str, str]) -> None:
     with pytest.raises(ProfileViolation, match="--profile real"):
         resolve_paths(Profile.DEV, clean_env, None)
+
+
+def test_t_tame_04_dev_needs_a_safe_tame_home(
+    repo: Path, clean_env: dict[str, str], tmp_path: Path
+) -> None:
+    paths = resolve_paths(Profile.DEV, clean_env, repo)
+    base = default_dev_settings(repo)
+    for home in (None, Path.home() / ".local" / "share" / "tame"):
+        settings = base.model_copy(update={"tasks": TasksConfig(store="tame", tame_home=home)})
+        with pytest.raises(ProfileViolation):
+            check_profile(Profile.DEV, settings, paths, repo)
+    safe = base.model_copy(update={"tasks": TasksConfig(store="tame", tame_home=tmp_path)})
+    check_profile(Profile.DEV, safe, paths, repo)

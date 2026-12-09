@@ -20,7 +20,7 @@ from typing import Any, cast
 
 from tancrede.adapters.extraction import ExtractedDocument
 from tancrede.domain.dates import parse_due
-from tancrede.domain.errors import InvalidInput, ModelUnavailable, StaleVersion
+from tancrede.domain.errors import InvalidInput, ModelUnavailable, StaleVersion, TaskStoreError
 from tancrede.domain.evidence import Evidence
 from tancrede.domain.personality import (
     DEFAULT,
@@ -104,6 +104,7 @@ class Card:
 class Decision:
     status: str  # translation key
     replacement: Card | None = None
+    params: Mapping[str, object] = field(default_factory=dict[str, object])
     reset: bool = False  # the conversation was forgotten: clear the thread
 
 
@@ -443,6 +444,8 @@ class AgentService:
             result = self._proposals.confirm(proposal.id)
         except StaleVersion:
             return Decision("ui.proposals.gone")
+        except TaskStoreError as error:  # TAME refused or is missing: nothing applied
+            return Decision("tasks.failed", params={"message": str(error)})
         if result.applied:
             return Decision("ui.chat.applied")
         if result.replacement is not None:

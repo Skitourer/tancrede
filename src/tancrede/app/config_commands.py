@@ -89,6 +89,14 @@ def _list_models(base_url: str, api_key: str | None) -> list[str]:
     return list_models(base_url, api_key=api_key)
 
 
+TameFinder = Callable[[], str | None]
+
+
+def _find_tame() -> str | None:
+    """Full path of `tk`, so the desktop app finds it whatever its PATH."""
+    return shutil.which("tk")
+
+
 def run_config(
     args: argparse.Namespace,
     profile: Profile,
@@ -96,6 +104,7 @@ def run_config(
     console: Console,
     confirm_mode: ConfirmOpen,
     lister: ModelLister = _list_models,
+    tame_finder: TameFinder = _find_tame,
 ) -> int:
     repo = repo_root()
     config_path: Path | None = args.config
@@ -115,7 +124,7 @@ def run_config(
         if command == "init":
             if profile is not Profile.REAL:
                 raise ConfigError("config_init_real_only")
-            init_config(paths, console, lister, force=args.force)
+            init_config(paths, console, lister, force=args.force, tame_finder=tame_finder)
         return _check(
             profile, environ, config_path, getattr(args, "gateway", None), console, confirm_mode
         )
@@ -258,7 +267,12 @@ def _edit(
 
 
 def init_config(
-    paths: ProfilePaths, console: Console, lister: ModelLister, *, force: bool = False
+    paths: ProfilePaths,
+    console: Console,
+    lister: ModelLister,
+    *,
+    force: bool = False,
+    tame_finder: TameFinder = lambda: None,
 ) -> Path:
     """Ask the questions, write `config.toml`, return its path."""
     target = paths.config_file
@@ -283,6 +297,8 @@ def init_config(
             hosts = [host.lower()]
             break
     labels = _ask_labels(console, mode)
+    tame = tame_finder()
+    use_tame = tame is not None and _yes(console, t("config.init.use_tame", path=tame))
     text = render_config(
         ConfigAnswers(
             mode=mode,
@@ -292,6 +308,7 @@ def init_config(
             excluded_labels=labels,
             allowed_hosts=hosts,
             api_key=api_key,
+            tame_command=tame if use_tame else None,
         )
     )
     _validate(text)

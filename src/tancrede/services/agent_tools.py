@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Any
 
+from tancrede.domain.errors import TaskStoreError
 from tancrede.domain.evidence import Evidence
 from tancrede.domain.projects import ProjectStatus, TaskStatus
 from tancrede.domain.workload import Workload
@@ -156,6 +157,12 @@ class ReadTools:
         self.evidence: list[Evidence] = []  # every excerpt shown to the model in this turn
 
     def run(self, call: ToolCall) -> str:
+        try:
+            return self._run(call)
+        except TaskStoreError:  # TAME missing or failing: the model is told, nothing breaks
+            return "task list unavailable"
+
+    def _run(self, call: ToolCall) -> str:
         match call.name:
             case "search_sources":
                 return self._search_sources(str(call.args["query"]))

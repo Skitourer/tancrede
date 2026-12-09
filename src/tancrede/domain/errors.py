@@ -57,3 +57,7 @@ class ModeViolation(TancredeError):
 
 class InvalidInput(TancredeError, ValueError):
     """A user entry was refused (empty title, bad date…)."""
+
+
+class TaskStoreError(TancredeError):
+    """The external task list (TAME) could not be read or changed (SPEC §16)."""

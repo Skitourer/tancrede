@@ -7,6 +7,7 @@ terminal, with its data in the user data directory (see `real_root`).
 
 from __future__ import annotations
 
+import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -107,6 +108,18 @@ def _is_within(path: Path, parent: Path) -> bool:
     return path.resolve().is_relative_to(parent.resolve())
 
 
+def _check_dev_tame(settings: Settings, repo: Path) -> None:
+    """`dev` never touches the real TAME list: its home must be in the repo or a temporary
+    directory (SPEC §11 rule 7, T-TAME-04)."""
+    if settings.tasks.store != "tame":
+        return
+    home = settings.tasks.tame_home
+    if home is None or not (
+        _is_within(home, repo) or _is_within(home, Path(tempfile.gettempdir()))
+    ):
+        raise ProfileViolation("dev_tame_home")
+
+
 def check_profile(
     profile: Profile, settings: Settings, paths: ProfilePaths, repo: Path | None
 ) -> None:
@@ -119,6 +132,7 @@ def check_profile(
         not_mock = sorted(n for n, g in settings.gateways.items() if g.type != "mock")
         if not_mock:
             raise ProfileViolation("dev_mock_only", names=", ".join(not_mock))
+        _check_dev_tame(settings, repo)
     else:
         if repo is not None and _is_within(paths.root, repo):
             raise ProfileViolation("real_data_in_repo")

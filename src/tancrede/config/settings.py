@@ -46,6 +46,14 @@ class EnclaveConfig(_Strict):
     allowed_plugins: list[str] = Field(default_factory=list)
 
 
+class TasksConfig(_Strict):
+    """Where tasks live (SPEC §16): Tancrède's database or the TAME list (`tk`)."""
+
+    store: Literal["tancrede", "tame"] = "tancrede"
+    tame_command: str = "tk"
+    tame_home: Path | None = None  # sets TAME_HOME; default: TAME's own data folder
+
+
 class Settings(_Strict):
     mode: Literal["enclave", "open"] = "enclave"
     allowed_folders: list[Path] = Field(default_factory=list[Path])
@@ -56,6 +64,7 @@ class Settings(_Strict):
     enclave: EnclaveConfig = Field(default_factory=EnclaveConfig)
     classification: ClassificationConfig = Field(default_factory=ClassificationConfig)
     eval_journal: bool = False
+    tasks: TasksConfig = Field(default_factory=TasksConfig)
 
     @model_validator(mode="after")
     def _check_references(self) -> Settings:
