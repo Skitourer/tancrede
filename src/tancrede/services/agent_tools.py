@@ -93,6 +93,13 @@ TOOLS: dict[str, Tool] = {
         ),
         Tool("propose_note", ToolKind.PROPOSE, "card to save a note", {"text": str}),
         Tool(
+            "propose_memory",
+            ToolKind.PROPOSE,
+            "card to remember a lasting fact about the person (role, preference, habit),"
+            " only when they ask you to remember it or clearly agree",
+            {"text": str},
+        ),
+        Tool(
             "propose_personality",
             ToolKind.PROPOSE,
             "card to change one personality dimension (see the style settings)",

@@ -251,6 +251,8 @@ legacy_summary = "(answer in simple mode)"
 cards_suffix = " [{count} card(s) proposed]"
 
 [agent.card]
+memory = "Remember about you: “{text}” (visible and erasable with /memory)"
+memory_saved = "Remembered. /memory to see what I know about you."
 note = "Save the note: “{text}”"
 personality = "Personality: {dimension} → {value}"
 forget = "Forget this conversation: all its messages will be deleted from the database."
@@ -260,6 +262,12 @@ note_saved = "Note saved."
 failed = "Nothing was applied: {message}"
 
 [commands]
+memory = "What I remember about you (you confirmed it):"
+memory_item = "{id}. {text}"
+memory_empty = "Nothing yet. Say for example “remember that I prefer meetings in the morning”."
+memory_forgotten = "Forgotten."
+memory_unknown = "No memory number {id}. Type /memory for the list."
+bad_memory = "Usage: /memory, or /memory forget <number>."
 bad_energy = "Give your energy: /energy low, /energy normal or /energy high."
 help = """## Direct commands (without the model)
 • `/style`: show Tancrède's personality
@@ -270,6 +278,7 @@ help = """## Direct commands (without the model)
 • `/style undo`, `/style history`: back to the previous version, see the latest versions
 • `/energy low | normal | high`: today's energy (when enabled), the morning plan adapts
 • `/morning`, `/evening`, `/week`: morning plan, evening review, weekly review (also offered when the window opens)
+• `/memory`: what I remember about you; `/memory forget <n>` to erase one
 • `/clear`: clear the screen; the conversation goes on and I remember it
 • `/new`: start a new conversation (I start from scratch, the previous one stays stored)
 • `/forget`: delete the current conversation (after confirmation)
@@ -293,6 +302,7 @@ bad_preset = "Unknown preset. Possible presets: {names}."
 off_state = "Style off"
 
 [commands.suggest]
+memory = "what I remember about you; /memory forget <n> to erase one"
 energy_low = "low energy today: one priority"
 energy_normal = "normal energy: three priorities"
 energy_high = "high energy: five priorities"
@@ -315,6 +325,7 @@ apply_preset = "apply this preset"
 set_dimension = "set: {dimension}"
 
 [commands.names]
+memory = "memory memoire mémoire"
 energy = "energy energie énergie"
 morning = "morning matin"
 evening = "evening soir"

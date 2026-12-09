@@ -149,6 +149,17 @@ MIGRATIONS: tuple[str, ...] = (
         level TEXT NOT NULL CHECK (level IN ('low', 'normal', 'high'))
     );
     """,
+    # 10 — W3d: facts the person asked to remember (T-MEM-01), conversation summaries
+    # (T-SUMM-01): the summary covers the messages up to `summary_upto`.
+    """
+    CREATE TABLE memory_facts (
+        id INTEGER PRIMARY KEY,
+        text TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    );
+    ALTER TABLE conversations ADD COLUMN summary TEXT NOT NULL DEFAULT '';
+    ALTER TABLE conversations ADD COLUMN summary_upto INTEGER NOT NULL DEFAULT 0;
+    """,
 )
 
 

@@ -251,6 +251,8 @@ legacy_summary = "(réponse en mode simple)"
 cards_suffix = " [{count} carte(s) proposée(s)]"
 
 [agent.card]
+memory = "Retenir sur vous : « {text} » (visible et effaçable avec /memoire)"
+memory_saved = "C'est retenu. /memoire pour voir ce que je sais de vous."
 note = "Enregistrer la note : « {text} »"
 personality = "Personnalité : {dimension} → {value}"
 forget = "Oublier cette conversation : tous ses messages seront supprimés de la base."
@@ -260,6 +262,12 @@ note_saved = "Note enregistrée."
 failed = "Rien n'a été appliqué : {message}"
 
 [commands]
+memory = "Ce que je retiens de vous (vous l'avez confirmé) :"
+memory_item = "{id}. {text}"
+memory_empty = "Rien pour l'instant. Dites par exemple « retiens que je préfère les réunions le matin »."
+memory_forgotten = "C'est oublié."
+memory_unknown = "Aucun souvenir n° {id}. Tapez /memoire pour la liste."
+bad_memory = "Usage : /memoire, ou /memoire oublier <numéro>."
 bad_energy = "Indiquez votre énergie : /energie basse, /energie normale ou /energie haute."
 help = """## Commandes directes (sans passer par le modèle)
 • `/perso` : afficher la personnalité de Tancrède
@@ -270,6 +278,7 @@ help = """## Commandes directes (sans passer par le modèle)
 • `/perso annuler`, `/perso historique` : revenir à la version précédente, voir les dernières versions
 • `/energie basse | normale | haute` : votre énergie du jour (si activé), le plan du matin s'adapte
 • `/matin`, `/soir`, `/semaine` : plan du matin, bilan du soir, revue de la semaine (proposés aussi à l'ouverture)
+• `/memoire` : ce que je retiens de vous ; `/memoire oublier <n>` pour en effacer un
 • `/effacer` : vider l'écran ; la conversation continue et je m'en souviens
 • `/nouvelle` : commencer une nouvelle conversation (je repars de zéro, l'ancienne reste enregistrée)
 • `/oublier` : supprimer la conversation en cours (après confirmation)
@@ -293,6 +302,7 @@ bad_preset = "Profil inconnu. Profils possibles : {names}."
 off_state = "Style désactivé"
 
 [commands.suggest]
+memory = "ce que je retiens de vous ; /memoire oublier <n> pour en effacer un"
 energy_low = "énergie basse aujourd'hui : une seule priorité"
 energy_normal = "énergie normale : trois priorités"
 energy_high = "énergie haute : cinq priorités"
@@ -315,6 +325,7 @@ apply_preset = "appliquer ce profil"
 set_dimension = "régler : {dimension}"
 
 [commands.names]
+memory = "memoire mémoire memory souvenirs"
 energy = "energie énergie energy"
 morning = "matin morning"
 evening = "soir evening"

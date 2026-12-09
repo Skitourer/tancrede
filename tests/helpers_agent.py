@@ -11,6 +11,7 @@ from tancrede.domain.errors import ModelUnavailable
 from tancrede.domain.task_kind import TaskKind
 from tancrede.models import ModelRequest, ModelResponse, ModelRouter
 from tancrede.persistence.conversation_repository import ConversationRepository
+from tancrede.persistence.memory_repository import MemoryRepository
 from tancrede.persistence.personality_repository import PersonalityRepository
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
@@ -27,9 +28,10 @@ NOW = datetime(2027, 3, 10, 17, 49, tzinfo=timezone(timedelta(hours=1)))  # fixe
 class ScriptedGateway:
     """Answers agent requests with the next scripted text; records every request."""
 
-    def __init__(self, script: list[str], *, failing: bool = False) -> None:
+    def __init__(self, script: list[str], *, failing: bool = False, summary: str = "") -> None:
         self.script = list(script)
         self.failing = failing
+        self.summary = summary  # answer to SUMMARIZE requests
         self.calls: list[ModelRequest] = []
 
     @property
@@ -44,7 +46,10 @@ class ScriptedGateway:
         if self.failing:
             raise ModelUnavailable("gateway_unavailable", name=self.name)
         self.calls.append(request)
-        text = self.script.pop(0) if request.task_kind is TaskKind.AGENT and self.script else ""
+        if request.task_kind is TaskKind.SUMMARIZE:
+            text = self.summary
+        else:
+            text = self.script.pop(0) if request.task_kind is TaskKind.AGENT and self.script else ""
         return ModelResponse(text=text, gateway=self.name, model="scripted", latency_ms=0)
 
 
@@ -89,5 +94,6 @@ def build_agent(ctx: AppContext, model: ScriptedGateway) -> AgentService:
         classifier=classifier,
         conversations=ConversationRepository(ctx.database),
         personality=PersonalityRepository(ctx.database),
+        memory=MemoryRepository(ctx.database),
         clock=lambda: NOW,
     )
