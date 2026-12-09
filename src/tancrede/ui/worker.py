@@ -25,17 +25,21 @@ class CancelToken:
 class _Signals(QObject):
     done = Signal(object)
     failed = Signal(object)
+    partial = Signal(object)  # progress sent while the work runs (streamed text)
+
+
+type Work = Callable[[Callable[[object], None]], object]
 
 
 class _Task(QRunnable):
-    def __init__(self, work: Callable[[], object], signals: _Signals) -> None:
+    def __init__(self, work: Work, signals: _Signals) -> None:
         super().__init__()
         self._work = work
         self.signals = signals
 
     def run(self) -> None:
         try:
-            result = self._work()
+            result = self._work(self.signals.partial.emit)
         except Exception as exc:  # reported to the UI thread, never swallowed
             self.signals.failed.emit(exc)
             return
@@ -43,13 +47,23 @@ class _Task(QRunnable):
 
 
 def run_in_background(
-    work: Callable[[], object],
+    work: Work,
     on_done: Callable[[object], None],
     on_failed: Callable[[Exception], None],
     token: CancelToken,
+    on_partial: Callable[[object], None] | None = None,
 ) -> _Signals:
-    """Run `work` in the global pool; callbacks run on the UI thread unless cancelled."""
+    """Run `work(report)` in the global pool; `report` sends progress to `on_partial`.
+
+    Callbacks run on the UI thread unless cancelled.
+    """
     signals = _Signals()
+
+    def partial(value: object) -> None:
+        if on_partial is not None and not token.cancelled:
+            on_partial(value)
+
+    signals.partial.connect(partial)
 
     def done(result: object) -> None:
         if not token.cancelled:

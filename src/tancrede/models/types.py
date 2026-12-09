@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
@@ -23,6 +24,18 @@ class ModelResponse:
     gateway: str
     model: str
     latency_ms: int
+
+
+# Receives the whole text received so far, each time it grows (T-STREAM-01). It may
+# raise to stop the call (the person pressed Escape); the error is passed through.
+type StreamSink = Callable[[str], None]
+
+
+@runtime_checkable
+class StreamingGateway(Protocol):
+    """A gateway that can also give its answer piece by piece."""
+
+    def stream(self, request: ModelRequest, sink: StreamSink) -> ModelResponse: ...
 
 
 @runtime_checkable

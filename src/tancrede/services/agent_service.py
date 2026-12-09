@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
@@ -189,6 +190,63 @@ def parse_agent_output(text: str) -> tuple[str, list[object]]:
     return text.strip(), []
 
 
+SAY_START = re.compile(r'"say"\s*:\s*"')
+JSON_ESCAPES = {
+    '"': '"',
+    "\\": "\\",
+    "/": "/",
+    "b": "\b",
+    "f": "\f",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+}
+
+
+def partial_say(text: str) -> str:
+    """The `say` text received so far, from an unfinished agent answer (T-STREAM-01).
+
+    Plain text (no JSON object) is shown as it comes; inside the JSON object, the
+    string value of "say" is decoded up to its closing quote or the end of the text.
+    """
+    stripped = text.lstrip()
+    if not stripped.startswith("{"):
+        return stripped
+    match = SAY_START.search(stripped)
+    if match is None:
+        return ""
+    out: list[str] = []
+    index = match.end()
+    while index < len(stripped):
+        char = stripped[index]
+        if char == '"':
+            break
+        if char != "\\":
+            out.append(char)
+            index += 1
+            continue
+        code = stripped[index + 1 : index + 2]
+        if code == "u":
+            digits = stripped[index + 2 : index + 6]
+            if len(digits) < 4:
+                break  # escape cut by the stream: wait for the next piece
+            try:
+                out.append(chr(int(digits, 16)))
+            except ValueError:
+                break
+            index += 6
+            continue
+        if not code:
+            break
+        out.append(JSON_ESCAPES.get(code, code))
+        index += 2
+    return "".join(out)
+
+
+class StreamCancelled(Exception):
+    """Raised by the stream sink when the person cancels; ends the turn quietly."""
+
+
 class AgentService:
     def __init__(
         self,
@@ -261,8 +319,12 @@ class AgentService:
     # --- run (worker thread): model and read tools only -------------------------------
 
     def run(
-        self, plan: AgentPlan, cancelled: Callable[[], bool] = lambda: False
+        self,
+        plan: AgentPlan,
+        cancelled: Callable[[], bool] = lambda: False,
+        partial: Callable[[str], None] | None = None,
     ) -> AgentRun | ModelResponse | None:
+        """Worker thread. `partial` receives the reply text while it is written."""
         if plan.legacy is not None:
             return self._fallback.call_model(plan.legacy)
         tools = ReadTools(
@@ -288,7 +350,9 @@ class AgentService:
                 max_tokens=AGENT_MAX_TOKENS,
             )
             try:
-                response = self._router.complete(request)
+                response = self._router.complete(request, self._sink(cancelled, partial))
+            except StreamCancelled:
+                return None
             except ModelUnavailable:
                 log.warning("agent.model_failed", extra={"count": step})
                 if step == 0:
@@ -315,6 +379,24 @@ class AgentService:
                 "Continue: answer with the JSON object."
             )
         return AgentRun(say, tuple(tools.evidence), tuple(proposals), steps=MAX_STEPS)
+
+    @staticmethod
+    def _sink(
+        cancelled: Callable[[], bool], partial: Callable[[str], None] | None
+    ) -> Callable[[str], None] | None:
+        if partial is None:
+            return None
+        shown = [""]
+
+        def sink(text: str) -> None:
+            if cancelled():
+                raise StreamCancelled
+            say = partial_say(text)
+            if say and say != shown[0]:
+                shown[0] = say
+                partial(say)
+
+        return sink
 
     # --- finish (UI thread) ------------------------------------------------------------
 

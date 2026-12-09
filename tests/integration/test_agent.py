@@ -10,6 +10,7 @@ import pytest
 from tancrede.app.bootstrap import AppContext
 from tancrede.domain.personality import DEFAULT, NEUTRAL, Dimension
 from tancrede.domain.proposals import ProposalState
+from tancrede.models.types import ModelRequest, ModelResponse, StreamSink
 from tancrede.persistence.conversation_repository import ConversationRepository
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
@@ -272,3 +273,29 @@ def test_profile_reaches_the_system_prompt(ctx: AppContext) -> None:
     s.agent.turn("/perso tutoiement vous")
     s.agent.turn("Bonjour")
     assert "vous" in (s.model.calls[0].system or "")
+
+
+def test_t_stream_01_agent_streams_say_and_cancels_cleanly(ctx: AppContext) -> None:
+    answer = say("Je propose un projet.", ("propose_project", {"title": "Helios"}))
+    pieces = [answer[:12], answer[12:30], answer[30:]]
+
+    class Streaming(ScriptedGateway):
+        def stream(self, request: ModelRequest, sink: StreamSink) -> ModelResponse:
+            self.calls.append(request)
+            text = ""
+            for piece in pieces:
+                text += piece
+                sink(text)
+            return ModelResponse(text, self.name, "m", 0)
+
+    agent = build_agent(ctx, Streaming([]))
+    shown: list[str] = []
+    plan = agent.prepare("Crée le projet Helios")
+    result = agent.run(plan, partial=shown.append)
+    assert shown and shown[-1] == "Je propose un projet."
+    assert all("tools" not in text for text in shown)  # only the message, never the JSON
+    assert ctx.proposals.pending() == []  # cards only once finished
+    assert len(agent.finish(plan, result).cards) == 1
+
+    cancelled = agent.run(agent.prepare("Crée le projet Helios"), lambda: True, shown.append)
+    assert cancelled is None
