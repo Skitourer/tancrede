@@ -13,7 +13,7 @@ import json
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, cast
@@ -177,8 +177,10 @@ class AgentService:
         classifier: ClassificationFilter,
         conversations: ConversationRepository,
         personality: PersonalityRepository,
+        clock: Callable[[], datetime] = lambda: datetime.now().astimezone(),
     ) -> None:
         self._router = router
+        self._clock = clock
         self._fallback = fallback
         self._search = search
         self._notes = notes
@@ -326,6 +328,7 @@ class AgentService:
 
     def _context(self, message: str) -> str:
         today = self._workload.today()
+        now = self._clock()
         workload = self._workload.assess()
         summary = (
             f"open tasks {workload.open_tasks}, overdue {workload.overdue}, due today"
@@ -340,7 +343,9 @@ class AgentService:
         ]
         past = "\n".join(lines) or "(start of the conversation)"
         return (
-            f"Today: {today.isoformat()} ({today.strftime('%A')}).\nWorkload: {summary}.\n\n"
+            f"Today: {today.isoformat()} ({today.strftime('%A')}), local time"
+            f" {now.strftime('%H:%M')} (UTC{now.strftime('%z')}): use it for any question"
+            f" about the time of day.\nWorkload: {summary}.\n\n"
             f"Conversation so far (oldest first):\n<<<\n{past}\n>>>\n\n"
             f"New message from the person:\n<<<\n{message}\n>>>"
         )

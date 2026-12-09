@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from tancrede.app.bootstrap import AppContext
 from tancrede.domain.errors import ModelUnavailable
@@ -21,6 +21,7 @@ from tancrede.services.conversation_service import ConversationService
 from tancrede.services.workload_service import WorkloadService
 
 TODAY = date(2027, 3, 10)
+NOW = datetime(2027, 3, 10, 17, 49, tzinfo=timezone(timedelta(hours=1)))  # fixed local time
 
 
 class ScriptedGateway:
@@ -88,4 +89,5 @@ def build_agent(ctx: AppContext, model: ScriptedGateway) -> AgentService:
         classifier=classifier,
         conversations=ConversationRepository(ctx.database),
         personality=PersonalityRepository(ctx.database),
+        clock=lambda: NOW,
     )
