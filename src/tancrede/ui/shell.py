@@ -36,7 +36,7 @@ class DesktopShell(QMainWindow):
         self.appearance = load_appearance(self._settings_dir)
         apply_appearance(self.appearance)
 
-        self.chat = ChatView(ctx.assistant, ctx.proposals, ctx.projects)
+        self.chat = ChatView(ctx.agent, ctx.projects)
         self.notes = NotesView(ctx.notes)
         self.projects = ProjectsView(ctx.projects, ctx.proposals)
         self.proposals = ProposalView(ctx.proposals, ctx.projects)
@@ -71,6 +71,14 @@ class DesktopShell(QMainWindow):
         appearance.triggered.connect(self.edit_appearance)
         settings.addAction(appearance)
         self.addAction(appearance)
+        conversation = self.menuBar().addMenu(t("ui.menu.conversation"))
+        for key, command in (
+            ("new_conversation", "/nouvelle"),
+            ("forget_conversation", "/oublier"),
+        ):
+            action = QAction(t(f"ui.menu.{key}"), self)
+            action.triggered.connect(partial(self.run_command, command))
+            conversation.addAction(action)
 
     def show_view(self, index: int) -> None:
         self.stack.setCurrentIndex(index)
@@ -81,6 +89,12 @@ class DesktopShell(QMainWindow):
             self.projects.refresh()
         elif current is self.chat:
             self.chat.prompt.setFocus()
+
+    def run_command(self, command: str) -> None:
+        """Menu entries run the matching chat command, so both stay identical."""
+        self.show_view(0)
+        if not self.chat.busy:
+            self.chat.submit(command)
 
     def edit_appearance(self) -> None:
         dialog = AppearanceDialog(self.appearance, apply_appearance, self)

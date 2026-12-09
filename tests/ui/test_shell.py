@@ -125,3 +125,12 @@ def test_t_act_01_through_the_ui(shell: DesktopShell, ctx: AppContext) -> None:
 def test_keyboard_navigation(shell: DesktopShell) -> None:
     QTest.keyClick(shell, Qt.Key.Key_2, Qt.KeyboardModifier.ControlModifier)
     assert shell.stack.currentWidget() is shell.notes
+
+
+def test_conversation_menu_runs_the_chat_commands(shell: DesktopShell) -> None:
+    shell.show_view(2)
+    shell.run_command("/nouvelle")
+    assert shell.stack.currentWidget() is shell.chat
+    assert "Nouvelle conversation" in shell.chat.transcript()
+    shell.run_command("/oublier")
+    assert len(shell.chat.cards()) == 1

@@ -6,11 +6,14 @@ from collections.abc import Callable
 from datetime import date
 from html import escape
 
-from tancrede.domain.evidence import Answer, AnswerStatus
+from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
+from tancrede.domain.personality import Dimension, PersonalityProfile
 from tancrede.domain.projects import Project, Task
 from tancrede.domain.proposals import NEW_PROJECT, ActionKind, Proposal, target_id
 from tancrede.domain.workload import Workload
 from tancrede.i18n import t
+from tancrede.persistence.personality_repository import PersonalityVersion
+from tancrede.services.agent_service import AgentReply, Card, CardKind
 from tancrede.services.assistant_service import Reply, ReplyKind
 
 BRIEF_TASKS = 7
@@ -45,8 +48,13 @@ def answer_html(answer: Answer) -> str:
             subject = t("ui.conversation.contradiction", subject=", ".join(item.subject))
             parts.append(f"<li>{escape(subject)} {escape(claims)}</li>")
         parts.append("</ul>")
-    parts.append(f"<h3>{escape(t('ui.conversation.sources'))}</h3><ol>")
-    for e in answer.evidence:
+    parts.append(sources_html(answer.evidence))
+    return "".join(parts)
+
+
+def sources_html(evidence: tuple[Evidence, ...]) -> str:
+    parts = [f"<h3>{escape(t('ui.conversation.sources'))}</h3><ol>"]
+    for e in evidence:
         where = t(
             "ui.conversation.source", path=e.path_ref, locator=e.locator, version=e.source_version
         )
@@ -179,3 +187,115 @@ def reply_html(reply: Reply) -> str:
         case ReplyKind.BRIEF:
             assert reply.workload is not None
             return brief_html(reply.workload, reply.text)
+
+
+def model_text_html(text: str) -> str:
+    """Model text escaped first, then light markdown: **bold**, `- ` bullet lines."""
+    parts: list[str] = []
+    bullets: list[str] = []
+    for line in text.split("\n"):
+        html = _bold(escape(line.strip()))
+        if line.strip().startswith(("- ", "* ", "• ")):
+            bullets.append(f"<li>{html[2:].strip()}</li>")
+            continue
+        if bullets:
+            parts.append("<ul>" + "".join(bullets) + "</ul>")
+            bullets = []
+        if html:
+            parts.append(f"<p>{html}</p>")
+    if bullets:
+        parts.append("<ul>" + "".join(bullets) + "</ul>")
+    return "".join(parts)
+
+
+def _bold(html: str) -> str:
+    pieces = html.split("**")
+    if len(pieces) < 3:
+        return html
+    if len(pieces) % 2 == 0:  # unbalanced: keep the last marker as text
+        pieces[-2:] = ["**".join(pieces[-2:])]
+    return "".join(f"<b>{p}</b>" if i % 2 else p for i, p in enumerate(pieces))
+
+
+def dimension_label(dimension: Dimension) -> str:
+    return t(f"personality.dimension.{dimension.value}")
+
+
+def level_label(dimension: Dimension, value: str | int) -> str:
+    if dimension is Dimension.HUMOUR:
+        return f"{value}/5"
+    return t(f"personality.level.{dimension.value}.{value}")
+
+
+def profile_html(profile: PersonalityProfile) -> str:
+    """The twelve dimensions as a table (SPEC §15)."""
+    rows = "".join(
+        f"<tr><td>{escape(dimension_label(d))}&nbsp;&nbsp;</td>"
+        f"<td><b>{escape(level_label(d, profile.value(d)))}</b></td></tr>"
+        for d in Dimension
+    )
+    off = "" if profile.enabled else f"<p><i>{escape(t('commands.off_state'))}</i></p>"
+    return f"{off}<table>{rows}</table>"
+
+
+def history_html(history: tuple[PersonalityVersion, ...]) -> str:
+    items = "".join(
+        "<li>"
+        + escape(
+            t(
+                "commands.history_item",
+                date=version.created_at[:16].replace("T", " "),
+                source=t(f"commands.sources.{version.source}"),
+            )
+        )
+        + "</li>"
+        for version in history
+    )
+    return f"<ol>{items}</ol>"
+
+
+def agent_reply_html(reply: AgentReply) -> str:
+    """Assistant bubble for an agent reply; cards are separate widgets."""
+    parts: list[str] = []
+    if reply.notice:
+        parts.append(f"<p><i>{escape(t(reply.notice))}</i></p>")
+    if reply.legacy is not None:
+        parts.append(reply_html(reply.legacy))
+    if reply.local:
+        text = t(reply.local).format(**reply.params)
+        parts.extend(_paragraph(line) for line in text.split("\n"))
+    if reply.text:
+        parts.append(model_text_html(reply.text))
+        if reply.removed:
+            ids = ", ".join(reply.removed)
+            parts.append(f"<p><i>{escape(t('agent.removed', ids=ids))}</i></p>")
+        if reply.sources:
+            parts.append(sources_html(reply.sources))
+    if reply.profile is not None:
+        parts.append(profile_html(reply.profile))
+    if reply.history:
+        parts.append(history_html(reply.history))
+    return "".join(parts)
+
+
+def describe_card(
+    card: Card,
+    project_of: Callable[[int], Project | None],
+    task_of: Callable[[int], Task | None],
+) -> str:
+    """Plain text of a card: the person confirms what they read (R3)."""
+    match card.kind:
+        case CardKind.PROPOSAL:
+            assert card.proposal is not None
+            return describe_proposal(card.proposal, project_of, task_of, with_version=False)
+        case CardKind.NOTE:
+            return t("agent.card.note", text=card.text)
+        case CardKind.PERSONALITY:
+            assert card.dimension is not None and card.value is not None
+            return t(
+                "agent.card.personality",
+                dimension=dimension_label(card.dimension),
+                value=level_label(card.dimension, card.value),
+            )
+        case CardKind.FORGET:
+            return t("agent.card.forget")

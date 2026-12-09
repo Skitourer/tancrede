@@ -89,6 +89,26 @@ MIGRATIONS: tuple[str, ...] = (
         confirmed_at TEXT NOT NULL
     );
     """,
+    # 4 — W3c: personality versions (SPEC §15) and kept conversations (SPEC §2 item 13).
+    """
+    CREATE TABLE personality_versions (
+        id INTEGER PRIMARY KEY,
+        profile TEXT NOT NULL,
+        source TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    );
+    CREATE TABLE conversations (
+        id INTEGER PRIMARY KEY,
+        started_at TEXT NOT NULL
+    );
+    CREATE TABLE messages (
+        id INTEGER PRIMARY KEY,
+        conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+        role TEXT NOT NULL,
+        content TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    );
+    """,
 )
 
 
