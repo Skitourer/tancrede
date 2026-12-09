@@ -140,3 +140,86 @@ def parse_command(message: str) -> Command | None:
     if _is(name, "commands.names.forget"):
         return Command(CommandKind.FORGET)
     return Command(CommandKind.INVALID, error="commands.unknown", params=(("word", name),))
+
+
+@dataclass(frozen=True)
+class Suggestion:
+    """One completion of the command being typed; `usage` ends with a space when it
+    still needs a value."""
+
+    usage: str
+    description: str
+    parent: str = "/"  # shown only once the typed text starts with it
+
+    @property
+    def complete(self) -> bool:
+        return not self.usage.endswith(" ")
+
+
+SIMPLE_COMMANDS = (
+    ("help", ""),
+    ("new", ""),
+    ("forget", ""),
+    ("personality", ""),
+    ("personality", "preset"),
+    ("personality", "neutral"),
+    ("personality", "default"),
+    ("personality", "off"),
+    ("personality", "on"),
+    ("personality", "undo"),
+    ("personality", "history"),
+)
+
+
+def _name(key: str) -> str:
+    """First word of a locale word list: the one shown to the person."""
+    return t(key).split()[0]
+
+
+def _dimension_word(dimension: Dimension) -> str:
+    label = t(f"personality.dimension.{dimension.value}").lower()
+    return label if " " not in label else _name(f"personality.aliases.{dimension.value}")
+
+
+def _values(dimension: Dimension) -> list[str]:
+    if dimension is Dimension.HUMOUR:
+        return [str(level) for level in range(HUMOUR_MAX + 1)]
+    return [t(f"personality.level.{dimension.value}.{level}") for level in LEVELS[dimension]]
+
+
+def command_catalogue() -> tuple[Suggestion, ...]:
+    """Every direct command (no model), with the values each one accepts."""
+    perso = f"/{_name('commands.names.personality')} "
+    entries: list[Suggestion] = []
+    for command, word in SIMPLE_COMMANDS:
+        key = f"commands.suggest.{command}{'_' + word if word else ''}"
+        usage = f"/{_name(f'commands.names.{command}')}"
+        if word:
+            usage = f"{perso}{_name(f'personality.words.{word}')}"
+        entries.append(Suggestion(usage + (" " if word == "preset" else ""), t(key)))
+    preset = f"{perso}{_name('personality.words.preset')} "
+    for name in PRESETS:
+        label = t(f"personality.preset.{name}")
+        entries.append(Suggestion(preset + label, t("commands.suggest.apply_preset"), preset))
+    for dimension in Dimension:
+        prefix = f"{perso}{_dimension_word(dimension)} "
+        label = t(f"personality.dimension.{dimension.value}")
+        describe = t("commands.suggest.set_dimension", dimension=label)
+        entries.append(Suggestion(prefix, describe, perso))
+        for value in _values(dimension):
+            entries.append(Suggestion(prefix + value, describe, prefix))
+    return tuple(entries)
+
+
+def suggest(text: str) -> list[Suggestion]:
+    """Commands matching what is typed so far (case and accents ignored)."""
+    if not text.startswith("/") or "\n" in text:
+        return []
+    typed = normalize(text)
+    return [
+        entry
+        for entry in command_catalogue()
+        if typed.startswith(normalize(entry.parent))
+        and normalize(entry.usage).startswith(typed)
+        and not (normalize(entry.usage) == typed and not entry.complete)  # already typed
+    ]

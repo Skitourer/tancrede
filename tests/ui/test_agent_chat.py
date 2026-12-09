@@ -127,3 +127,25 @@ def test_thread_follows_the_last_message(ctx: AppContext, qtbot: QtBot) -> None:
     _send(view, "Et maintenant ?")  # sending brings the end back
     qtbot.waitUntil(lambda: not view.busy, timeout=5000)
     qtbot.waitUntil(lambda: bar.value() == bar.maximum(), timeout=2000)
+
+
+def test_typing_a_slash_proposes_commands_and_tab_completes(ctx: AppContext, qtbot: QtBot) -> None:
+    view = _chat(ctx, qtbot)
+    commands = view.prompt.commands
+    QTest.keyClicks(view.prompt, "/perso hu")
+    assert commands.isVisible() and commands.count() == 1
+    QTest.keyClick(view.prompt, Qt.Key.Key_Tab)
+    assert view.prompt.toPlainText() == "/perso humour "
+    QTest.keyClick(view.prompt, Qt.Key.Key_Down)  # 0 then 1
+    QTest.keyClick(view.prompt, Qt.Key.Key_Return)  # completes, does not send
+    assert view.prompt.toPlainText() == "/perso humour 1" and not commands.isVisible()
+    QTest.keyClick(view.prompt, Qt.Key.Key_Return)  # now sends
+    assert view.prompt.toPlainText() == "" and "Humour" in view.transcript()
+
+
+def test_escape_closes_the_command_list_first(ctx: AppContext, qtbot: QtBot) -> None:
+    view = _chat(ctx, qtbot)
+    QTest.keyClicks(view.prompt, "/")
+    assert view.prompt.commands.isVisible()
+    QTest.keyClick(view.prompt, Qt.Key.Key_Escape)
+    assert not view.prompt.commands.isVisible() and view.prompt.toPlainText() == "/"

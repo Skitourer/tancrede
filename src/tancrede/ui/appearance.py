@@ -180,6 +180,8 @@ QMenuBar::item {{ padding: 4px 10px; border-radius: 6px; }}
 QMenu::item:selected, QMenuBar::item:selected {{
     background: {a.user_bubble}; color: {a.text};
 }}
+QListWidget#commandList::item {{ padding: 3px 6px; border-radius: 6px; }}
+QListWidget#commandList::item:selected {{ background: {a.user_bubble}; color: {a.text}; }}
 QLabel#modeIndicator {{ border-radius: 9px; padding: 2px 10px; }}
 QLabel#modeIndicator[mode="local"] {{ background: {a.user_bubble}; color: {a.text}; }}
 QLabel#modeIndicator[mode="open"] {{ background: {OPEN_MODE_RED}; color: #ffffff; }}

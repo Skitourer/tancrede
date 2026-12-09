@@ -97,6 +97,7 @@ class DesktopShell(QMainWindow):
         for key, command in (
             ("new_conversation", "/nouvelle"),
             ("forget_conversation", "/oublier"),
+            ("commands", "/aide"),
         ):
             action = QAction(t(f"ui.menu.{key}"), self)
             action.triggered.connect(partial(self.run_command, command))

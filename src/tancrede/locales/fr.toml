@@ -254,6 +254,7 @@ help = """Commandes (sans modèle) :
 • /perso annuler, /perso historique : revenir à la version précédente, voir les dernières versions
 • /nouvelle : commencer une nouvelle conversation
 • /oublier : supprimer la conversation en cours (après confirmation)
+Tapez / dans la zone de saisie pour voir les commandes : ↑ ↓ pour choisir, Tab ou Entrée pour compléter.
 Vous pouvez aussi simplement demander : « sois plus bref », « vouvoie-moi »… je proposerai le changement."""
 show = "Personnalité actuelle (modifiable avec /perso <dimension> <valeur>) :"
 saved = "C'est noté, nouvelle personnalité enregistrée :"
@@ -270,6 +271,21 @@ bad_dimension = "Dimension inconnue : « {word} ». Tapez /perso pour voir la li
 bad_value = "Valeur impossible pour {dimension}. Valeurs possibles : {values}."
 bad_preset = "Profil inconnu. Profils possibles : {names}."
 off_state = "Style désactivé"
+
+[commands.suggest]
+help = "voir toutes les commandes"
+new = "commencer une nouvelle conversation"
+forget = "supprimer la conversation en cours (après confirmation)"
+personality = "afficher la personnalité de Tancrède"
+personality_preset = "appliquer un profil prédéfini"
+personality_neutral = "revenir au profil neutre"
+personality_default = "revenir aux valeurs par défaut"
+personality_off = "désactiver le style (les garde-fous restent actifs)"
+personality_on = "réactiver le style"
+personality_undo = "revenir à la version précédente"
+personality_history = "voir les dernières versions"
+apply_preset = "appliquer ce profil"
+set_dimension = "régler : {dimension}"
 
 [commands.names]
 help = "aide help ?"
@@ -389,11 +405,12 @@ conversation = "Conversation"
 new_conversation = "Nouvelle conversation"
 forget_conversation = "Oublier cette conversation…"
 terminal = "Style terminal"
+commands = "Commandes disponibles"
 
 [ui.chat]
 terminal_user = "vous ›"
 terminal_assistant = "tancrède ›"
-placeholder = "Écrivez à Tancrède… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"
+placeholder = "Écrivez à Tancrède… (/ pour les commandes, Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"
 welcome = "Bonjour, je suis Tancrède. Voici votre point du jour."
 thinking = "Je réfléchis… (Échap pour annuler)"
 failed = "Une erreur est survenue ({error}) : rien n'a été modifié."

@@ -9,12 +9,14 @@ from __future__ import annotations
 from html import escape
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QKeyEvent, QKeySequence, QPalette, QShortcut
+from PySide6.QtGui import QKeyEvent, QKeySequence, QPalette, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
     QLayout,
+    QListWidget,
+    QListWidgetItem,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -24,8 +26,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from tancrede.domain.text import normalize
 from tancrede.i18n import t
 from tancrede.services.agent_service import AgentPlan, AgentReply, AgentService, Card, Decision
+from tancrede.services.chat_commands import Suggestion, suggest
 from tancrede.services.project_service import ProjectService
 from tancrede.ui.appearance import mix
 from tancrede.ui.presenters import agent_reply_html, describe_card, model_text_html
@@ -37,15 +41,73 @@ ASSISTANT_INDENT = 40
 FOLLOW_MARGIN = 8  # pixels from the bottom still counted as "at the bottom"
 TYPING_INTERVAL_MS = 400  # one dot after the other, like usual messaging apps
 DIM_SHARE = 0.7  # dots not lit fade this far towards the background
+COMMAND_LIST_HEIGHT = 180  # pixels: about six commands, the list scrolls beyond
+SUGGESTION_ROLE = Qt.ItemDataRole.UserRole
 COLUMN_WIDTH = 760  # pixels: a centred reading column, lines stay easy to follow
 
 
+class CommandList(QListWidget):
+    """Direct commands matching what is typed after `/`; the prompt keeps the focus."""
+
+    chosen = Signal(object)  # Suggestion
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setObjectName("commandList")
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setMaximumHeight(COMMAND_LIST_HEIGHT)
+        self.itemClicked.connect(self._clicked)
+        self.hide()
+
+    def show_for(self, text: str) -> None:
+        self.clear()
+        entries = suggest(text)
+        if len(entries) == 1 and normalize(entries[0].usage) == normalize(text):
+            entries = []  # the command is complete: nothing left to propose
+        for entry in entries:
+            item = QListWidgetItem(f"{entry.usage.strip()}  —  {entry.description}")
+            item.setData(SUGGESTION_ROLE, entry)
+            self.addItem(item)
+        self.setVisible(bool(entries))
+        if entries:
+            self.setCurrentRow(0)
+
+    def current(self) -> Suggestion | None:
+        if not self.isVisible() or self.currentRow() < 0:
+            return None
+        entry: object = self.currentItem().data(SUGGESTION_ROLE)
+        return entry if isinstance(entry, Suggestion) else None
+
+    def _clicked(self, item: QListWidgetItem) -> None:
+        entry: object = item.data(SUGGESTION_ROLE)
+        if isinstance(entry, Suggestion):
+            self.chosen.emit(entry)
+
+    def step(self, step: int) -> None:
+        self.setCurrentRow((self.currentRow() + step) % max(self.count(), 1))
+
+
 class PromptEdit(QPlainTextEdit):
-    """Enter sends; Shift+Enter inserts a new line (T-UI-01)."""
+    """Enter sends; Shift+Enter inserts a new line (T-UI-01).
+
+    While commands are proposed, Up/Down choose, Tab or Enter completes, Escape closes.
+    """
 
     submitted = Signal()
 
+    def __init__(self) -> None:
+        super().__init__()
+        self.commands = CommandList()
+        self.commands.chosen.connect(self.complete_with)
+
+    def complete_with(self, entry: Suggestion) -> None:
+        self.setPlainText(entry.usage)
+        self.moveCursor(QTextCursor.MoveOperation.End)
+
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt override
+        if self._command_key(event):
+            event.accept()
+            return
         if event.key() in SEND_KEYS:
             if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
                 self.insertPlainText("\n")
@@ -54,6 +116,24 @@ class PromptEdit(QPlainTextEdit):
             event.accept()
             return
         super().keyPressEvent(event)
+
+    def _command_key(self, event: QKeyEvent) -> bool:
+        entry = self.commands.current()
+        if entry is None:
+            return False
+        key = event.key()
+        if key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            self.commands.step(-1 if key == Qt.Key.Key_Up else 1)
+            return True
+        typed = normalize(self.toPlainText())
+        if key == Qt.Key.Key_Tab or (key in SEND_KEYS and normalize(entry.usage) != typed):
+            self.complete_with(entry)
+            return True
+        return False
+
+    def focusNextPrevChild(self, next: bool) -> bool:  # noqa: N802, A002 - Qt override
+        # Tab completes a command instead of leaving the prompt.
+        return False if self.commands.current() is not None else super().focusNextPrevChild(next)
 
 
 class Bubble(QFrame):
@@ -213,6 +293,7 @@ class ChatView(QWidget):
         composer.setMaximumWidth(COLUMN_WIDTH)
         composer_layout = QVBoxLayout(composer)
         composer_layout.setContentsMargins(0, 0, 0, 0)
+        composer_layout.addWidget(self.prompt.commands)
         composer_layout.addLayout(row)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 8, 16, 12)
@@ -224,6 +305,9 @@ class ChatView(QWidget):
         layout.addLayout(centred)
 
         self.prompt.submitted.connect(self.send)
+        self.prompt.textChanged.connect(
+            lambda: self.prompt.commands.show_for(self.prompt.toPlainText())
+        )
         self.send_button.clicked.connect(self.send)
         self.cancel_button.clicked.connect(self.cancel)
         QShortcut(QKeySequence("Escape"), self, self.cancel)
@@ -420,7 +504,10 @@ class ChatView(QWidget):
             and isinstance(event, QKeyEvent)
             and event.key() == Qt.Key.Key_Escape
         ):
-            self.cancel()
+            if self.prompt.commands.isVisible():
+                self.prompt.commands.hide()  # first Escape closes the command list
+            else:
+                self.cancel()
             return True
         return super().eventFilter(watched, event)
 
