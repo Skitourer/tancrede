@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
+    QSpacerItem,
     QVBoxLayout,
     QWidget,
 )
@@ -56,6 +58,8 @@ class Bubble(QFrame):
         super().__init__()
         self.role = role
         self.setObjectName(f"{role}Bubble")
+        self._html = html
+        self._prefix = ""
         self.label = QLabel(html)
         self.label.setTextFormat(Qt.TextFormat.RichText)
         self.label.setWordWrap(True)
@@ -65,7 +69,13 @@ class Bubble(QFrame):
         layout.addWidget(self.label)
 
     def set_html(self, html: str) -> None:
-        self.label.setText(html)
+        self._html = html
+        self.label.setText(_with_prefix(self._prefix, html))
+
+    def set_prefix(self, prefix: str) -> None:
+        """Speaker shown before the text in terminal style ("" in chat style)."""
+        self._prefix = prefix
+        self.label.setText(_with_prefix(prefix, self._html))
 
 
 class ActionCard(QFrame):
@@ -118,8 +128,12 @@ class ChatView(QWidget):
         self, agent: AgentService, projects: ProjectService, parent: QWidget | None = None
     ) -> None:
         super().__init__(parent)
+        self.setObjectName("chatView")  # terminal style rules are scoped to this view
         self._agent = agent
         self._projects = projects
+        self.terminal = False
+        self._accent = ""
+        self._rows: list[tuple[QWidget, QSpacerItem, int]] = []
         self._token: CancelToken | None = None
         self._signals: object = None
         self._pending: Bubble | None = None
@@ -201,8 +215,29 @@ class ChatView(QWidget):
 
     def add_bubble(self, role: str, html: str) -> Bubble:
         bubble = Bubble(role, html)
+        bubble.set_prefix(self._prefix(role))
         self._append(bubble, indent=role == "user")
         return bubble
+
+    def set_terminal(self, terminal: bool, accent: str) -> None:
+        """Terminal style: speaker prefixes, every message on the left.
+
+        The monospace font and the shapes come from the theme style sheet.
+        """
+        self.terminal = terminal
+        self._accent = accent
+        for widget, spacer, width in self._rows:
+            spacer.changeSize(0 if terminal else width, 0, QSizePolicy.Policy.Fixed)
+            if isinstance(widget, Bubble):
+                widget.set_prefix(self._prefix(widget.role))
+        self.thread_layout.invalidate()
+
+    def _prefix(self, role: str) -> str:
+        if not self.terminal:
+            return ""
+        if role == "user":
+            return f"<b>{escape(t('ui.chat.terminal_user'))}</b>"
+        return f'<b style="color: {self._accent}">{escape(t("ui.chat.terminal_assistant"))}</b>'
 
     def add_card(self, card: Card) -> ActionCard:
         widget = ActionCard(card, self._agent, self._projects)
@@ -225,6 +260,7 @@ class ChatView(QWidget):
     def clear_thread(self) -> None:
         """Remove every message and card (new or forgotten conversation)."""
         self.items.clear()
+        self._rows.clear()
         self._pending = None
         while self.thread_layout.count() > 1:  # keep the leading stretch
             item = self.thread_layout.takeAt(1)
@@ -243,14 +279,17 @@ class ChatView(QWidget):
                 self.add_bubble("assistant", model_text_html(message.content))
 
     def _append(self, widget: QWidget, indent: bool) -> None:
-        """Assistant items use the full width; user messages are indented on the left."""
+        """Assistant items leave room on the right, user messages on the left (chat style)."""
         self.items.append(widget)
+        width = USER_INDENT if indent else ASSISTANT_INDENT
+        spacer = QSpacerItem(0 if self.terminal else width, 0, QSizePolicy.Policy.Fixed)
+        self._rows.append((widget, spacer, width))
         row = QHBoxLayout()
         if indent:
-            row.addSpacing(USER_INDENT)
+            row.addItem(spacer)
         row.addWidget(widget, 1)
         if not indent:
-            row.addSpacing(ASSISTANT_INDENT)
+            row.addItem(spacer)
         self.thread_layout.addLayout(row)
 
     def _range_changed(self, _minimum: int, maximum: int) -> None:
@@ -353,6 +392,15 @@ def _delete_layout(layout: QLayout) -> None:
         if item is not None and (widget := item.widget()) is not None:
             widget.deleteLater()
     layout.deleteLater()
+
+
+def _with_prefix(prefix: str, html: str) -> str:
+    """Prefix on the first line of the message, like a terminal prompt."""
+    if not prefix:
+        return html
+    if html.startswith("<p>"):
+        return f"<p>{prefix} {html[3:]}"
+    return f"<p>{prefix}</p>{html}"
 
 
 def _escape_lines(text: str) -> str:

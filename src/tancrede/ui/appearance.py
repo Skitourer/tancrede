@@ -18,6 +18,7 @@ FILE_NAME = "appearance.json"
 # Bundled with the app (SIL Open Font License, `assets/fonts/OFL.txt`): designed for
 # legibility, it is the house font of the "sage" identity (DECISIONS W3-09).
 HOUSE_FONT = "Atkinson Hyperlegible"
+MONO_FONT = "Atkinson Hyperlegible Mono"  # terminal style, same family and licence
 # The open-mode warning stays red in every theme: it must stand out (SPEC §4).
 OPEN_MODE_RED = "#b3261e"
 COLOUR = r"^#[0-9a-fA-F]{6}$"
@@ -47,6 +48,7 @@ class Appearance(BaseModel):
     assistant_bubble: str = Field(default="#f3f1eb", pattern=COLOUR)
     accent: str = Field(default="#3f6b5a", pattern=COLOUR)
     outline: str = Field(default="#e2ded4", pattern=COLOUR)
+    terminal: bool = False  # conversation shown as in a terminal, with any theme
 
 
 PRESETS: dict[str, Appearance] = {
@@ -160,6 +162,34 @@ QMenu::item:selected, QMenuBar::item:selected {{
 QLabel#modeIndicator {{ border-radius: 9px; padding: 2px 10px; }}
 QLabel#modeIndicator[mode="local"] {{ background: {a.user_bubble}; color: {a.text}; }}
 QLabel#modeIndicator[mode="open"] {{ background: {OPEN_MODE_RED}; color: #ffffff; }}
+{_terminal_rules(a) if a.terminal else ""}"""
+
+
+def _terminal_rules(a: Appearance) -> str:
+    """Terminal style: monospace, no bubbles or rounded shapes, framed buttons.
+
+    The font family is set here, scoped to the conversation: with an application style
+    sheet, a font set on a parent widget does not reach the messages added later.
+    """
+    chat = "QWidget#chatView"
+    return f"""
+{chat} QLabel, {chat} QPlainTextEdit {{ font-family: "{MONO_FONT}"; }}
+{chat} QFrame#userBubble, {chat} QFrame#assistantBubble {{
+    background: transparent; border: none; border-radius: 0;
+}}
+{chat} QFrame#proposalCard {{
+    background: transparent; border: 1px solid {a.outline}; border-radius: 0;
+}}
+{chat} QPushButton {{
+    background: transparent; color: {a.accent}; border: 1px solid {a.accent}; border-radius: 0;
+}}
+{chat} QPushButton#secondary, {chat} QPushButton:disabled {{
+    color: {a.text}; border: 1px solid {a.outline};
+}}
+{chat} QPlainTextEdit#prompt {{
+    background: {a.background}; border: none; border-top: 1px solid {a.outline};
+    border-radius: 0;
+}}
 """
 
 
