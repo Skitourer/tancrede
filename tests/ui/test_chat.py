@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
@@ -17,7 +18,7 @@ from tancrede.app.bootstrap import AppContext
 from tancrede.i18n import t
 from tancrede.ui.appearance import FILE_NAME, PRESETS, Appearance, load_appearance, stylesheet
 from tancrede.ui.appearance_dialog import AppearanceDialog, safe_font_name
-from tancrede.ui.shell import DesktopShell
+from tancrede.ui.shell import DesktopShell, app_font
 from tests.helpers_app import open_app, write_config
 
 
@@ -33,6 +34,7 @@ def ctx(tmp_path: Path) -> Iterator[AppContext]:
 
 @pytest.fixture
 def shell(ctx: AppContext, qtbot: QtBot) -> Iterator[DesktopShell]:
+    font = QApplication.font()
     window = DesktopShell(ctx)
     qtbot.addWidget(window)
     window.show()
@@ -40,6 +42,7 @@ def shell(ctx: AppContext, qtbot: QtBot) -> Iterator[DesktopShell]:
     app = QApplication.instance()
     if isinstance(app, QApplication):
         app.setStyleSheet("")  # do not leak the theme into other tests
+        app.setFont(font)
 
 
 def _type(shell: DesktopShell, text: str) -> None:
@@ -160,6 +163,7 @@ def test_t_ui_01_appearance_saved_and_restored(
     shell.set_appearance(dark)
     app = QApplication.instance()
     assert isinstance(app, QApplication) and dark.background in app.styleSheet()
+    assert app.font().pointSize() == 14
     assert load_appearance(ctx.paths.root) == dark
     again = DesktopShell(ctx)
     qtbot.addWidget(again)
@@ -192,5 +196,7 @@ def test_invalid_appearance_file_falls_back(tmp_path: Path) -> None:
 
 def test_stylesheet_and_font_names_are_sanitised() -> None:
     assert safe_font_name('Bad"; } QWidget {') == "Bad  QWidget "
-    sheet = stylesheet(Appearance(font_family="DejaVu Sans", font_size=12))
-    assert 'font-family: "DejaVu Sans";' in sheet and "font-size: 12pt" in sheet
+    appearance = Appearance(font_family="DejaVu Sans", font_size=12)
+    assert "font" not in stylesheet(appearance)  # the font is the application font
+    font = app_font(appearance, QFont())
+    assert (font.family(), font.pointSize()) == ("DejaVu Sans", 12)
