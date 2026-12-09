@@ -20,14 +20,14 @@ def test_migrations_reach_latest_version_and_are_idempotent(tmp_path: Path) -> N
 
 def test_upsert_versions_and_search(memory_db: sqlite3.Connection) -> None:
     repo = IndexRepository(memory_db)
-    first = repo.upsert("a.md", "markdown", None, "fp1", [Chunk("para:1-1", "Réunion à Grenoble")])
+    first = repo.upsert("a.md", "markdown", None, "fp1", [Chunk("para:1-1", "Réunion à Lyon")])
     assert first.version == 1
-    same = repo.upsert("a.md", "markdown", None, "fp1", [Chunk("para:1-1", "Réunion à Grenoble")])
+    same = repo.upsert("a.md", "markdown", None, "fp1", [Chunk("para:1-1", "Réunion à Lyon")])
     assert same.version == 1
     changed = repo.upsert("a.md", "markdown", None, "fp2", [Chunk("para:1-1", "Orion bench")])
     assert changed.version == 2
     assert repo.search("orion")[0].path_ref == "a.md"
-    assert repo.search("Grenoble") == []  # old chunks replaced
+    assert repo.search("Lyon") == []  # old chunks replaced
 
 
 def test_search_ignores_accents_and_fts_syntax(memory_db: sqlite3.Connection) -> None:
