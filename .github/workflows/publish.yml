@@ -24,6 +24,8 @@ jobs:
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "Tag $GITHUB_REF_NAME does not match version v$version"; exit 1
           fi
+      - name: Qt runtime libraries (headless UI tests)
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
       - run: uv sync --locked
       - run: uv run pytest
       - run: uv build
