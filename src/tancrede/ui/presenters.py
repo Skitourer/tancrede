@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from datetime import date
 from html import escape
@@ -190,22 +191,31 @@ def reply_html(reply: Reply) -> str:
 
 
 def model_text_html(text: str) -> str:
-    """Model text escaped first, then light markdown: **bold**, `- ` bullet lines."""
+    """Model text escaped first, then light markdown: **bold**, *italic*, bullet lines."""
     parts: list[str] = []
     bullets: list[str] = []
     for line in text.split("\n"):
-        html = _bold(escape(line.strip()))
-        if line.strip().startswith(("- ", "* ", "• ")):
-            bullets.append(f"<li>{html[2:].strip()}</li>")
+        stripped = line.strip()
+        if stripped.startswith(BULLET_MARKERS):
+            bullets.append(f"<li>{_inline(stripped[2:].strip())}</li>")
             continue
         if bullets:
             parts.append("<ul>" + "".join(bullets) + "</ul>")
             bullets = []
-        if html:
-            parts.append(f"<p>{html}</p>")
+        if stripped:
+            parts.append(f"<p>{_inline(stripped)}</p>")
     if bullets:
         parts.append("<ul>" + "".join(bullets) + "</ul>")
     return "".join(parts)
+
+
+BULLET_MARKERS = ("- ", "* ", "• ")
+# A single star pair hugging non-blank text, not part of a word or of a "**" marker.
+ITALIC = re.compile(r"(?<![*\w])\*(?=[^\s*])([^*]*?[^\s*])\*(?![*\w])")
+
+
+def _inline(text: str) -> str:
+    return ITALIC.sub(r"<i>\1</i>", _bold(escape(text)))
 
 
 def _bold(html: str) -> str:

@@ -34,6 +34,19 @@ def test_model_text_is_escaped_with_light_markdown() -> None:
     assert model_text_html("a ** b") == "<p>a ** b</p>"
 
 
+def test_model_text_renders_italic_without_stars() -> None:
+    html = model_text_html("Voici la **Tâche 4** : *« Revue Orion »*\n* *Statut* : à faire")
+    assert "<b>Tâche 4</b> : <i>« Revue Orion »</i>" in html
+    assert "<li><i>Statut</i> : à faire</li>" in html
+    assert "*" not in html
+
+
+def test_model_text_keeps_stars_that_are_not_italic() -> None:
+    assert model_text_html("3 * 4 = 12") == "<p>3 * 4 = 12</p>"
+    assert model_text_html("a*b*c") == "<p>a*b*c</p>"
+    assert model_text_html("*ouvert") == "<p>*ouvert</p>"
+
+
 def test_profile_reply_shows_every_dimension() -> None:
     html = agent_reply_html(AgentReply(local="commands.show", profile=DEFAULT))
     for label in ("Humour", "Tutoiement", "Concision", "1/5", "tu"):
