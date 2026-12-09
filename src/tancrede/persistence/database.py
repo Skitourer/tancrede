@@ -120,6 +120,10 @@ MIGRATIONS: tuple[str, ...] = (
         UNIQUE (kind, key)
     );
     """,
+    # 6 — W3: `/effacer` hides the messages on screen without ending the conversation.
+    """
+    ALTER TABLE conversations ADD COLUMN cleared_after INTEGER NOT NULL DEFAULT 0;
+    """,
 )
 
 

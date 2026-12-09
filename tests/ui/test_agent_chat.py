@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,9 @@ from pytestqt.qtbot import QtBot
 
 from tancrede.app.bootstrap import AppContext
 from tancrede.i18n import t
+from tancrede.ui import chat_view
 from tancrede.ui.chat_view import Bubble, ChatView
+from tancrede.ui.presenters import Theme
 from tests.helpers_agent import ScriptedGateway, build_agent, say
 from tests.helpers_app import open_app, write_config
 
@@ -149,3 +152,28 @@ def test_escape_closes_the_command_list_first(ctx: AppContext, qtbot: QtBot) -> 
     assert view.prompt.commands.isVisible()
     QTest.keyClick(view.prompt, Qt.Key.Key_Escape)
     assert not view.prompt.commands.isVisible() and view.prompt.toPlainText() == "/"
+
+
+def test_old_items_leave_the_screen_with_a_note(
+    ctx: AppContext, qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(chat_view, "MAX_THREAD_ITEMS", 5)
+    view = _chat(ctx, qtbot)
+    for number in range(8):
+        view.add_bubble("user", f"<p>message {number}</p>")
+    assert len(view.items) == 5 and view.trimmed_note.isVisible()
+    assert "message 7" in view.transcript() and "message 2" not in view.transcript()
+    assert view.thread_layout.count() == chat_view.FIRST_ROW + 5
+    view.clear_thread()
+    assert not view.trimmed_note.isVisible() and view.thread_layout.count() == chat_view.FIRST_ROW
+
+
+def test_message_times_shown_on_request(ctx: AppContext, qtbot: QtBot) -> None:
+    view = _chat(ctx, qtbot)
+    old = datetime(2026, 12, 1, 9, 5).astimezone()
+    bubble = view.add_bubble("user", "<p>ancien</p>", old)
+    assert "09:05" not in bubble.label.text()
+    view.set_style(terminal=False, theme=Theme(), timestamps=True)
+    assert "01/12/2026 09:05" in bubble.label.text()
+    view.set_style(terminal=True, theme=Theme(), timestamps=True)
+    assert "01/12/2026 09:05</span> <b>vous ›</b>" in bubble.label.text()

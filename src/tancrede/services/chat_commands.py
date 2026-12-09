@@ -26,6 +26,7 @@ class CommandKind(StrEnum):
     UNDO = "undo"
     HISTORY = "history"
     NEW = "new"
+    CLEAR = "clear"
     FORGET = "forget"
     INVALID = "invalid"  # message key in `error`, details in `params`
 
@@ -137,6 +138,8 @@ def parse_command(message: str) -> Command | None:
         return _personality(rest)
     if _is(name, "commands.names.new"):
         return Command(CommandKind.NEW)
+    if _is(name, "commands.names.clear"):
+        return Command(CommandKind.CLEAR)
     if _is(name, "commands.names.forget"):
         return Command(CommandKind.FORGET)
     return Command(CommandKind.INVALID, error="commands.unknown", params=(("word", name),))
@@ -158,6 +161,7 @@ class Suggestion:
 
 SIMPLE_COMMANDS = (
     ("help", ""),
+    ("clear", ""),
     ("new", ""),
     ("forget", ""),
     ("personality", ""),

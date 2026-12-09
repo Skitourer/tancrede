@@ -197,7 +197,7 @@ class AgentService:
         return self._fallback.opening_brief()
 
     def recent_messages(self) -> list[StoredMessage]:
-        return self._conversations.recent(self._conversation, HISTORY_MESSAGES * 2)
+        return self._conversations.visible(self._conversation, HISTORY_MESSAGES * 2)
 
     def profile(self) -> PersonalityProfile:
         return self._personality.current()
@@ -493,6 +493,9 @@ class AgentService:
             case CommandKind.NEW:
                 self._conversation = self._conversations.start()
                 return AgentReply(local="commands.new_conversation", reset=True)
+            case CommandKind.CLEAR:
+                self._conversations.clear_screen(self._conversation)
+                return AgentReply(local="commands.cleared", reset=True)
             case CommandKind.FORGET:
                 return AgentReply(local="commands.forget_card", cards=(Card(CardKind.FORGET),))
             case CommandKind.INVALID:

@@ -42,6 +42,26 @@ class ConversationRepository:
         ).fetchall()
         return [StoredMessage(r[0], r[1], r[2]) for r in reversed(rows)]
 
+    def visible(self, conversation_id: int, limit: int) -> list[StoredMessage]:
+        """The last `limit` messages still on screen (after the last `/effacer`)."""
+        rows = self._conn.execute(
+            "SELECT m.role, m.content, m.created_at FROM messages m"
+            " JOIN conversations c ON c.id = m.conversation_id"
+            " WHERE m.conversation_id = ? AND m.id > c.cleared_after"
+            " ORDER BY m.id DESC LIMIT ?",
+            (conversation_id, limit),
+        ).fetchall()
+        return [StoredMessage(r[0], r[1], r[2]) for r in reversed(rows)]
+
+    def clear_screen(self, conversation_id: int) -> None:
+        """Messages so far are no longer shown; they stay stored and sent as history."""
+        self._conn.execute(
+            "UPDATE conversations SET cleared_after ="
+            " (SELECT COALESCE(MAX(id), 0) FROM messages WHERE conversation_id = ?)"
+            " WHERE id = ?",
+            (conversation_id, conversation_id),
+        )
+
     def forget(self, conversation_id: int) -> None:
         """User request: the conversation and its messages are deleted."""
         with transaction(self._conn):

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from tancrede.domain.personality import DEFAULT, Dimension
 from tancrede.services.agent_service import (
     AgentReply,
@@ -15,6 +17,7 @@ from tancrede.ui.presenters import (
     Theme,
     agent_reply_html,
     describe_card,
+    message_time,
     model_text_html,
     themed_html,
 )
@@ -95,3 +98,9 @@ def test_personality_catalogue_gives_labels_in_the_interface_language() -> None:
     assert "formality (Formalité): familiar = « familier »" in catalogue
     assert "humour (Humour): de 0 (aucun) à 5 (très marqué)" in catalogue
     assert "always use the labels" in catalogue
+
+
+def test_message_time_today_and_older() -> None:
+    now = datetime(2026, 12, 9, 18, 0)
+    assert message_time(datetime(2026, 12, 9, 14, 32), now) == "14:32"
+    assert message_time(datetime(2026, 12, 7, 9, 5), now) == "07/12/2026 09:05"

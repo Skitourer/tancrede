@@ -6,6 +6,7 @@ run off the UI thread; a card changes something only from its Confirm button (R3
 
 from __future__ import annotations
 
+from datetime import datetime
 from html import escape
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
@@ -36,6 +37,7 @@ from tancrede.ui.presenters import (
     Theme,
     agent_reply_html,
     describe_card,
+    message_time,
     model_text_html,
     themed_html,
 )
@@ -49,6 +51,8 @@ TYPING_INTERVAL_MS = 400  # one dot after the other, like usual messaging apps
 DIM_SHARE = 0.7  # dots not lit fade this far towards the background
 COMMAND_LIST_HEIGHT = 180  # pixels: about six commands, the list scrolls beyond
 SUGGESTION_ROLE = Qt.ItemDataRole.UserRole
+MAX_THREAD_ITEMS = 200  # messages and cards on screen; older ones stay stored
+FIRST_ROW = 2  # thread layout: stretch, trimmed note, then one row per item
 COLUMN_WIDTH = 760  # pixels: a centred reading column, lines stay easy to follow
 
 
@@ -143,13 +147,15 @@ class PromptEdit(QPlainTextEdit):
 
 
 class Bubble(QFrame):
-    def __init__(self, role: str, html: str) -> None:
+    def __init__(self, role: str, html: str, moment: datetime | None = None) -> None:
         super().__init__()
         self.role = role
         self.setObjectName(f"{role}Bubble")
+        self.moment = moment or datetime.now().astimezone()
         self._html = html
         self._prefix = ""
         self._theme = Theme()
+        self._timestamps = False
         self._timer: QTimer | None = None
         self._step = 0
         self.label = QLabel(html)
@@ -200,15 +206,25 @@ class Bubble(QFrame):
         self._render()
         self._step += 1
 
-    def set_style(self, prefix: str, theme: Theme) -> None:
-        """Speaker shown before the text in terminal style ("" in chat style) and the
-        theme colours of headings and code."""
+    def set_style(self, prefix: str, theme: Theme, timestamps: bool = False) -> None:
+        """Speaker shown before the text in terminal style ("" in chat style), theme
+        colours of headings and code, and the optional time of the message."""
         self._prefix = prefix
         self._theme = theme
+        self._timestamps = timestamps
         self._render()
 
     def _render(self) -> None:
-        self.label.setText(_with_prefix(self._prefix, themed_html(self._html, self._theme)))
+        html = themed_html(self._html, self._theme)
+        prefix = self._prefix
+        if self._timestamps:
+            when = escape(message_time(self.moment, datetime.now().astimezone()))
+            stamp = f'<span style="color: {self._theme.muted}">{when}</span>'
+            if prefix:  # terminal style: on the same line, before the speaker
+                prefix = f"{stamp} {prefix}"
+            else:
+                html = f'<p style="font-size: small">{stamp}</p>{html}'
+        self.label.setText(_with_prefix(prefix, html))
 
 
 class ActionCard(QFrame):
@@ -265,6 +281,7 @@ class ChatView(QWidget):
         self._agent = agent
         self._projects = projects
         self.terminal = False
+        self.timestamps = False
         self._theme = Theme()
         self._rows: list[tuple[QWidget, QSpacerItem, int]] = []
         self._token: CancelToken | None = None
@@ -275,6 +292,10 @@ class ChatView(QWidget):
         self.thread_widget = QWidget()
         self.thread_layout = QVBoxLayout(self.thread_widget)
         self.thread_layout.addStretch(1)
+        # Shown once old items leave the screen (MAX_THREAD_ITEMS); they stay stored.
+        self.trimmed_note = QLabel(_note("ui.chat.trimmed"))
+        self.trimmed_note.hide()
+        self.thread_layout.addWidget(self.trimmed_note)
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setWidget(self.thread_widget)
@@ -348,21 +369,23 @@ class ChatView(QWidget):
     def cards(self) -> list[ActionCard]:
         return [item for item in self.items if isinstance(item, ActionCard)]
 
-    def add_bubble(self, role: str, html: str) -> Bubble:
-        bubble = Bubble(role, html)
-        bubble.set_style(self._prefix(role), self._theme)
+    def add_bubble(self, role: str, html: str, moment: datetime | None = None) -> Bubble:
+        bubble = Bubble(role, html, moment)
+        bubble.set_style(self._prefix(role), self._theme, self.timestamps)
         self._append(bubble, indent=role == "user")
         return bubble
 
-    def set_style(self, terminal: bool, theme: Theme) -> None:
-        """Theme colours in messages; terminal style: speaker prefixes, every message on
-        the left (the monospace font and the shapes come from the style sheet)."""
+    def set_style(self, terminal: bool, theme: Theme, timestamps: bool = False) -> None:
+        """Theme colours in messages, optional time of each message; terminal style:
+        speaker prefixes, every message on the left (the monospace font and the shapes
+        come from the style sheet)."""
         self.terminal = terminal
+        self.timestamps = timestamps
         self._theme = theme
         for widget, spacer, width in self._rows:
             spacer.changeSize(0 if terminal else width, 0, QSizePolicy.Policy.Fixed)
             if isinstance(widget, Bubble):
-                widget.set_style(self._prefix(widget.role), theme)
+                widget.set_style(self._prefix(widget.role), theme, timestamps)
         self.thread_layout.invalidate()
 
     def _prefix(self, role: str) -> str:
@@ -397,10 +420,14 @@ class ChatView(QWidget):
         self.items.clear()
         self._rows.clear()
         self._pending = None
-        while self.thread_layout.count() > 1:  # keep the leading stretch
-            item = self.thread_layout.takeAt(1)
-            if item is not None and isinstance(row := item.layout(), QLayout):
-                _delete_layout(row)
+        self.trimmed_note.hide()
+        while self.thread_layout.count() > FIRST_ROW:
+            self._delete_row(FIRST_ROW)
+
+    def _delete_row(self, index: int) -> None:
+        item = self.thread_layout.takeAt(index)
+        if item is not None and isinstance(row := item.layout(), QLayout):
+            _delete_layout(row)
 
     def _restore(self) -> None:
         messages = self._agent.recent_messages()
@@ -408,10 +435,11 @@ class ChatView(QWidget):
             return
         self.add_bubble("assistant", _note("ui.chat.restored"))
         for message in messages:
+            moment = _local_time(message.created_at)
             if message.role == "user":
-                self.add_bubble("user", _escape_lines(message.content))
+                self.add_bubble("user", _escape_lines(message.content), moment)
             else:
-                self.add_bubble("assistant", model_text_html(message.content))
+                self.add_bubble("assistant", model_text_html(message.content), moment)
 
     def _append(self, widget: QWidget, indent: bool) -> None:
         """Assistant items leave room on the right, user messages on the left (chat style)."""
@@ -426,6 +454,11 @@ class ChatView(QWidget):
         if not indent:
             row.addItem(spacer)
         self.thread_layout.addLayout(row)
+        while len(self.items) > MAX_THREAD_ITEMS:  # keep the window light
+            self.items.pop(0)
+            self._rows.pop(0)
+            self._delete_row(FIRST_ROW)
+            self.trimmed_note.show()
 
     def _range_changed(self, _minimum: int, maximum: int) -> None:
         if self._follow:
@@ -528,8 +561,17 @@ def _delete_layout(layout: QLayout) -> None:
     while layout.count():
         item = layout.takeAt(0)
         if item is not None and (widget := item.widget()) is not None:
+            widget.hide()  # gone at once; the deletion itself waits for the event loop
             widget.deleteLater()
     layout.deleteLater()
+
+
+def _local_time(stored: str) -> datetime | None:
+    """Stored UTC time (ISO 8601) in the local time zone; None when unreadable."""
+    try:
+        return datetime.fromisoformat(stored).astimezone()
+    except ValueError:
+        return None
 
 
 def _with_prefix(prefix: str, html: str) -> str:

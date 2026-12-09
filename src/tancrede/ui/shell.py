@@ -10,7 +10,13 @@ from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QStackedWidget
 
 from tancrede.app.bootstrap import AppContext
 from tancrede.i18n import t
-from tancrede.ui.appearance import Appearance, load_appearance, save_appearance, stylesheet
+from tancrede.ui.appearance import (
+    Appearance,
+    load_appearance,
+    mix,
+    save_appearance,
+    stylesheet,
+)
 from tancrede.ui.appearance_dialog import AppearanceDialog
 from tancrede.ui.chat_view import ChatView
 from tancrede.ui.identity import app_icon, load_house_fonts
@@ -64,7 +70,7 @@ class DesktopShell(QMainWindow):
             self.stack.addWidget(view)
         self.setCentralWidget(self.stack)
         self._build_menus()
-        self._apply_terminal()
+        self._apply_chat_style()
 
         self.mode_indicator = ModeIndicator(ctx.mode, ctx.mode_overridden, ctx.destinations)
         self.statusBar().addPermanentWidget(self.mode_indicator)
@@ -88,6 +94,11 @@ class DesktopShell(QMainWindow):
         self.terminal_action.toggled.connect(self.set_terminal)
         views.addAction(self.terminal_action)
         self.addAction(self.terminal_action)
+        self.timestamps_action = QAction(t("ui.menu.timestamps"), self)
+        self.timestamps_action.setCheckable(True)
+        self.timestamps_action.setChecked(self.appearance.timestamps)
+        self.timestamps_action.toggled.connect(self.set_timestamps)
+        views.addAction(self.timestamps_action)
         settings = self.menuBar().addMenu(t("ui.menu.settings"))
         appearance = QAction(t("ui.menu.appearance"), self)
         appearance.setShortcut(QKeySequence("Ctrl+,"))
@@ -95,6 +106,11 @@ class DesktopShell(QMainWindow):
         settings.addAction(appearance)
         self.addAction(appearance)
         conversation = self.menuBar().addMenu(t("ui.menu.conversation"))
+        clear = QAction(t("ui.menu.clear_screen"), self)
+        clear.setShortcut(QKeySequence("Ctrl+L"))
+        clear.triggered.connect(partial(self.run_command, "/effacer"))
+        conversation.addAction(clear)
+        self.addAction(clear)
         for key, command in (
             ("new_conversation", "/nouvelle"),
             ("forget_conversation", "/oublier"),
@@ -129,7 +145,7 @@ class DesktopShell(QMainWindow):
         """Apply and keep for the next start (T-UI-01)."""
         self.appearance = appearance
         apply_appearance(appearance)
-        self._apply_terminal()
+        self._apply_chat_style()
         save_appearance(self._settings_dir, appearance)
 
     def set_terminal(self, terminal: bool) -> None:
@@ -137,7 +153,16 @@ class DesktopShell(QMainWindow):
         if terminal != self.appearance.terminal:
             self.set_appearance(self.appearance.model_copy(update={"terminal": terminal}))
 
-    def _apply_terminal(self) -> None:
-        theme = Theme(accent=self.appearance.accent, code_background=self.appearance.outline)
-        self.chat.set_style(self.appearance.terminal, theme)
-        self.terminal_action.setChecked(self.appearance.terminal)
+    def set_timestamps(self, timestamps: bool) -> None:
+        """View menu: time of each message, kept with the appearance."""
+        if timestamps != self.appearance.timestamps:
+            self.set_appearance(self.appearance.model_copy(update={"timestamps": timestamps}))
+
+    def _apply_chat_style(self) -> None:
+        a = self.appearance
+        theme = Theme(
+            accent=a.accent, code_background=a.outline, muted=mix(a.text, a.background, 0.45)
+        )
+        self.chat.set_style(a.terminal, theme, a.timestamps)
+        self.terminal_action.setChecked(a.terminal)
+        self.timestamps_action.setChecked(a.timestamps)

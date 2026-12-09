@@ -49,6 +49,7 @@ class Appearance(BaseModel):
     accent: str = Field(default="#3f6b5a", pattern=COLOUR)
     outline: str = Field(default="#e2ded4", pattern=COLOUR)
     terminal: bool = False  # conversation shown as in a terminal, with any theme
+    timestamps: bool = False  # time of each message, full date when older than today
 
 
 PRESETS: dict[str, Appearance] = {
