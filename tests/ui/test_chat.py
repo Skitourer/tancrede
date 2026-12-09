@@ -19,13 +19,16 @@ from tancrede.i18n import t
 from tancrede.ui.appearance import (
     FILE_NAME,
     HOUSE_FONT,
+    MONO_FONT,
     OPEN_MODE_RED,
+    PRESET_FIELDS,
     PRESETS,
     Appearance,
     load_appearance,
     stylesheet,
 )
 from tancrede.ui.appearance_dialog import AppearanceDialog, safe_font_name
+from tancrede.ui.chat_view import Bubble
 from tancrede.ui.shell import DesktopShell, app_font
 from tests.helpers_app import open_app, write_config
 
@@ -239,3 +242,36 @@ def _assistant_rule(appearance: Appearance) -> str:
     sheet = stylesheet(appearance)
     start = sheet.index("QFrame#assistantBubble {")
     return sheet[start : sheet.index("}", start)]
+
+
+def test_terminal_style_toggles_and_is_kept(
+    shell: DesktopShell, ctx: AppContext, qtbot: QtBot
+) -> None:
+    shell.chat.add_bubble("user", "<p>Où en est Orion ?</p>")
+    shell.terminal_action.trigger()
+    assert shell.appearance.terminal and shell.chat.terminal
+    bubble = shell.chat.items[-1]
+    assert isinstance(bubble, Bubble)
+    assert "vous ›" in shell.chat.transcript() and "tancrède ›" in shell.chat.transcript()
+    app = QApplication.instance()
+    assert isinstance(app, QApplication) and f'font-family: "{MONO_FONT}"' in app.styleSheet()
+    assert load_appearance(ctx.paths.root).terminal
+    again = DesktopShell(ctx)
+    qtbot.addWidget(again)
+    assert again.chat.terminal and again.terminal_action.isChecked()
+    shell.terminal_action.trigger()
+    assert not shell.chat.terminal and "vous ›" not in shell.chat.transcript()
+
+
+def test_terminal_prefix_sits_on_the_first_line() -> None:
+    bubble = Bubble("assistant", "<p>Bonjour</p>")
+    bubble.set_prefix("<b>tancrède ›</b>")
+    assert bubble.label.text() == "<p><b>tancrède ›</b> Bonjour</p>"
+    bubble.set_html("<ul><li>un</li></ul>")
+    assert bubble.label.text() == "<p><b>tancrède ›</b></p><ul><li>un</li></ul>"
+    bubble.set_prefix("")
+    assert bubble.label.text() == "<ul><li>un</li></ul>"
+
+
+def test_presets_keep_the_terminal_choice() -> None:
+    assert "terminal" not in PRESET_FIELDS

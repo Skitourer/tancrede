@@ -388,8 +388,11 @@ appearance = "Apparence…"
 conversation = "Conversation"
 new_conversation = "Nouvelle conversation"
 forget_conversation = "Oublier cette conversation…"
+terminal = "Style terminal"
 
 [ui.chat]
+terminal_user = "vous ›"
+terminal_assistant = "tancrède ›"
 placeholder = "Écrivez à Tancrède… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"
 welcome = "Bonjour, je suis Tancrède. Voici votre point du jour."
 thinking = "Je réfléchis… (Échap pour annuler)"

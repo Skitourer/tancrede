@@ -63,6 +63,7 @@ class DesktopShell(QMainWindow):
             self.stack.addWidget(view)
         self.setCentralWidget(self.stack)
         self._build_menus()
+        self._apply_terminal()
 
         self.mode_indicator = ModeIndicator(ctx.mode, ctx.mode_overridden, ctx.destinations)
         self.statusBar().addPermanentWidget(self.mode_indicator)
@@ -78,6 +79,14 @@ class DesktopShell(QMainWindow):
             action.triggered.connect(partial(self.show_view, number))
             views.addAction(action)
             self.addAction(action)  # shortcut active even with the menu bar hidden
+        views.addSeparator()
+        self.terminal_action = QAction(t("ui.menu.terminal"), self)
+        self.terminal_action.setCheckable(True)
+        self.terminal_action.setChecked(self.appearance.terminal)
+        self.terminal_action.setShortcut(QKeySequence("Ctrl+T"))
+        self.terminal_action.toggled.connect(self.set_terminal)
+        views.addAction(self.terminal_action)
+        self.addAction(self.terminal_action)
         settings = self.menuBar().addMenu(t("ui.menu.settings"))
         appearance = QAction(t("ui.menu.appearance"), self)
         appearance.setShortcut(QKeySequence("Ctrl+,"))
@@ -118,4 +127,14 @@ class DesktopShell(QMainWindow):
         """Apply and keep for the next start (T-UI-01)."""
         self.appearance = appearance
         apply_appearance(appearance)
+        self._apply_terminal()
         save_appearance(self._settings_dir, appearance)
+
+    def set_terminal(self, terminal: bool) -> None:
+        """View menu: conversation in terminal style, kept with the appearance."""
+        if terminal != self.appearance.terminal:
+            self.set_appearance(self.appearance.model_copy(update={"terminal": terminal}))
+
+    def _apply_terminal(self) -> None:
+        self.chat.set_terminal(self.appearance.terminal, self.appearance.accent)
+        self.terminal_action.setChecked(self.appearance.terminal)
