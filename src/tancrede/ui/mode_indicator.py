@@ -18,15 +18,15 @@ class ModeIndicator(QLabel):
     ) -> None:
         super().__init__(parent)
         self.setObjectName("modeIndicator")
+        # Colours come from the theme style sheet (`appearance.stylesheet`), by mode.
+        self.setProperty("mode", "open" if mode == "open" else "local")
         if mode == "open":
             # The models receiving data are named, their addresses are in the tooltip.
             models = ", ".join(dict.fromkeys(d.model for d in destinations))
             self.setText(t("mode.indicator_open", models=models or t("mode.no_destination")))
-            self.setStyleSheet("QLabel { background: #b3261e; color: white; padding: 2px 8px; }")
         else:
             key = "mode.indicator_overridden" if overridden else "mode.indicator_enclave"
             self.setText(t(key))
-            self.setStyleSheet("QLabel { background: #1f6f43; color: white; padding: 2px 8px; }")
         tooltip = self.text()
         if mode == "open":
             tooltip += "\n" + destinations_text(destinations)

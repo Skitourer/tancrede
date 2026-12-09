@@ -16,7 +16,15 @@ from pytestqt.qtbot import QtBot
 
 from tancrede.app.bootstrap import AppContext
 from tancrede.i18n import t
-from tancrede.ui.appearance import FILE_NAME, PRESETS, Appearance, load_appearance, stylesheet
+from tancrede.ui.appearance import (
+    FILE_NAME,
+    HOUSE_FONT,
+    OPEN_MODE_RED,
+    PRESETS,
+    Appearance,
+    load_appearance,
+    stylesheet,
+)
 from tancrede.ui.appearance_dialog import AppearanceDialog, safe_font_name
 from tancrede.ui.shell import DesktopShell, app_font
 from tests.helpers_app import open_app, write_config
@@ -200,3 +208,34 @@ def test_stylesheet_and_font_names_are_sanitised() -> None:
     assert "font" not in stylesheet(appearance)  # the font is the application font
     font = app_font(appearance, QFont())
     assert (font.family(), font.pointSize()) == ("DejaVu Sans", 12)
+
+
+def test_open_mode_warning_stays_red_in_every_theme() -> None:
+    for appearance in PRESETS.values():
+        sheet = stylesheet(appearance)
+        assert f'QLabel#modeIndicator[mode="open"] {{ background: {OPEN_MODE_RED};' in sheet
+
+
+def test_preset_brings_back_the_house_font(shell: DesktopShell, qtbot: QtBot) -> None:
+    dialog = AppearanceDialog(Appearance(font_family="DejaVu Sans"), lambda _value: None)
+    qtbot.addWidget(dialog)
+    dialog.preset.setCurrentIndex(dialog.preset.findData("linen"))
+    assert dialog.value.font_family == HOUSE_FONT
+    assert dialog.value.assistant_bubble == PRESETS["linen"].assistant_bubble
+
+
+def test_assistant_bubble_outlined_only_when_it_is_a_card() -> None:
+    assert "border: 1px solid" not in _assistant_rule(PRESETS["light"])
+    assert "border: 1px solid" in _assistant_rule(PRESETS["linen"])
+
+
+def test_saved_file_without_outline_gets_the_default(tmp_path: Path) -> None:
+    (tmp_path / FILE_NAME).write_text(json.dumps({"background": "#202020"}), encoding="utf-8")
+    loaded = load_appearance(tmp_path)
+    assert (loaded.background, loaded.outline) == ("#202020", Appearance().outline)
+
+
+def _assistant_rule(appearance: Appearance) -> str:
+    sheet = stylesheet(appearance)
+    start = sheet.index("QFrame#assistantBubble {")
+    return sheet[start : sheet.index("}", start)]
