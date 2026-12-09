@@ -32,6 +32,7 @@ SEND_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
 USER_INDENT = 140  # pixels: user messages on the right, as in usual chat apps
 ASSISTANT_INDENT = 40
 FOLLOW_MARGIN = 8  # pixels from the bottom still counted as "at the bottom"
+COLUMN_WIDTH = 760  # pixels: a centred reading column, lines stay easy to follow
 
 
 class PromptEdit(QPlainTextEdit):
@@ -60,7 +61,7 @@ class Bubble(QFrame):
         self.label.setWordWrap(True)
         self.label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setContentsMargins(14, 10, 14, 10)
         layout.addWidget(self.label)
 
     def set_html(self, html: str) -> None:
@@ -84,12 +85,13 @@ class ActionCard(QFrame):
         self.status.setWordWrap(True)
         self.confirm_button = QPushButton(t("ui.proposals.confirm"))
         self.reject_button = QPushButton(t("ui.proposals.reject"))
+        self.reject_button.setObjectName("secondary")
         buttons = QHBoxLayout()
         buttons.addWidget(self.status, 1)
         buttons.addWidget(self.reject_button)
         buttons.addWidget(self.confirm_button)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setContentsMargins(16, 12, 16, 12)
         layout.addWidget(self.label)
         layout.addLayout(buttons)
         self.confirm_button.clicked.connect(self.confirm)
@@ -129,6 +131,8 @@ class ChatView(QWidget):
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setWidget(self.thread_widget)
+        self.thread_widget.setMaximumWidth(COLUMN_WIDTH)
+        self.scroll_area.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         # Follow the end of the thread while the person is at the bottom: the range grows
         # after the layout, so scrolling right after adding a widget is too early.
         self._follow = True
@@ -136,10 +140,12 @@ class ChatView(QWidget):
         bar.rangeChanged.connect(self._range_changed)
         bar.valueChanged.connect(self._value_changed)
         self.prompt = PromptEdit()
+        self.prompt.setObjectName("prompt")
         self.prompt.setPlaceholderText(t("ui.chat.placeholder"))
         self.prompt.setFixedHeight(90)
         self.send_button = QPushButton(t("ui.conversation.send"))
         self.cancel_button = QPushButton(t("ui.conversation.cancel"))
+        self.cancel_button.setObjectName("secondary")
         self.cancel_button.setEnabled(False)
         self.status = QLabel()
 
@@ -149,10 +155,20 @@ class ChatView(QWidget):
         column.addWidget(self.send_button)
         column.addWidget(self.cancel_button)
         row.addLayout(column)
+        composer = QWidget()
+        composer.setMaximumWidth(COLUMN_WIDTH)
+        composer_layout = QVBoxLayout(composer)
+        composer_layout.setContentsMargins(0, 0, 0, 0)
+        composer_layout.addWidget(self.status)
+        composer_layout.addLayout(row)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 8, 16, 12)
         layout.addWidget(self.scroll_area, 1)
-        layout.addWidget(self.status)
-        layout.addLayout(row)
+        centred = QHBoxLayout()  # the composer fills the column, centred like the thread
+        centred.addStretch(1)
+        centred.addWidget(composer, 100)
+        centred.addStretch(1)
+        layout.addLayout(centred)
 
         self.prompt.submitted.connect(self.send)
         self.send_button.clicked.connect(self.send)

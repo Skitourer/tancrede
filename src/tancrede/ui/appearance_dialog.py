@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from tancrede.i18n import t
-from tancrede.ui.appearance import COLOUR_FIELDS, PRESETS, Appearance, contrast
+from tancrede.ui.appearance import COLOUR_FIELDS, PRESET_FIELDS, PRESETS, Appearance, contrast
 
 FONT_NAME_ALLOWED = set(" .-_")
 
@@ -103,8 +103,7 @@ class AppearanceDialog(QDialog):
     def _preset_chosen(self, index: int) -> None:
         name = self.preset.itemData(index)
         if name:
-            colours = PRESETS[name].model_dump(include=set(COLOUR_FIELDS))
-            self.apply(self._updated(colours))
+            self.apply(self._updated(PRESETS[name].model_dump(include=PRESET_FIELDS)))
 
     def _font_changed(self, font: QFont) -> None:
         self.apply(self._updated({"font_family": safe_font_name(font.family())}))
@@ -116,6 +115,13 @@ class AppearanceDialog(QDialog):
         return Appearance.model_validate({**self.value.model_dump(), **changes})
 
     def _refresh_buttons(self) -> None:
+        if (
+            self.value.font_family
+            and self.font_box.currentFont().family() != self.value.font_family
+        ):
+            self.font_box.blockSignals(True)  # showing the value must not change it
+            self.font_box.setCurrentFont(QFont(self.value.font_family))
+            self.font_box.blockSignals(False)
         for name, button in self.colour_buttons.items():
             colour = getattr(self.value, name)
             button.setText(colour)

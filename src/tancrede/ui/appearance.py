@@ -18,34 +18,56 @@ FILE_NAME = "appearance.json"
 # Bundled with the app (SIL Open Font License, `assets/fonts/OFL.txt`): designed for
 # legibility, it is the house font of the "sage" identity (DECISIONS W3-09).
 HOUSE_FONT = "Atkinson Hyperlegible"
+# The open-mode warning stays red in every theme: it must stand out (SPEC §4).
+OPEN_MODE_RED = "#b3261e"
 COLOUR = r"^#[0-9a-fA-F]{6}$"
 FONT_NAME = r"^[\w .\-]*$"  # letters, digits, spaces, dots and dashes; "" = system font
-COLOUR_FIELDS = ("background", "surface", "text", "user_bubble", "assistant_bubble", "accent")
+COLOUR_FIELDS = (
+    "background",
+    "surface",
+    "text",
+    "user_bubble",
+    "assistant_bubble",
+    "accent",
+    "outline",
+)
+PRESET_FIELDS = {"font_family", *COLOUR_FIELDS}  # a preset is the whole look, font included
 
 
 class Appearance(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True)
 
-    # Default: the "sage" identity (linen ground, forest text, sage accent).
+    # Default: "soft sage" (linen ground, assistant without bubble, no hard borders).
     font_family: str = Field(default=HOUSE_FONT, pattern=FONT_NAME, max_length=80)
     font_size: int = Field(default=11, ge=8, le=28)
     background: str = Field(default="#f3f1eb", pattern=COLOUR)
     surface: str = Field(default="#ffffff", pattern=COLOUR)
-    text: str = Field(default="#26312c", pattern=COLOUR)
+    text: str = Field(default="#34403a", pattern=COLOUR)
     user_bubble: str = Field(default="#dde8e1", pattern=COLOUR)
-    assistant_bubble: str = Field(default="#ffffff", pattern=COLOUR)
+    assistant_bubble: str = Field(default="#f3f1eb", pattern=COLOUR)
     accent: str = Field(default="#3f6b5a", pattern=COLOUR)
+    outline: str = Field(default="#e2ded4", pattern=COLOUR)
 
 
 PRESETS: dict[str, Appearance] = {
     "light": Appearance(),
     "dark": Appearance(
-        background="#1e2622",
-        surface="#2b3631",
-        text="#e8eeea",
-        user_bubble="#3e5c50",
-        assistant_bubble="#2b3631",
+        background="#1f2623",
+        surface="#29322e",
+        text="#dfe6e1",
+        user_bubble="#34463e",
+        assistant_bubble="#1f2623",
         accent="#8dbba6",
+        outline="#36423c",
+    ),
+    "linen": Appearance(
+        background="#f7f3ec",
+        surface="#ffffff",
+        text="#3a332c",
+        user_bubble="#f1dfd2",
+        assistant_bubble="#ffffff",
+        accent="#a8553a",
+        outline="#e7dfd3",
     ),
     "sepia": Appearance(
         background="#f4ecd8",
@@ -54,6 +76,7 @@ PRESETS: dict[str, Appearance] = {
         user_bubble="#e6d3ad",
         assistant_bubble="#fbf6ea",
         accent="#8a5a2b",
+        outline="#e3d6b8",
     ),
     "blue": Appearance(
         background="#f6f7f9",
@@ -62,6 +85,7 @@ PRESETS: dict[str, Appearance] = {
         user_bubble="#dbe8ff",
         assistant_bubble="#ffffff",
         accent="#2f6fdf",
+        outline="#d5dbe3",
     ),
 }
 
@@ -104,25 +128,41 @@ def stylesheet(a: Appearance) -> str:
 QWidget {{ background: {a.background}; color: {a.text}; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: {a.background}; border: none; }}
 QPlainTextEdit, QLineEdit, QTextBrowser, QListWidget, QTreeWidget, QSpinBox, QComboBox {{
-    background: {a.surface}; color: {a.text}; border: 1px solid {a.accent}; border-radius: 6px;
+    background: {a.surface}; color: {a.text}; border: 1px solid {a.outline};
+    border-radius: 10px; padding: 4px 6px;
 }}
-QFrame#userBubble {{ background: {a.user_bubble}; border-radius: 12px; }}
-QFrame#assistantBubble, QFrame#proposalCard {{
-    background: {a.assistant_bubble}; border-radius: 12px;
+QPlainTextEdit:focus, QLineEdit:focus {{ border: 1px solid {a.accent}; }}
+QPlainTextEdit#prompt {{ border-radius: 18px; padding: 8px 12px; }}
+QFrame#userBubble {{ background: {a.user_bubble}; border-radius: 16px; }}
+QFrame#assistantBubble {{
+    background: {a.assistant_bubble}; border-radius: 14px; {_outline_if_card(a)}
 }}
-QFrame#proposalCard {{ border: 1px solid {a.accent}; }}
+QFrame#proposalCard {{
+    background: {a.surface}; border: 1px solid {a.outline}; border-radius: 14px;
+}}
 QFrame#userBubble QLabel, QFrame#assistantBubble QLabel, QFrame#proposalCard QLabel {{
-    background: transparent;
+    background: transparent; border: none;
 }}
 QPushButton {{
-    background: {a.accent}; color: {contrast(a.accent)}; border: none; border-radius: 6px;
-    padding: 5px 14px;
+    background: {a.accent}; color: {contrast(a.accent)}; border: none; border-radius: 16px;
+    padding: 6px 16px; min-height: 22px;
 }}
-QPushButton:disabled {{ background: {a.surface}; color: {a.text}; }}
-QMenuBar, QMenu, QStatusBar {{ background: {a.surface}; color: {a.text}; }}
-QMenu::item {{ padding: 4px 32px 4px 16px; }}
-QMenuBar::item {{ padding: 4px 10px; }}
+QPushButton#secondary {{ background: {a.outline}; color: {a.text}; }}
+QPushButton:disabled {{ background: {a.outline}; color: {a.text}; }}
+QMenuBar, QStatusBar {{ background: {a.background}; color: {a.text}; }}
+QStatusBar::item {{ border: none; }}
+QMenu {{ background: {a.surface}; color: {a.text}; border: 1px solid {a.outline}; }}
+QMenu::item {{ padding: 5px 32px 5px 16px; border-radius: 6px; }}
+QMenuBar::item {{ padding: 4px 10px; border-radius: 6px; }}
 QMenu::item:selected, QMenuBar::item:selected {{
-    background: {a.accent}; color: {contrast(a.accent)};
+    background: {a.user_bubble}; color: {a.text};
 }}
+QLabel#modeIndicator {{ border-radius: 9px; padding: 2px 10px; }}
+QLabel#modeIndicator[mode="local"] {{ background: {a.user_bubble}; color: {a.text}; }}
+QLabel#modeIndicator[mode="open"] {{ background: {OPEN_MODE_RED}; color: #ffffff; }}
 """
+
+
+def _outline_if_card(a: Appearance) -> str:
+    """A bubble with its own colour gets a thin outline; one on the ground has none."""
+    return "" if a.assistant_bubble == a.background else f"border: 1px solid {a.outline};"
