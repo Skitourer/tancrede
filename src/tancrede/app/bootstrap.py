@@ -37,12 +37,14 @@ from tancrede.policy.allowed_folders import AllowedFolders
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.policy.mode_guard import ModeGuard, check_settings
 from tancrede.policy.mode_switch import ConfirmMode, refuse, resolve_mode
+from tancrede.services.assistant_service import AssistantService
 from tancrede.services.conversation_service import ConversationService
 from tancrede.services.index_service import IndexService
 from tancrede.services.note_service import NoteService
 from tancrede.services.project_service import ProjectService
 from tancrede.services.proposal_service import ProposalService
 from tancrede.services.search_service import SearchService
+from tancrede.services.workload_service import WorkloadService
 
 log = logging.getLogger(__name__)
 
@@ -60,6 +62,8 @@ class AppContext:
     notes: NoteService
     projects: ProjectService
     proposals: ProposalService
+    workload: WorkloadService
+    assistant: AssistantService
     mode_overridden: bool  # configured `open` not confirmed: running in `enclave`
 
     @property
@@ -144,7 +148,14 @@ def _wire(
     search = SearchService(index_repository)
     notes = NoteService(NoteRepository(database), index_repository, classifier, search)
     project_repository = ProjectRepository(database)
-    proposals = ProposalService(database, ProposalRepository(database), project_repository)
+    proposal_repository = ProposalRepository(database)
+    proposals = ProposalService(database, proposal_repository, project_repository)
+    projects = ProjectService(project_repository)
+    workload = WorkloadService(project_repository, proposal_repository)
+    conversation = ConversationService(search, router)
+    assistant = AssistantService(
+        conversation, notes, projects, proposals, workload, classifier, router
+    )
 
     if resolution.change is not None:  # recorded once startup succeeded (T-MODE-06)
         modes.record(*resolution.change)
@@ -159,9 +170,11 @@ def _wire(
         database=database,
         index=index,
         search=search,
-        conversation=ConversationService(search, router),
+        conversation=conversation,
         notes=notes,
-        projects=ProjectService(project_repository),
+        projects=projects,
         proposals=proposals,
+        workload=workload,
+        assistant=assistant,
         mode_overridden=resolution.effective != configured.mode,
     )

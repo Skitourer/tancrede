@@ -69,10 +69,20 @@ def validate(action: Action, target: str) -> Action:
     match action.kind:
         case ActionKind.CREATE_PROJECT if target == NEW_PROJECT:
             return Action(action.kind, {"title": _title(p)})
-        case ActionKind.SET_PROJECT_STATUS if target.startswith("project:"):
+        case ActionKind.SET_PROJECT_STATUS if (
+            target.startswith("project:") and target != NEW_PROJECT
+        ):
             return Action(action.kind, {"status": _status(ProjectStatus, p.get("status"))})
         case ActionKind.ADD_TASK if target.startswith("project:") and target != NEW_PROJECT:
             return Action(action.kind, {"title": _title(p), "due": _due(p.get("due"))})
+        case ActionKind.ADD_TASK if target == NEW_PROJECT:
+            # Task for a project that does not exist yet: created on confirmation if still absent.
+            project = str(p.get("project", "")).strip()
+            if not project:
+                raise InvalidInput("title_required")
+            return Action(
+                action.kind, {"title": _title(p), "due": _due(p.get("due")), "project": project}
+            )
         case ActionKind.SET_TASK if target.startswith("task:"):
             changes: dict[str, Any] = {}
             if "title" in p:
@@ -159,6 +169,13 @@ class ProposalService:
             case ActionKind.SET_PROJECT_STATUS:
                 status = ProjectStatus(params["status"])
                 self._projects.set_project_status(target, version, status)
+            case ActionKind.ADD_TASK if proposal.target == NEW_PROJECT:
+                project = self._projects.find_project(params["project"])
+                if project is None:
+                    project = self._projects.create_project(params["project"])
+                self._projects.add_task(
+                    project.id, project.version, params["title"], params["due"], USER_PROVENANCE
+                )
             case ActionKind.ADD_TASK:
                 self._projects.add_task(
                     target, version, params["title"], params["due"], USER_PROVENANCE

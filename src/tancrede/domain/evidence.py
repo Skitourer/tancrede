@@ -39,6 +39,7 @@ class AnswerStatus(StrEnum):
     UNSUPPORTED = "unsupported"  # model answer without verified citation: flagged partial
     NO_EVIDENCE = "no_evidence"  # nothing retrieved: abstain, no model call
     DEGRADED = "degraded"  # no model available: evidence only (T-OFF-01)
+    GENERAL = "general"  # nothing retrieved: general answer flagged "without source" (R4)
 
 
 @dataclass(frozen=True)

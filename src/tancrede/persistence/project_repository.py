@@ -23,6 +23,15 @@ class ProjectRepository:
         ).fetchone()
         return _project(row) if row else None
 
+    def find_project(self, title: str) -> Project | None:
+        """Project with this exact title, case ignored (the first one if several)."""
+        row = self._conn.execute(
+            "SELECT id, title, status, version FROM projects"
+            " WHERE title = ? COLLATE NOCASE ORDER BY id LIMIT 1",
+            (title.strip(),),
+        ).fetchone()
+        return _project(row) if row else None
+
     def list_projects(self) -> list[Project]:
         rows = self._conn.execute(
             "SELECT id, title, status, version FROM projects ORDER BY title COLLATE NOCASE"

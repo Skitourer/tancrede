@@ -27,7 +27,7 @@ uv run tancrede check-gateway                    # dev profile, mock model
 uv run tancrede index                            # dev profile, synthetic corpus
 uv run tancrede search "Orion prototype review"   # lexical search, no model needed
 uv run tancrede ask "When is the Orion prototype review?"
-uv run tancrede ui                               # desktop app (conversation, notes, projects)
+uv run tancrede ui                               # desktop app: one chat window
 ```
 
 `ask` answers only from retrieved excerpts, checks every citation, shows contradictions
@@ -35,7 +35,15 @@ between sources and abstains when nothing is found. Without any reachable model 
 back to a degraded mode that still lists the sources. Set `eval_journal = true` in the
 configuration to keep each model call in the local evaluation journal (off by default).
 
-The desktop app keeps the mode visible at all times. Notes are versioned (older versions stay
+The desktop app is a single chat window (Enter sends, Shift+Enter adds a line, Escape
+cancels). It opens on a daily brief (overdue tasks, today, the next 7 days, an overload alert)
+and understands plain requests: "Qu'est-ce que je fais aujourd'hui ?", "Note : …",
+"Ajoute une tâche … au projet … pour vendredi", "En vrac : …" (the model turns a brain dump
+into task proposals). Questions get a sourced answer, or a general answer clearly flagged
+"without source". Colours and font are set in Réglages → Apparence; notes, projects and
+proposals stay available from the Affichage menu (Ctrl+1…4).
+
+The mode stays visible at all times. Notes are versioned (older versions stay
 readable) and searchable without a model. Project and task changes are proposals: nothing is
 written until you confirm, and a proposal whose target changed meanwhile is replaced by a new
 one instead of being applied. Switching from `enclave` to `open` asks for a blocking

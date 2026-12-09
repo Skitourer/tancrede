@@ -1,0 +1,242 @@
+"""One conversation turn (SPEC §14): classification check → intent → handler.
+
+Same three steps as `ConversationService`: `prepare` (local, fast, may save a
+note or record proposals), `call_model` (slow, off the UI thread), `finish`.
+Nothing the model writes is executed (R6): it only becomes text or proposals.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+
+from tancrede.adapters.extraction import ExtractedDocument
+from tancrede.domain.errors import ExcludedByClassification, InvalidInput, ModelUnavailable
+from tancrede.domain.evidence import Answer
+from tancrede.domain.intents import Intent, IntentKind, detect_intent
+from tancrede.domain.notes import Note
+from tancrede.domain.proposals import NEW_PROJECT, Action, ActionKind, Proposal
+from tancrede.domain.task_kind import TaskKind
+from tancrede.domain.text import normalize
+from tancrede.domain.workload import Workload
+from tancrede.i18n import t
+from tancrede.models import ModelRequest, ModelResponse, ModelRouter
+from tancrede.policy.classification import ClassificationFilter
+from tancrede.services import brain_dump
+from tancrede.services.conversation_service import ConversationService, PreparedQuestion
+from tancrede.services.note_service import NoteService
+from tancrede.services.project_service import ProjectService
+from tancrede.services.proposal_service import ProposalService
+from tancrede.services.workload_service import WorkloadService
+
+log = logging.getLogger(__name__)
+
+HISTORY_TURNS = 6
+ADVICE_TASKS = 8
+ADVICE_MAX_TOKENS = 250
+ADVICE_SYSTEM_PROMPT = """You help a person reduce their mental load.
+You get their open tasks, already sorted by priority by the application.
+Give two or three short, kind sentences of advice: what to start with and what can wait.
+Use only the tasks given; never add facts, dates or tasks. Answer in French."""
+
+
+class ReplyKind(StrEnum):
+    TEXT = "text"  # local message: greeting, help, information
+    REFUSED = "refused"  # excluded label (T-CHAT-03)
+    ANSWER = "answer"  # sourced or general answer
+    NOTE_SAVED = "note_saved"
+    PROPOSALS = "proposals"
+    BRIEF = "brief"
+
+
+@dataclass(frozen=True)
+class Reply:
+    kind: ReplyKind
+    text: str = ""  # translation key for local messages, model text otherwise
+    answer: Answer | None = None
+    note: Note | None = None
+    proposals: tuple[Proposal, ...] = ()
+    workload: Workload | None = None
+
+
+@dataclass(frozen=True)
+class TurnPlan:
+    message: str
+    intent: Intent
+    reply: Reply | None = None  # final already (no model needed)
+    request: ModelRequest | None = None
+    question: PreparedQuestion | None = None
+    workload: Workload | None = None
+
+
+class AssistantService:
+    def __init__(
+        self,
+        conversation: ConversationService,
+        notes: NoteService,
+        projects: ProjectService,
+        proposals: ProposalService,
+        workload: WorkloadService,
+        classifier: ClassificationFilter,
+        router: ModelRouter,
+    ) -> None:
+        self._conversation = conversation
+        self._notes = notes
+        self._projects = projects
+        self._proposals = proposals
+        self._workload = workload
+        self._classifier = classifier
+        self._router = router
+        self._history: list[tuple[str, str]] = []
+
+    # --- public flow --------------------------------------------------------
+
+    def turn(self, message: str) -> Reply:
+        """Whole turn on the calling thread (CLI, tests)."""
+        plan = self.prepare(message)
+        return self.finish(plan, self.call_model(plan))
+
+    def opening_brief(self) -> Reply:
+        """First message of the window: the brief, without model (T-LOAD-01)."""
+        return Reply(ReplyKind.BRIEF, workload=self._workload.assess())
+
+    def prepare(self, message: str) -> TurnPlan:
+        text = message.strip()
+        if not self._allowed(text):  # before anything else: not stored, not searched, not sent
+            log.info("assistant.refused", extra={"code": "excluded_label"})
+            refused = Reply(ReplyKind.REFUSED, "assistant.refused")
+            return TurnPlan(text, Intent(IntentKind.QUESTION, ""), refused)
+        intent = detect_intent(text, self._workload.today())
+        log.info("assistant.intent", extra={"code": intent.kind.value})
+        match intent.kind:
+            case IntentKind.GREETING | IntentKind.THANKS | IntentKind.HELP:
+                return TurnPlan(text, intent, Reply(ReplyKind.TEXT, f"assistant.{intent.kind}"))
+            case IntentKind.NOTE:
+                return TurnPlan(text, intent, self._save_note(intent.text))
+            case IntentKind.PROJECT:
+                action = Action(ActionKind.CREATE_PROJECT, {"title": intent.text})
+                return TurnPlan(text, intent, self._propose([(NEW_PROJECT, action)]))
+            case IntentKind.TASK:
+                return TurnPlan(text, intent, self._propose([self._task_proposal(intent)]))
+            case IntentKind.BRAIN_DUMP:
+                return self._prepare_dump(text, intent)
+            case IntentKind.BRIEF:
+                return self._prepare_brief(text, intent)
+            case IntentKind.QUESTION:
+                question = self._conversation.prepare(
+                    text, general_fallback=True, history=self._history
+                )
+                return TurnPlan(text, intent, request=question.request, question=question)
+
+    def call_model(self, plan: TurnPlan) -> ModelResponse | None:
+        """None when no model call is needed or none is available (degraded mode)."""
+        if plan.reply is not None or plan.request is None:
+            return None
+        try:
+            return self._router.complete(plan.request)
+        except ModelUnavailable:
+            log.warning("assistant.degraded", extra={"code": plan.intent.kind.value})
+            return None
+
+    def finish(self, plan: TurnPlan, response: ModelResponse | None) -> Reply:
+        reply = plan.reply or self._finish_with_model(plan, response)
+        summary = reply.answer.text if reply.answer else reply.kind.value
+        self._history = [*self._history, (plan.message, summary)][-HISTORY_TURNS:]
+        return reply
+
+    # --- handlers -------------------------------------------------------------
+
+    def _allowed(self, text: str) -> bool:
+        document = ExtractedDocument(Path("message"), "message", text)
+        return self._classifier.classify(document).allowed
+
+    def _save_note(self, text: str) -> Reply:
+        try:
+            note = self._notes.create(text)
+        except ExcludedByClassification:
+            return Reply(ReplyKind.REFUSED, "assistant.refused")
+        except InvalidInput:
+            return Reply(ReplyKind.TEXT, "assistant.note_empty")
+        return Reply(ReplyKind.NOTE_SAVED, note=note)
+
+    def _project_target(self, name: str | None) -> tuple[str, dict[str, str]]:
+        """`project:<id>` of a known project, else a new one (inbox when no name)."""
+        if name:
+            wanted = normalize(name)
+            for project in self._projects.projects():
+                if normalize(project.title) == wanted:
+                    return f"project:{project.id}", {}
+            return NEW_PROJECT, {"project": name}
+        return NEW_PROJECT, {"project": t("assistant.inbox_project")}
+
+    def _task_proposal(self, intent: Intent) -> tuple[str, Action]:
+        target, extra = self._project_target(intent.project)
+        due = intent.due.isoformat() if intent.due else None
+        return target, Action(ActionKind.ADD_TASK, {"title": intent.text, "due": due, **extra})
+
+    def _propose(self, actions: list[tuple[str, Action]]) -> Reply:
+        made: list[Proposal] = []
+        for target, action in actions:
+            try:
+                made.append(self._proposals.propose(target, action))
+            except InvalidInput:
+                log.info("assistant.proposal_refused", extra={"code": action.kind.value})
+        if not made:
+            return Reply(ReplyKind.TEXT, "assistant.nothing_to_propose")
+        return Reply(ReplyKind.PROPOSALS, proposals=tuple(made))
+
+    def _prepare_dump(self, text: str, intent: Intent) -> TurnPlan:
+        if not self._router.available:
+            return TurnPlan(text, intent, Reply(ReplyKind.TEXT, "assistant.dump_no_model"))
+        names = [p.title for p in self._projects.projects() if self._allowed(p.title)]
+        request = brain_dump.build_request(intent.text, names, self._workload.today())
+        return TurnPlan(text, intent, request=request)
+
+    def _prepare_brief(self, text: str, intent: Intent) -> TurnPlan:
+        workload = self._workload.assess()
+        lines = [
+            f"- {p.item.task.title} ({p.item.project}; {p.due.isoformat() if p.due else '-'};"
+            f" {p.urgency.name.lower()})"
+            for p in workload.priorities[:ADVICE_TASKS]
+        ]
+        safe = [line for line in lines if self._allowed(line)]
+        if not safe or not self._router.available:
+            return TurnPlan(text, intent, Reply(ReplyKind.BRIEF, workload=workload))
+        request = ModelRequest(
+            task_kind=TaskKind.SUMMARIZE,
+            prompt=f"Today: {workload.today.isoformat()}\nTasks:\n" + "\n".join(safe),
+            system=ADVICE_SYSTEM_PROMPT,
+            max_tokens=ADVICE_MAX_TOKENS,
+        )
+        return TurnPlan(text, intent, request=request, workload=workload)
+
+    def _finish_with_model(self, plan: TurnPlan, response: ModelResponse | None) -> Reply:
+        match plan.intent.kind:
+            case IntentKind.BRIEF:
+                advice = response.text.strip() if response else ""
+                return Reply(ReplyKind.BRIEF, advice, workload=plan.workload)
+            case IntentKind.BRAIN_DUMP:
+                return self._finish_dump(response)
+            case _:
+                assert plan.question is not None
+                return Reply(
+                    ReplyKind.ANSWER, answer=self._conversation.finish(plan.question, response)
+                )
+
+    def _finish_dump(self, response: ModelResponse | None) -> Reply:
+        if response is None:
+            return Reply(ReplyKind.TEXT, "assistant.dump_no_model")
+        actions: list[tuple[str, Action]] = []
+        for task in brain_dump.parse_tasks(response.text):
+            if not self._allowed(task.title):
+                continue
+            target, extra = self._project_target(task.project)
+            due = task.due.isoformat() if task.due else None
+            actions.append(
+                (target, Action(ActionKind.ADD_TASK, {"title": task.title, "due": due, **extra}))
+            )
+        if not actions:
+            return Reply(ReplyKind.TEXT, "assistant.dump_nothing")
+        return self._propose(actions)

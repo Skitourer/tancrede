@@ -5,6 +5,7 @@ from enum import StrEnum
 
 class TaskKind(StrEnum):
     ANSWER = "answer"
+    CHAT = "chat"
     SUMMARIZE = "summarize"
     EXTRACT = "extract"
     CLASSIFY_TOPIC = "classify_topic"
