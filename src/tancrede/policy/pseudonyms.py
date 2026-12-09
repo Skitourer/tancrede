@@ -32,6 +32,8 @@ class PseudonymStore(Protocol):
 
     def value_of(self, kind: Kind, token_id: int) -> str | None: ...
 
+    def has_key(self, kind: Kind, key: str) -> bool: ...
+
     def names(self) -> list[str]: ...
 
 
@@ -80,6 +82,10 @@ class Pseudonymizer:
         if pattern is None:
             return masked
         return pattern.sub(lambda m: self._token("person", m.group(0)), masked)
+
+    def known_address(self, address: str) -> bool:
+        """Seen before in a text given to a model (an email, the conversation)."""
+        return self._store.has_key("email", _key(address))
 
     def unmask(self, text: str) -> str:
         def restore(match: re.Match[str]) -> str:

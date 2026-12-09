@@ -79,3 +79,11 @@ def test_bootstrap_always_wires_the_pseudonyms(tmp_path: Path) -> None:
         assert ctx.router.masks
     finally:
         ctx.close()
+
+
+def test_known_address_only_after_it_was_seen(pseudonyms: Pseudonymizer) -> None:
+    assert not pseudonyms.known_address("sam.durand@orion.example")
+    pseudonyms.mask("Écrire à Sam.Durand@orion.example")
+    assert pseudonyms.known_address("sam.durand@orion.example")  # case does not matter
+    assert not pseudonyms.known_address("other@orion.example")  # asking registers nothing
+    assert not pseudonyms.known_address("other@orion.example")

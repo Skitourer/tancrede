@@ -10,6 +10,7 @@ from typing import Protocol
 from tancrede.adapters.outlook import (
     MAIL_KIND,
     MailMessage,
+    mail_digest,
     mail_document,
     mail_fingerprint,
     mail_reference,
@@ -17,6 +18,7 @@ from tancrede.adapters.outlook import (
 from tancrede.adapters.sources import SourceRepository
 from tancrede.domain.errors import SourceUnavailable
 from tancrede.persistence.index_repository import Chunk, IndexRepository
+from tancrede.persistence.mail_item_repository import MailItemRepository
 from tancrede.policy.classification import ClassificationFilter, Reason
 
 log = logging.getLogger(__name__)
@@ -64,12 +66,14 @@ class IndexService:
         repository: IndexRepository,
         mailbox: MailSource | None = None,
         people: Callable[[Iterable[str]], None] | None = None,
+        mail_items: MailItemRepository | None = None,
     ) -> None:
         self._sources = sources
         self._classifier = classifier
         self._repo = repository
         self._mailbox = mailbox
         self._people = people  # header names to pseudonymise before any model call
+        self._mail_items = mail_items  # short id → EntryID, for confirmed actions (#37)
 
     def refresh(self) -> IndexReport:
         report = IndexReport()
@@ -125,6 +129,7 @@ class IndexService:
         if self._people is not None:
             self._people([field for m in messages for field in (m.sender, m.recipients)])
         seen: set[str] = set()
+        actionable: dict[str, tuple[str, str]] = {}
         for message in messages:
             key = mail_reference(message)
             seen.add(key)
@@ -134,6 +139,7 @@ class IndexService:
                 self._repo.remove(key)
                 report.excluded += 1
                 continue
+            actionable[mail_digest(message.entry_id)] = (message.entry_id, key)
             fingerprint = mail_fingerprint(document)
             existing = self._repo.get(key)
             report.emails += 1
@@ -144,6 +150,8 @@ class IndexService:
                 key, MAIL_KIND, decision.label, fingerprint, chunk_text(document.text)
             )
             report.indexed += 1
+        if self._mail_items is not None:  # excluded emails can never be acted upon
+            self._mail_items.replace_all(actionable)
         for stale in self._repo.known_paths(MAIL_KIND) - seen:  # gone or out of the window
             self._repo.remove(stale)
             report.removed += 1

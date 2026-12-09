@@ -64,7 +64,7 @@ class RitualsConfig(_Strict):
 
 
 class OutlookConfig(_Strict):
-    """Read-only access to the local classic Outlook on Windows (SPEC §17); off by default."""
+    """Access to the local classic Outlook on Windows (SPEC §17); off by default."""
 
     enabled: bool = False
     # "inbox", "sent", or a folder path under the mailbox root such as "Projects/Orion".
@@ -74,6 +74,11 @@ class OutlookConfig(_Strict):
     calendar_days: int = Field(default=7, ge=1, le=90)
     # Items marked Private or Confidential in Outlook: emails skipped, events kept as times only.
     skip_private: bool = True
+    # Reversible actions Tancrède may propose, each confirmed on a card (issue #37); none by
+    # default. Sending, deleting and invitations are not among them.
+    actions: list[Literal["read_state", "move", "draft", "appointment"]] = Field(
+        default_factory=list[Literal["read_state", "move", "draft", "appointment"]]
+    )
 
 
 class Settings(_Strict):

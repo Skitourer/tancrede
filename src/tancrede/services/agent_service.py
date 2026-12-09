@@ -22,7 +22,13 @@ from typing import Any, cast
 from tancrede.adapters.extraction import ExtractedDocument
 from tancrede.domain.calendar import CalendarEvent
 from tancrede.domain.dates import parse_due
-from tancrede.domain.errors import InvalidInput, ModelUnavailable, StaleVersion, TaskStoreError
+from tancrede.domain.errors import (
+    InvalidInput,
+    ModelUnavailable,
+    SourceUnavailable,
+    StaleVersion,
+    TaskStoreError,
+)
 from tancrede.domain.evidence import Evidence
 from tancrede.domain.personality import (
     DEFAULT,
@@ -33,7 +39,15 @@ from tancrede.domain.personality import (
     PersonalityProfile,
     check_value,
 )
-from tancrede.domain.proposals import NEW_PROJECT, Action, ActionKind, Proposal
+from tancrede.domain.proposals import (
+    MAIL_TARGET,
+    NEW_APPOINTMENT,
+    NEW_MAIL,
+    NEW_PROJECT,
+    Action,
+    ActionKind,
+    Proposal,
+)
 from tancrede.domain.task_kind import TaskKind
 from tancrede.i18n import t
 from tancrede.models import ModelRequest, ModelResponse, ModelRouter
@@ -115,6 +129,18 @@ STYLE_PROTOCOL = """Style learning (the person agreed to it):
   one dimension, one value, and a short factual reason quoting what they did.
 - Only about how to talk to them; never judge their character, mood or health.
 - At most one style card per answer, and never again for a dimension already at that value."""
+
+
+MAIL_ID = re.compile(r"(?<![0-9a-f])([0-9a-f]{8})(?![0-9a-f])")
+READ_STATES = frozenset({"read", "lu", "yes", "oui", "true", "1"})
+
+
+def mail_target(reference: object) -> str:
+    """`mail:<id>` from what the model gives: the email's source name, `#id` or the id."""
+    found = MAIL_ID.findall(str(reference).lower())
+    if not found:
+        raise InvalidInput("unknown_target", target=str(reference))
+    return f"{MAIL_TARGET}{found[-1]}"
 
 
 class CardKind(StrEnum):
@@ -470,7 +496,9 @@ class AgentService:
 
     def _offered_tools(self) -> dict[str, Tool]:
         return available_tools(
-            calendar=self._workload.calendar is not None, style=self._style.granted()
+            calendar=self._workload.calendar is not None,
+            style=self._style.granted(),
+            mail=self._proposals.outlook_actions,
         )
 
     def _coming_events(self, days: int) -> list[CalendarEvent]:
@@ -590,6 +618,20 @@ class AgentService:
                 return Card(CardKind.MEMORY, text=str(args["text"]))
             case "propose_personality":
                 return self._personality_card(str(args["dimension"]), str(args["value"]))
+            case "propose_mail_read":
+                read = str(args["state"]).strip().casefold() in READ_STATES
+                return self._proposal(
+                    mail_target(args["mail"]), Action(ActionKind.MAIL_READ, {"read": read})
+                )
+            case "propose_mail_move":
+                action = Action(ActionKind.MAIL_MOVE, {"folder": args["folder"]})
+                return self._proposal(mail_target(args["mail"]), action)
+            case "propose_draft":
+                mode = str(args.get("mode") or "new")
+                target = NEW_MAIL if mode == "new" else mail_target(args.get("mail", ""))
+                return self._proposal(target, Action(ActionKind.MAIL_DRAFT, dict(args)))
+            case "propose_appointment":
+                return self._proposal(NEW_APPOINTMENT, Action(ActionKind.APPOINTMENT, dict(args)))
             case "propose_style":
                 card = self._personality_card(str(args["dimension"]), str(args["value"]))
                 if card is None or card.dimension is None:
@@ -645,7 +687,7 @@ class AgentService:
             result = self._proposals.confirm(proposal.id)
         except StaleVersion:
             return Decision("ui.proposals.gone")
-        except TaskStoreError as error:  # TAME refused or is missing: nothing applied
+        except (TaskStoreError, SourceUnavailable, InvalidInput) as error:  # nothing applied
             return Decision("tasks.failed", params={"message": str(error)})
         if result.applied:
             return Decision("ui.chat.applied")

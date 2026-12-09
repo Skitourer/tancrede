@@ -1,8 +1,8 @@
-"""Read-only access to the local classic Outlook through COM automation (SPEC §17).
+"""Read access to the local classic Outlook through COM automation (SPEC §17).
 
 Windows only, nothing installed, no server: Tancrède asks the Outlook already set up
-on the computer, as a macro would. Nothing is ever sent, moved, flagged, marked as
-read or deleted: only properties are read.
+on the computer, as a macro would. This module only reads properties; the confirmed,
+reversible writes of issue #37 live in `outlook_actions`.
 
 COM objects are untyped (`Any`); reading happens in small functions that turn them
 into plain dataclasses at once, so the rest of the app never sees COM.
@@ -61,9 +61,14 @@ class MailMessage:
     categories: str = ""
 
 
+def mail_digest(entry_id: str) -> str:
+    """Short id of an email: shown to the model in its source name, never the EntryID."""
+    return hashlib.sha256(entry_id.encode()).hexdigest()[:8]
+
+
 def mail_reference(message: MailMessage) -> str:
     """Readable and stable index key; the hash keeps two equal subjects apart."""
-    digest = hashlib.sha256(message.entry_id.encode()).hexdigest()[:8]
+    digest = mail_digest(message.entry_id)
     subject = message.subject or "-"
     return f"{MAIL_PREFIX} {message.received:%Y-%m-%d %H:%M} {message.sender} — {subject} #{digest}"
 
@@ -95,7 +100,7 @@ def mail_fingerprint(document: ExtractedDocument) -> str:
     return digest.hexdigest()
 
 
-def _local(value: Any) -> datetime:
+def local_time(value: Any) -> datetime:
     """Outlook gives local times that pywin32 marks as UTC: keep the wall-clock value."""
     return datetime(value.year, value.month, value.day, value.hour, value.minute, value.second)
 
@@ -110,7 +115,7 @@ def _hresult(error: BaseException) -> int | None:
     return code if isinstance(code, int) else None
 
 
-def _folder(namespace: Any, name: str) -> Any:
+def find_folder(namespace: Any, name: str) -> Any:
     match name.strip().casefold():
         case "inbox":
             return namespace.GetDefaultFolder(FOLDER_INBOX)
@@ -156,7 +161,7 @@ class OutlookConnector:
         found: list[MailMessage] = []
         for name in self._config.mail_folders:
             try:
-                folder = _folder(namespace, name)
+                folder = find_folder(namespace, name)
             except self._com_errors:
                 raise SourceUnavailable("outlook_folder", name=name) from None
             found += self._folder_messages(folder, since, self._config.mail_max_items - len(found))
@@ -177,7 +182,7 @@ class OutlookConnector:
             scanned += 1
             try:
                 if item.Class == CLASS_MAIL:
-                    if _local(item.ReceivedTime) < since:
+                    if local_time(item.ReceivedTime) < since:
                         break
                     message = self._message(item)
                     if message is not None:
@@ -195,7 +200,7 @@ class OutlookConnector:
             subject=_text(item.Subject),
             sender=_text(item.SenderName),
             recipients=_text(item.To),
-            received=_local(item.ReceivedTime),
+            received=local_time(item.ReceivedTime),
             body=str(item.Body or ""),
             categories=_text(item.Categories),
         )
@@ -232,7 +237,7 @@ class OutlookConnector:
         return found
 
     def _event(self, item: Any) -> CalendarEvent:
-        start, end = _local(item.Start), _local(item.End)
+        start, end = local_time(item.Start), local_time(item.End)
         all_day = bool(item.AllDayEvent)
         if self._config.skip_private and item.Sensitivity in PRIVATE_SENSITIVITIES:
             return CalendarEvent("", start, end, all_day=all_day, private=True)

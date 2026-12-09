@@ -9,16 +9,20 @@ from typing import Any
 
 import pytest
 
-from tancrede.adapters.outlook import MAIL_KIND, MAIL_PREFIX
+from tancrede.adapters.outlook import MAIL_KIND, MAIL_PREFIX, mail_digest
 from tancrede.adapters.sources import LocalFolderRepository
 from tancrede.config.settings import LabelRule
+from tancrede.domain.errors import InvalidInput
+from tancrede.domain.proposals import ActionKind
 from tancrede.persistence.index_repository import IndexRepository
+from tancrede.persistence.mail_item_repository import MailItemRepository
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.persistence.pseudonym_repository import PseudonymRepository
 from tancrede.policy.allowed_folders import AllowedFolders
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.policy.pseudonyms import Pseudonymizer
+from tancrede.services.agent_service import mail_target
 from tancrede.services.agent_tools import ReadTools, ToolCall, available_tools, check_call
 from tancrede.services.calendar_service import CalendarService
 from tancrede.services.index_service import IndexService
@@ -198,3 +202,53 @@ def test_t_pseudo_02_email_people_never_reach_the_model(
     for secret in ("Camille Petit", "Sam Durand", "Alex Martin", "@orion.example"):
         assert secret not in sent
     assert pseudonyms.unmask(sent) == f"{hit.path_ref}\n{hit.text}"
+
+
+# --- reversible actions (issue #37) -----------------------------------------------------
+
+
+def test_only_allowed_emails_can_be_acted_upon(
+    memory_db: sqlite3.Connection, repo: IndexRepository, tmp_path: Path
+) -> None:
+    items = MailItemRepository(memory_db)
+    inbox = [_mail(1, "Review on Thursday."), _mail(2, "FICTIVE-SECRET figures.")]
+    mailbox = connector(FakeNamespace(inbox=inbox))
+    index = IndexService(
+        LocalFolderRepository(AllowedFolders([tmp_path])), FILTER, repo, mailbox, mail_items=items
+    )
+    index.refresh()
+    allowed, excluded = mail_digest("id-1"), mail_digest("id-2")
+    assert items.entry_id(allowed) == "id-1" and items.entry_id(excluded) is None
+    reference = items.reference(allowed)
+    assert reference is not None and reference.endswith(f"#{allowed}")
+    IndexService(
+        LocalFolderRepository(AllowedFolders([tmp_path])), FILTER, repo, None, mail_items=items
+    ).refresh()  # connector off: nothing left to act upon
+    assert items.entry_id(allowed) is None
+
+
+def test_action_tools_are_offered_only_when_enabled() -> None:
+    assert not {"propose_mail_read", "propose_draft"} & set(available_tools(calendar=True))
+    tools = available_tools(calendar=True, mail=frozenset({ActionKind.MAIL_DRAFT}))
+    assert "propose_draft" in tools and "propose_mail_move" not in tools
+    call = check_call(
+        {"name": "propose_mail_move", "args": {"mail": "#ab12cd34", "folder": "X"}}, tools
+    )
+    assert call is None  # not offered: dropped
+
+
+@pytest.mark.parametrize(
+    ("reference", "expected"),
+    [
+        ("outlook: 2027-03-09 10:00 Alex Martin — Orion #ab12cd34", "mail:ab12cd34"),
+        ("#AB12CD34", "mail:ab12cd34"),
+        ("ab12cd34", "mail:ab12cd34"),
+    ],
+)
+def test_mail_target_from_what_the_model_gives(reference: str, expected: str) -> None:
+    assert mail_target(reference) == expected
+
+
+def test_mail_target_needs_an_id() -> None:
+    with pytest.raises(InvalidInput):
+        mail_target("the email from Alex")

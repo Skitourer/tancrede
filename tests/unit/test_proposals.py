@@ -109,6 +109,7 @@ def test_invalid_proposals_are_refused(
 
 
 def test_closed_action_set_cannot_send_or_delete() -> None:
+    # Reversible mail actions exist since #37; sending, inviting, deleting do not (#38).
     names = " ".join(kind.value for kind in ActionKind)
-    for forbidden in ("mail", "send", "invit", "delete", "remove"):
+    for forbidden in ("send", "invit", "delete", "remove", "respond", "forward"):
         assert forbidden not in names
