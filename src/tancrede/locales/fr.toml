@@ -11,6 +11,13 @@ query_help = "Mots à rechercher."
 ask_help = "Poser une question : réponse sourcée, contradictions signalées."
 question_help = "La question."
 ui_help = "Ouvrir l'interface graphique."
+config_cmd_help = "Créer, vérifier ou afficher la configuration."
+config_init_help = "Créer config.toml par questions-réponses, puis tester la connexion au modèle."
+config_force_help = "Remplacer un config.toml existant (l'ancien est gardé en .bak)."
+config_check_help = "Valider la configuration et tester la connexion au modèle."
+config_show_help = "Afficher la configuration effective (clés API masquées)."
+config_path_help = "Afficher les chemins de la configuration, de la base et des journaux."
+config_edit_help = "Ouvrir config.toml dans l'éditeur, puis le valider."
 
 [check]
 prompt = "Reply with the single word: pong."
@@ -34,7 +41,10 @@ real_in_coding_terminal = "le profil real ne démarre pas depuis un terminal VS 
 real_data_in_repo = "les données du profil real ne doivent pas se trouver dans le dépôt."
 # Configuration
 config_only_dev = "un fichier de configuration explicite n'est autorisé qu'avec le profil dev."
-config_missing = "fichier de configuration introuvable : {path}. Créez-le à partir du modèle https://github.com/Skitourer/tancrede/blob/main/docs/config.example.toml"
+config_missing = "fichier de configuration introuvable : {path}. Créez-le avec « tancrede config init » ou à partir du modèle https://github.com/Skitourer/tancrede/blob/main/docs/config.example.toml"
+config_exists = "{path} existe déjà. Modifiez-le avec « tancrede config edit » ou remplacez-le avec « tancrede config init --force »."
+config_init_needs_terminal = "« tancrede config init » pose des questions : lancez-le dans un terminal interactif."
+config_init_real_only = "« tancrede config init » crée la configuration du profil real (le profil dev utilise dev.toml ou sa configuration fictive)."
 config_bad_toml = "le fichier de configuration n'est pas un TOML valide : {path} ({details})"
 config_invalid = "configuration invalide ({details})"
 default_required = "default_gateway est obligatoire dès qu'une passerelle est déclarée."
@@ -180,3 +190,70 @@ title = "titre"
 status = "statut"
 due = "échéance"
 
+
+[config]
+cancelled = "Annulé : rien n'a été écrit."
+error = "Configuration : {message}"
+
+[config.check]
+valid = "Configuration valide : {path}"
+missing_folder = "Attention : dossier autorisé introuvable : {path}"
+
+[config.path]
+config = "Configuration : {path} ({state})"
+database = "Base de données : {path} ({state})"
+logs = "Journaux : {path} ({state})"
+exists = "présent"
+absent = "absent"
+
+[config.show]
+file = "Profil {profile} — fichier {path}"
+mode = "Mode configuré : {mode} — dernier mode confirmé : {recorded}"
+folders = "Dossiers autorisés : {folders}"
+excluded_paths = "Chemins exclus : {paths}"
+default_gateway = "Passerelle par défaut : {name}"
+gateway = "Passerelle {name} : type {type}, adresse {url}, modèle {model}, clé API {secret}"
+key_set = "définie (masquée)"
+key_unset = "aucune"
+routing = "Routage : {routing}"
+hosts = "Hôtes autorisés en mode enclave : {hosts}"
+plugins = "Plugins autorisés en mode enclave : {plugins}"
+excluded = "Marquages exclus : {labels}"
+included = "Marquages inclus : {labels}"
+journal = "Journal d'évaluation : {state}"
+on = "activé"
+off = "désactivé"
+none = "aucun"
+
+[config.edit]
+no_editor = "Aucun éditeur trouvé : définissez EDITOR ou ouvrez {path} vous-même, puis lancez « tancrede config check »."
+
+[config.init]
+intro = "Création de {path}. Appuyez sur Entrée pour garder la valeur proposée entre crochets, Ctrl+C pour annuler."
+mode = "Mode : enclave (garde-fous actifs, recommandé) ou ouvert"
+confirm_open = "Choisir le mode ouvert ? Tapez « oui » pour confirmer"
+folders = "Dossiers que Tancrède peut lire (lecture seule), un par ligne."
+folder = "Dossier (Entrée pour terminer)"
+folder_missing = "Dossier introuvable : {path}"
+no_folder = "Aucun dossier : seules les notes seront consultables. Ajoutez-en plus tard avec « tancrede config edit »."
+endpoint_intro = "Serveur de modèle compatible OpenAI (Ollama, LM Studio, llama.cpp, vLLM…)."
+endpoint = "Adresse du serveur"
+bad_url = "Adresse invalide : attendu http(s)://hôte[:port]/chemin."
+allow_host = "{host} n'est pas sur cette machine : les questions et extraits y seront envoyés. L'autoriser en mode enclave ? Tapez « oui »"
+api_key = "Clé API (Entrée si aucune ; elle sera écrite dans config.toml)"
+probe_failed = "Liste des modèles indisponible ({error})."
+models_found = "{count} modèle(s) disponible(s) :"
+model = "Modèle (numéro ou nom)"
+model_required = "Indiquez un modèle."
+labels_intro = "Marquages à exclure : un contenu qui porte l'un de ces textes n'est jamais indexé ni envoyé à un modèle."
+labels = "Marquages, séparés par des virgules"
+labels_required = "Le mode enclave exige au moins un marquage exclu."
+backup = "Ancienne configuration gardée : {path}"
+written = "Configuration écrite : {path}. Test de la connexion au modèle :"
+
+[config.file]
+header = "Tancrède — configuration du profil real, créée par « tancrede config init ». Modèle commenté : docs/config.example.toml du dépôt."
+mode = "« enclave » : garde-fous appliqués par le code. « open » : aucune restriction."
+folders = "Dossiers lus en lecture seule."
+api_key = "Gardez ce fichier privé."
+hosts = "Hôtes joignables en mode enclave en plus de cette machine."

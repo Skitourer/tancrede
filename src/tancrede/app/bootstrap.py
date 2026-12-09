@@ -70,7 +70,7 @@ class AppContext:
         self.database.close()
 
 
-def _load_settings(
+def load_profile_settings(
     profile: Profile, paths: ProfilePaths, repo: Path | None, config_path: Path | None
 ) -> Settings:
     if config_path is not None:
@@ -95,7 +95,7 @@ def bootstrap(
     if profile is Profile.REAL:
         ensure_real_allowed_here(environ)  # before reading anything real (T-DEV-02)
     paths = resolve_paths(profile, environ, repo)
-    settings = _load_settings(profile, paths, repo, config_path)
+    settings = load_profile_settings(profile, paths, repo, config_path)
     check_profile(profile, settings, paths, repo)  # T-DEV-01
     check_settings(settings)  # T-MODE-03
 

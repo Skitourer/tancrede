@@ -1,28 +1,28 @@
-"""Command line: `tancrede check-gateway | index | search | ask`, `tancrede --version`."""
+"""Command line: `tancrede check-gateway | index | search | ask | ui | config`, `--version`."""
 
 from __future__ import annotations
 
 import argparse
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from tancrede import __version__
 from tancrede.app.bootstrap import AppContext, bootstrap
+from tancrede.app.config_commands import YES_ANSWERS, TerminalConsole, add_config_parser, run_config
+from tancrede.app.gateway_check import check_gateways
 from tancrede.config.profiles import Profile, default_profile, repo_root
-from tancrede.domain.errors import ConfigError, ModelUnavailable, TancredeError
+from tancrede.domain.errors import ConfigError, TancredeError
 from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
-from tancrede.domain.task_kind import TaskKind
 from tancrede.i18n import t
-from tancrede.models import ModelRequest
 from tancrede.policy.mode_switch import ModePrompt
 
 REPLY_PREVIEW_CHARS = 60
 EXCERPT_CHARS = 160
 
 
-def _parser() -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="tancrede", description=t("cli.description"))
     parser.add_argument("--version", action="version", version=f"tancrede {__version__}")
     parser.add_argument("--profile", choices=[p.value for p in Profile], help=t("cli.profile_help"))
@@ -36,39 +36,8 @@ def _parser() -> argparse.ArgumentParser:
     ask = sub.add_parser("ask", help=t("cli.ask_help"))
     ask.add_argument("question", help=t("cli.question_help"))
     sub.add_parser("ui", help=t("cli.ui_help"))
+    add_config_parser(sub)
     return parser
-
-
-def _check_gateway(ctx: AppContext, only: str | None) -> int:
-    router = ctx.router
-    names = [only] if only else router.gateway_names
-    print(t("check.header", profile=ctx.profile.value, mode=ctx.settings.mode, count=len(names)))
-    request = ModelRequest(task_kind=TaskKind.ANSWER, prompt=t("check.prompt"), max_tokens=16)
-    failures = 0
-    for name in names:
-        if name not in router.gateway_names:
-            print(t("check.unknown", name=name))
-            failures += 1
-            continue
-        hosts = ", ".join(sorted(router.endpoint_hosts(name))) or t("check.no_hosts")
-        try:
-            response = router.complete_with(name, request)
-        except ModelUnavailable as exc:
-            print(t("check.failed", name=name, hosts=hosts, error=exc))
-            failures += 1
-            continue
-        reply = " ".join(response.text.split())[:REPLY_PREVIEW_CHARS]
-        print(
-            t(
-                "check.ok",
-                name=name,
-                hosts=hosts,
-                ms=response.latency_ms,
-                model=response.model,
-                reply=reply,
-            )
-        )
-    return 1 if failures else 0
 
 
 def _index(ctx: AppContext) -> int:
@@ -149,12 +118,13 @@ def confirm_in_terminal(prompt: ModePrompt) -> bool:
     if not sys.stdin.isatty():
         print(t("mode.non_interactive"))
         return False
-    return input(t("mode.confirm_question")).strip().lower() in {"oui", "o", "yes", "y"}
+    return input(t("mode.confirm_question")).strip().lower() in YES_ANSWERS
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
-    raw_profile = args.profile or default_profile(os.environ, repo_root())
+def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = None) -> int:
+    environ = os.environ if environ is None else environ
+    args = build_parser().parse_args(argv)
+    raw_profile = args.profile or default_profile(environ, repo_root())
     try:
         profile = Profile(raw_profile)
     except ValueError:
@@ -163,17 +133,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.config is not None and profile is not Profile.DEV:
         print(t("error.config_only_dev"), file=sys.stderr)
         return 2
+    if args.command == "config":
+        return run_config(args, profile, environ, TerminalConsole(), confirm_in_terminal)
     if args.command == "ui":
         from tancrede.ui.app import run_ui  # Qt is loaded only for the desktop app
 
         return run_ui(profile, args.config)
     try:
-        ctx = bootstrap(profile, config_path=args.config, confirm_mode=confirm_in_terminal)
+        ctx = bootstrap(
+            profile, environ=environ, config_path=args.config, confirm_mode=confirm_in_terminal
+        )
         if ctx.mode_overridden:
             print(t("mode.stays_enclave"))
         try:
             if args.command == "check-gateway":
-                return _check_gateway(ctx, args.gateway)
+                return check_gateways(ctx, args.gateway)
             if args.command == "index":
                 return _index(ctx)
             if args.command == "search":

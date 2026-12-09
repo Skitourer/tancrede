@@ -1,0 +1,78 @@
+"""Renders the `config.toml` written by `tancrede config init` (pure, no I/O)."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from tancrede.domain.modes import Mode
+from tancrede.i18n import t
+
+GATEWAY_NAME = "local"
+DEFAULT_BASE_URL = "http://localhost:11434/v1"  # Ollama's OpenAI-compatible endpoint
+
+
+@dataclass(frozen=True)
+class ConfigAnswers:
+    mode: Mode
+    base_url: str
+    model: str
+    allowed_folders: list[Path] = field(default_factory=list[Path])
+    excluded_labels: list[str] = field(default_factory=list[str])
+    allowed_hosts: list[str] = field(default_factory=list[str])
+    api_key: str | None = None
+
+
+def _string(value: str) -> str:
+    # JSON string escapes (\" \\ \n \uXXXX) are valid TOML basic-string escapes.
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _array(values: list[str]) -> str:
+    if not values:
+        return "[]"
+    return "[\n" + "".join(f"    {_string(v)},\n" for v in values) + "]"
+
+
+def _comment(key: str) -> str:
+    return f"# {t(f'config.file.{key}')}"
+
+
+def render_config(answers: ConfigAnswers) -> str:
+    """TOML text for `answers`; every label matches its own name."""
+    lines = [
+        _comment("header"),
+        "",
+        _comment("mode"),
+        f"mode = {_string(answers.mode)}",
+        "",
+        _comment("folders"),
+        f"allowed_folders = {_array([str(p) for p in answers.allowed_folders])}",
+        "excluded_paths = []",
+        "",
+        f"default_gateway = {_string(GATEWAY_NAME)}",
+        "eval_journal = false",
+        "",
+        f"[gateways.{GATEWAY_NAME}]",
+        'type = "openai"',
+        f"base_url = {_string(answers.base_url)}",
+        f"model = {_string(answers.model)}",
+    ]
+    if answers.api_key:
+        lines += [_comment("api_key"), f"api_key = {_string(answers.api_key)}"]
+    lines += [
+        "",
+        "[enclave]",
+        _comment("hosts"),
+        f"allowed_hosts = {_array(answers.allowed_hosts)}",
+        "allowed_plugins = []",
+    ]
+    for label in answers.excluded_labels:
+        lines += [
+            "",
+            "[[classification.excluded_labels]]",
+            f"name = {_string(label)}",
+            f"patterns = {_array([label])}",
+        ]
+    return "\n".join(lines) + "\n"
