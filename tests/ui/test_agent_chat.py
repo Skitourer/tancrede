@@ -1,0 +1,97 @@
+"""The chat window with the agent, headless: background turn, cards, commands, memory."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from pytestqt.qtbot import QtBot
+
+from tancrede.app.bootstrap import AppContext
+from tancrede.i18n import t
+from tancrede.ui.chat_view import ChatView
+from tests.helpers_agent import ScriptedGateway, build_agent, say
+from tests.helpers_app import open_app, write_config
+
+
+@pytest.fixture
+def ctx(tmp_path: Path) -> Iterator[AppContext]:
+    home = tmp_path / "home"
+    write_config(home)
+    context = open_app(home)
+    context.index.refresh()
+    yield context
+    context.close()
+
+
+def _chat(ctx: AppContext, qtbot: QtBot, *script: str) -> ChatView:
+    view = ChatView(build_agent(ctx, ScriptedGateway(list(script))), ctx.projects)
+    qtbot.addWidget(view)
+    view.show()
+    return view
+
+
+def _send(view: ChatView, text: str) -> None:
+    view.prompt.insertPlainText(text)
+    view.send()
+
+
+def test_agent_turn_runs_in_background_and_shows_cards(ctx: AppContext, qtbot: QtBot) -> None:
+    view = _chat(
+        ctx,
+        qtbot,
+        say("", ("list_projects", {})),
+        say("Je propose **un projet**.", ("propose_project", {"title": "Helios"})),
+    )
+    _send(view, "Crée-moi un projet Helios")
+    assert view.busy
+    qtbot.waitUntil(lambda: not view.busy, timeout=5000)
+    assert "<b>un projet</b>" in view.transcript()
+    [card] = view.cards()
+    assert "Helios" in card.label.text() and ctx.projects.projects() == []
+    card.confirm()
+    assert [p.title for p in ctx.projects.projects()] == ["Helios"]
+
+
+def test_cancel_during_the_agent_turn(ctx: AppContext, qtbot: QtBot) -> None:
+    view = _chat(ctx, qtbot, say("Voici.", ("propose_project", {"title": "Helios"})))
+    _send(view, "Crée-moi un projet Helios")
+    QTest.keyClick(view.prompt, Qt.Key.Key_Escape)
+    qtbot.wait(200)
+    assert view.cards() == [] and ctx.proposals.pending() == []
+    assert t("ui.conversation.cancelled") in view.transcript()
+
+
+def test_personality_commands_in_the_chat(ctx: AppContext, qtbot: QtBot) -> None:
+    view = _chat(ctx, qtbot)
+    _send(view, "/perso humour 2")
+    assert not view.busy  # local command, no model
+    assert "2/5" in view.transcript()
+    _send(view, "/perso couleur rouge")
+    assert "Dimension inconnue" in view.transcript()
+
+
+def test_conversation_is_restored_then_cleared(ctx: AppContext, qtbot: QtBot) -> None:
+    first = _chat(ctx, qtbot, say("Bonjour Camille."))
+    _send(first, "Je m'appelle Camille")
+    qtbot.waitUntil(lambda: not first.busy, timeout=5000)
+    again = _chat(ctx, qtbot)
+    assert t("ui.chat.restored") in again.transcript()
+    assert "Bonjour Camille." in again.transcript()
+    again.submit("/nouvelle")
+    assert "Camille" not in again.transcript()
+    assert "Nouvelle conversation" in again.transcript()
+
+
+def test_forget_card_clears_the_thread(ctx: AppContext, qtbot: QtBot) -> None:
+    view = _chat(ctx, qtbot, say("Bonjour."))
+    _send(view, "Salut")
+    qtbot.waitUntil(lambda: not view.busy, timeout=5000)
+    _send(view, "/oublier")
+    [card] = view.cards()
+    card.confirm()
+    assert "Salut" not in view.transcript()
+    assert t("commands.forgotten") in view.transcript()

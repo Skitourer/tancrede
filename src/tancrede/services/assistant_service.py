@@ -19,9 +19,7 @@ from tancrede.domain.intents import Intent, IntentKind, detect_intent
 from tancrede.domain.notes import Note
 from tancrede.domain.proposals import NEW_PROJECT, Action, ActionKind, Proposal
 from tancrede.domain.task_kind import TaskKind
-from tancrede.domain.text import normalize
 from tancrede.domain.workload import Workload
-from tancrede.i18n import t
 from tancrede.models import ModelRequest, ModelResponse, ModelRouter
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.services import brain_dump
@@ -161,18 +159,8 @@ class AssistantService:
             return Reply(ReplyKind.TEXT, "assistant.note_empty")
         return Reply(ReplyKind.NOTE_SAVED, note=note)
 
-    def _project_target(self, name: str | None) -> tuple[str, dict[str, str]]:
-        """`project:<id>` of a known project, else a new one (inbox when no name)."""
-        if name:
-            wanted = normalize(name)
-            for project in self._projects.projects():
-                if normalize(project.title) == wanted:
-                    return f"project:{project.id}", {}
-            return NEW_PROJECT, {"project": name}
-        return NEW_PROJECT, {"project": t("assistant.inbox_project")}
-
     def _task_proposal(self, intent: Intent) -> tuple[str, Action]:
-        target, extra = self._project_target(intent.project)
+        target, extra = self._projects.target_for(intent.project)
         due = intent.due.isoformat() if intent.due else None
         return target, Action(ActionKind.ADD_TASK, {"title": intent.text, "due": due, **extra})
 
@@ -232,7 +220,7 @@ class AssistantService:
         for task in brain_dump.parse_tasks(response.text):
             if not self._allowed(task.title):
                 continue
-            target, extra = self._project_target(task.project)
+            target, extra = self._projects.target_for(task.project)
             due = task.due.isoformat() if task.due else None
             actions.append(
                 (target, Action(ActionKind.ADD_TASK, {"title": task.title, "due": due, **extra}))

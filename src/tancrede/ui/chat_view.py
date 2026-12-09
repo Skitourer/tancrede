@@ -1,7 +1,7 @@
-"""Single conversation window (SPEC §2 item 1, §14): thread of messages, proposal cards.
+"""Single conversation window (SPEC §2 item 1, §14): thread of messages and cards.
 
-Enter sends, Shift+Enter adds a line, Escape cancels. Only the model call runs off
-the UI thread; proposals are applied only from their card's Confirm button (R3).
+Enter sends, Shift+Enter adds a line, Escape cancels. Only the agent's model steps
+run off the UI thread; a card changes something only from its Confirm button (R3).
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -21,14 +22,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from tancrede.domain.errors import StaleVersion
-from tancrede.domain.proposals import Proposal
 from tancrede.i18n import t
-from tancrede.models import ModelResponse
-from tancrede.services.assistant_service import AssistantService, Reply, TurnPlan
+from tancrede.services.agent_service import AgentPlan, AgentReply, AgentService, Card, Decision
 from tancrede.services.project_service import ProjectService
-from tancrede.services.proposal_service import ProposalService
-from tancrede.ui.presenters import describe_proposal, reply_html
+from tancrede.ui.presenters import agent_reply_html, describe_card, model_text_html
 from tancrede.ui.worker import CancelToken, run_in_background
 
 SEND_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
@@ -69,20 +66,17 @@ class Bubble(QFrame):
         self.label.setText(html)
 
 
-class ProposalCard(QFrame):
-    """A proposal with Confirm / Reject; the only way the chat writes project data."""
+class ActionCard(QFrame):
+    """A card with Confirm / Reject; the only way the chat changes anything (R3)."""
 
-    decided = Signal(object)  # replacement proposal or None
+    decided = Signal(object)  # Decision
 
-    def __init__(
-        self, proposal: Proposal, proposals: ProposalService, projects: ProjectService
-    ) -> None:
+    def __init__(self, card: Card, agent: AgentService, projects: ProjectService) -> None:
         super().__init__()
         self.setObjectName("proposalCard")
-        self.proposal = proposal
-        self._proposals = proposals
-        text = describe_proposal(proposal, projects.project, projects.task, with_version=False)
-        self.label = QLabel(text)
+        self.card = card
+        self._agent = agent
+        self.label = QLabel(describe_card(card, projects.project, projects.task))
         self.label.setTextFormat(Qt.TextFormat.PlainText)  # user and model text, never markup
         self.label.setWordWrap(True)
         self.status = QLabel()
@@ -101,48 +95,27 @@ class ProposalCard(QFrame):
         self.reject_button.clicked.connect(self.reject)
 
     def confirm(self) -> None:
-        replacement: Proposal | None = None
-        try:
-            result = self._proposals.confirm(self.proposal.id)
-        except StaleVersion:
-            key = "ui.proposals.gone"
-        else:
-            replacement = result.replacement
-            if result.applied:
-                key = "ui.chat.applied"
-            else:
-                key = "ui.chat.stale" if replacement else "ui.proposals.gone"
-        self._close(t(key))
-        self.decided.emit(replacement)
+        self._decide(accept=True)
 
     def reject(self) -> None:
-        try:
-            self._proposals.reject(self.proposal.id)
-        except StaleVersion:
-            self._close(t("ui.proposals.gone"))
-        else:
-            self._close(t("ui.chat.rejected"))
-        self.decided.emit(None)
+        self._decide(accept=False)
 
-    def _close(self, status: str) -> None:
-        self.status.setText(status)
+    def _decide(self, accept: bool) -> None:
+        decision = self._agent.decide(self.card, accept)
+        self.status.setText(t(decision.status))
         self.confirm_button.setEnabled(False)
         self.reject_button.setEnabled(False)
+        self.decided.emit(decision)
 
 
 class ChatView(QWidget):
-    changed = Signal()  # a proposal was decided: other views refresh
+    changed = Signal()  # a card was decided: other views refresh
 
     def __init__(
-        self,
-        assistant: AssistantService,
-        proposals: ProposalService,
-        projects: ProjectService,
-        parent: QWidget | None = None,
+        self, agent: AgentService, projects: ProjectService, parent: QWidget | None = None
     ) -> None:
         super().__init__(parent)
-        self._assistant = assistant
-        self._proposals = proposals
+        self._agent = agent
         self._projects = projects
         self._token: CancelToken | None = None
         self._signals: object = None
@@ -180,8 +153,9 @@ class ChatView(QWidget):
         QShortcut(QKeySequence("Escape"), self, self.cancel)
         self.prompt.installEventFilter(self)
 
-        self.add_bubble("assistant", f"<p>{escape(t('ui.chat.welcome'))}</p>")
-        self.show_reply(assistant.opening_brief())
+        self._restore()
+        self.add_bubble("assistant", _note("ui.chat.welcome"))
+        self.show_reply(AgentReply(legacy=agent.opening_brief()))
 
     # --- thread -----------------------------------------------------------------
 
@@ -195,28 +169,55 @@ class ChatView(QWidget):
         for item in self.items:
             if isinstance(item, Bubble):
                 lines.append(f"{item.role}: {item.label.text()}")
-            elif isinstance(item, ProposalCard):
+            elif isinstance(item, ActionCard):
                 lines.append(f"card: {item.label.text()} {item.status.text()}")
         return "\n".join(lines)
 
-    def cards(self) -> list[ProposalCard]:
-        return [item for item in self.items if isinstance(item, ProposalCard)]
+    def cards(self) -> list[ActionCard]:
+        return [item for item in self.items if isinstance(item, ActionCard)]
 
     def add_bubble(self, role: str, html: str) -> Bubble:
         bubble = Bubble(role, html)
         self._append(bubble, indent=role == "user")
         return bubble
 
-    def add_card(self, proposal: Proposal) -> ProposalCard:
-        card = ProposalCard(proposal, self._proposals, self._projects)
-        card.decided.connect(self._card_decided)
-        self._append(card, indent=False)
-        return card
+    def add_card(self, card: Card) -> ActionCard:
+        widget = ActionCard(card, self._agent, self._projects)
+        widget.decided.connect(self._card_decided)
+        self._append(widget, indent=False)
+        return widget
 
-    def show_reply(self, reply: Reply) -> None:
-        self.add_bubble("assistant", reply_html(reply))
-        for proposal in reply.proposals:
-            self.add_card(proposal)
+    def show_reply(self, reply: AgentReply) -> None:
+        if reply.reset:
+            self.clear_thread()
+        html = agent_reply_html(reply)
+        if self._pending is not None:
+            self._pending.set_html(html)
+            self._pending = None
+        else:
+            self.add_bubble("assistant", html)
+        for card in reply.cards:
+            self.add_card(card)
+
+    def clear_thread(self) -> None:
+        """Remove every message and card (new or forgotten conversation)."""
+        self.items.clear()
+        self._pending = None
+        while self.thread_layout.count() > 1:  # keep the leading stretch
+            item = self.thread_layout.takeAt(1)
+            if item is not None and isinstance(row := item.layout(), QLayout):
+                _delete_layout(row)
+
+    def _restore(self) -> None:
+        messages = self._agent.recent_messages()
+        if not messages:
+            return
+        self.add_bubble("assistant", _note("ui.chat.restored"))
+        for message in messages:
+            if message.role == "user":
+                self.add_bubble("user", _escape_lines(message.content))
+            else:
+                self.add_bubble("assistant", model_text_html(message.content))
 
     def _append(self, widget: QWidget, indent: bool) -> None:
         """Assistant items use the full width; user messages are indented on the left."""
@@ -234,9 +235,13 @@ class ChatView(QWidget):
         bar = self.scroll_area.verticalScrollBar()
         bar.setValue(bar.maximum())
 
-    def _card_decided(self, replacement: object) -> None:
-        if isinstance(replacement, Proposal):
-            self.add_card(replacement)
+    def _card_decided(self, decision: object) -> None:
+        if isinstance(decision, Decision):
+            if decision.reset:
+                self.clear_thread()
+                self.add_bubble("assistant", _note(decision.status))
+            elif decision.replacement is not None:
+                self.add_card(decision.replacement)
         self.changed.emit()
 
     # --- turn -------------------------------------------------------------------
@@ -247,22 +252,27 @@ class ChatView(QWidget):
             return
         self.prompt.clear()
         self.add_bubble("user", _escape_lines(message))
-        plan = self._assistant.prepare(message)  # local and fast
-        if plan.reply is not None or plan.request is None:
-            self._finish(plan, None)
+        self.submit(message)
+
+    def submit(self, message: str) -> None:
+        """Run one turn for a message already shown (menu commands use it too)."""
+        plan = self._agent.prepare(message)  # local and fast
+        if not plan.needs_worker:
+            self._show(self._agent.finish(plan, None))
             return
         token = CancelToken()
         self._token = token
         self._pending = self.add_bubble("assistant", _note("ui.chat.thinking"))
         self._set_busy(True)
         self._signals = run_in_background(
-            lambda: self._assistant.call_model(plan),
-            lambda response: self._done(token, plan, response),
+            lambda: self._agent.run(plan, lambda: token.cancelled),
+            lambda result: self._done(token, plan, result),
             self._failed,
             token,
         )
 
     def cancel(self) -> None:
+        """Nothing is created by a cancelled turn: cards are built only in `finish`."""
         if self._token is None:
             return
         self._token.cancel()
@@ -272,24 +282,16 @@ class ChatView(QWidget):
             self._pending.set_html(_note("ui.conversation.cancelled"))
             self._pending = None
 
-    def _done(self, token: CancelToken, plan: TurnPlan, response: object) -> None:
+    def _done(self, token: CancelToken, plan: AgentPlan, result: object) -> None:
         if token is not self._token:
             return
-        model_response = response if isinstance(response, ModelResponse) else None
-        self._finish(plan, model_response)
-
-    def _finish(self, plan: TurnPlan, response: ModelResponse | None) -> None:
-        reply = self._assistant.finish(plan, response)
-        if self._pending is not None:
-            self._pending.set_html(reply_html(reply))
-            self._pending = None
-            for proposal in reply.proposals:
-                self.add_card(proposal)
-        else:
-            self.show_reply(reply)
         self._token = None
         self._set_busy(False)
-        if reply.proposals:
+        self._show(self._agent.finish(plan, result))  # type: ignore[arg-type]
+
+    def _show(self, reply: AgentReply) -> None:
+        self.show_reply(reply)
+        if reply.cards:
             self.changed.emit()
 
     def _failed(self, error: Exception) -> None:
@@ -315,6 +317,14 @@ class ChatView(QWidget):
             self.cancel()
             return True
         return super().eventFilter(watched, event)
+
+
+def _delete_layout(layout: QLayout) -> None:
+    while layout.count():
+        item = layout.takeAt(0)
+        if item is not None and (widget := item.widget()) is not None:
+            widget.deleteLater()
+    layout.deleteLater()
 
 
 def _escape_lines(text: str) -> str:

@@ -26,17 +26,20 @@ from tancrede.models import ModelRouter
 from tancrede.models.eval_recorder import JournalRecorder
 from tancrede.models.factory import build_router
 from tancrede.models.plugins import GatewayFactory, discover_gateway_factories
+from tancrede.persistence.conversation_repository import ConversationRepository
 from tancrede.persistence.database import open_database
 from tancrede.persistence.eval_repository import EvalRepository
 from tancrede.persistence.index_repository import IndexRepository
 from tancrede.persistence.mode_repository import ModeRepository
 from tancrede.persistence.note_repository import NoteRepository
+from tancrede.persistence.personality_repository import PersonalityRepository
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.policy.allowed_folders import AllowedFolders
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.policy.mode_guard import ModeGuard, check_settings
 from tancrede.policy.mode_switch import ConfirmMode, refuse, resolve_mode
+from tancrede.services.agent_service import AgentService
 from tancrede.services.assistant_service import AssistantService
 from tancrede.services.conversation_service import ConversationService
 from tancrede.services.index_service import IndexService
@@ -64,6 +67,7 @@ class AppContext:
     proposals: ProposalService
     workload: WorkloadService
     assistant: AssistantService
+    agent: AgentService
     mode_overridden: bool  # configured `open` not confirmed: running in `enclave`
 
     @property
@@ -156,6 +160,18 @@ def _wire(
     assistant = AssistantService(
         conversation, notes, projects, proposals, workload, classifier, router
     )
+    agent = AgentService(
+        router=router,
+        fallback=assistant,
+        search=search,
+        notes=notes,
+        projects=projects,
+        proposals=proposals,
+        workload=workload,
+        classifier=classifier,
+        conversations=ConversationRepository(database),
+        personality=PersonalityRepository(database),
+    )
 
     if resolution.change is not None:  # recorded once startup succeeded (T-MODE-06)
         modes.record(*resolution.change)
@@ -176,5 +192,6 @@ def _wire(
         proposals=proposals,
         workload=workload,
         assistant=assistant,
+        agent=agent,
         mode_overridden=resolution.effective != configured.mode,
     )

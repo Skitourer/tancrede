@@ -37,11 +37,18 @@ configuration to keep each model call in the local evaluation journal (off by de
 
 The desktop app is a single chat window (Enter sends, Shift+Enter adds a line, Escape
 cancels). It opens on a daily brief (overdue tasks, today, the next 7 days, an overload alert)
-and understands plain requests: "Qu'est-ce que je fais aujourd'hui ?", "Note : …",
-"Ajoute une tâche … au projet … pour vendredi", "En vrac : …" (the model turns a brain dump
-into task proposals). Questions get a sourced answer, or a general answer clearly flagged
-"without source". Colours and font are set in Réglages → Apparence; notes, projects and
-proposals stay available from the Affichage menu (Ctrl+1…4).
+and keeps the conversation from one session to the next. With a model, Tancrède works as an
+agent: it reads your documents, tasks, projects and workload through tools, answers with
+checked citations, and proposes changes (task, project, note, its own personality) as cards
+you confirm or reject; nothing is written before you confirm. Without a model able to
+converse (or with the dev mock), it falls back to keyword rules: "Note : …",
+"Ajoute une tâche … au projet … pour vendredi", "En vrac : …".
+
+Chat commands work without a model: `/aide`, `/perso` (show the personality),
+`/perso humour 2`, `/perso tutoiement vous`, `/perso concision bref`, `/perso profil coach`,
+`/perso neutre`, `/perso annuler`, `/nouvelle` (new conversation), `/oublier` (delete the
+current one after confirmation). Colours and font are set in Réglages → Apparence; notes,
+projects and proposals stay available from the Affichage menu (Ctrl+1…4).
 
 The mode stays visible at all times. Notes are versioned (older versions stay
 readable) and searchable without a model. Project and task changes are proposals: nothing is

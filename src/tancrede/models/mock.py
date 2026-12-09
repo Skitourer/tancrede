@@ -30,6 +30,10 @@ class MockModelGateway:
     def endpoint_hosts(self) -> frozenset[str]:
         return frozenset()
 
+    def supports(self, kind: TaskKind) -> bool:
+        """The agent protocol needs scripted answers; "pong" is not one."""
+        return kind is not TaskKind.AGENT or kind in self._responses
+
     def complete(self, request: ModelRequest) -> ModelResponse:
         if not self.available:
             raise ModelUnavailable("gateway_unavailable", name=self._name)

@@ -33,6 +33,7 @@ config_only_dev = "L'option --config n'est autorisée qu'avec le profil dev."
 bad_profile = "Profil inconnu : {value} (attendu : dev ou real)."
 
 [errors]
+personality_value = "valeur impossible pour la dimension {dimension} : {value}."
 # Profiles (SPEC §11)
 dev_needs_checkout = "le profil dev ne fonctionne que depuis une copie du dépôt source. Pour vos données, utilisez le profil real (--profile real)."
 dev_folders_outside = "le profil dev refuse les dossiers situés hors du dépôt ({count} trouvé(s))."
@@ -212,10 +213,165 @@ dump_no_model = "Il me faut un modèle pour trier une liste en vrac, et aucun n'
 dump_nothing = "Je n'ai trouvé aucune tâche dans ce texte."
 inbox_project = "Boîte de réception"
 
+[agent]
+fallback = "Mode simple (pas de modèle capable de dialoguer) : je reconnais seulement quelques formulations. Tapez /aide pour les commandes."
+model_failed = "Le modèle n'a pas répondu : je passe en mode simple pour ce message."
+empty = "Je n'ai pas de réponse à proposer. Pouvez-vous reformuler ?"
+removed = "Citations non vérifiables retirées : {ids}"
+sources = "Sources consultées"
+legacy_summary = "(réponse en mode simple)"
+cards_suffix = " [{count} carte(s) proposée(s)]"
+
+[agent.card]
+note = "Enregistrer la note : « {text} »"
+personality = "Personnalité : {dimension} → {value}"
+forget = "Oublier cette conversation : tous ses messages seront supprimés de la base."
+note_saved = "Note enregistrée."
+
+[commands]
+help = """Commandes (sans modèle) :
+• /perso : afficher la personnalité de Tancrède
+• /perso <dimension> <valeur> : changer une dimension, par ex. /perso humour 2, /perso tutoiement vous, /perso concision bref
+• /perso profil <discret | équilibré | coach | complice> : appliquer un profil prédéfini
+• /perso neutre, /perso défaut : revenir au profil neutre ou aux valeurs par défaut
+• /perso off, /perso on : désactiver ou réactiver le style (les garde-fous restent actifs)
+• /perso annuler, /perso historique : revenir à la version précédente, voir les dernières versions
+• /nouvelle : commencer une nouvelle conversation
+• /oublier : supprimer la conversation en cours (après confirmation)
+Vous pouvez aussi simplement demander : « sois plus bref », « vouvoie-moi »… je proposerai le changement."""
+show = "Personnalité actuelle (modifiable avec /perso <dimension> <valeur>) :"
+saved = "C'est noté, nouvelle personnalité enregistrée :"
+enabled = "Style activé :"
+disabled = "Style désactivé : je garde un ton neutre (les garde-fous restent actifs)."
+nothing_to_undo = "Il n'y a pas de version précédente."
+history = "Dernières versions de la personnalité :"
+history_item = "{date} — {source}"
+new_conversation = "Nouvelle conversation : l'ancienne reste en mémoire, sans être reprise ici."
+forget_card = "Voulez-vous vraiment oublier cette conversation ?"
+forgotten = "Conversation oubliée : ses messages sont supprimés."
+unknown = "Commande inconnue : /{word}. Tapez /aide."
+bad_dimension = "Dimension inconnue : « {word} ». Tapez /perso pour voir la liste."
+bad_value = "Valeur impossible pour {dimension}. Valeurs possibles : {values}."
+bad_preset = "Profil inconnu. Profils possibles : {names}."
+off_state = "Style désactivé"
+
+[commands.names]
+help = "aide help ?"
+personality = "perso personnalite personality style"
+new = "nouvelle nouveau new"
+forget = "oublier forget"
+
+[commands.sources]
+command = "commande"
+card = "carte confirmée"
+reset = "réinitialisation"
+undo = "annulation"
+
+[personality.words]
+neutral = "neutre neutral"
+default = "defaut default"
+on = "on oui active activer"
+off = "off non desactive desactiver"
+undo = "annuler undo precedent"
+history = "historique history"
+preset = "profil preset"
+
+[personality.preset]
+discreet = "discret"
+balanced = "équilibré"
+coach = "coach"
+companion = "complice"
+
+[personality.dimension]
+formality = "Formalité"
+warmth = "Chaleur"
+concision = "Concision"
+frankness = "Franchise"
+humour = "Humour"
+initiative = "Initiative"
+technical_depth = "Profondeur technique"
+structure = "Structure"
+teaching = "Pédagogie"
+register = "Registre"
+address = "Tutoiement"
+follow_ups = "Relances"
+
+[personality.aliases]
+formality = "formalite formel"
+warmth = "chaleur convivialite"
+concision = "concision longueur"
+frankness = "franchise"
+humour = "humour"
+initiative = "initiative"
+technical_depth = "technique profondeur"
+structure = "structure"
+teaching = "pedagogie explications"
+register = "registre vocabulaire"
+address = "tutoiement vouvoiement tu vous"
+follow_ups = "relances relance rappels"
+
+[personality.level.formality]
+familiar = "familier"
+natural = "professionnel naturel"
+formal = "soutenu"
+
+[personality.level.warmth]
+reserved = "réservé"
+cordial = "cordial"
+warm = "chaleureux"
+
+[personality.level.concision]
+brief = "bref"
+balanced = "équilibré"
+detailed = "détaillé"
+
+[personality.level.frankness]
+diplomatic = "diplomatique"
+direct = "direct et constructif"
+very_direct = "très direct"
+
+[personality.level.initiative]
+on_request = "sur demande"
+suggestions = "suggestions pertinentes"
+proactive = "proactif"
+
+[personality.level.technical_depth]
+summary = "synthèse"
+adapted = "technique adaptée"
+expert = "expertise détaillée"
+
+[personality.level.structure]
+narrative = "narrative"
+light = "structurée légère"
+structured = "très structurée"
+
+[personality.level.teaching]
+minimal = "minimal"
+when_needed = "sur besoin"
+explanatory = "explicatif"
+
+[personality.level.register]
+everyday = "courant"
+professional = "professionnel"
+specialised = "spécialisé"
+
+[personality.level.address]
+tu = "tu"
+vous = "vous"
+context = "selon contexte"
+
+[personality.level.follow_ups]
+on_request = "à la demande"
+discreet = "discrète"
+proactive = "proactive"
+
 [ui.menu]
 views = "Affichage"
 settings = "Réglages"
 appearance = "Apparence…"
+conversation = "Conversation"
+new_conversation = "Nouvelle conversation"
+forget_conversation = "Oublier cette conversation…"
 
 [ui.chat]
 placeholder = "Écrivez à Tancrède… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"
@@ -227,6 +383,7 @@ note_saved = "Note n° {id} enregistrée. Vous la retrouverez dans Affichage →
 proposals = "Voici {count} proposition(s) : rien n'est écrit tant que vous ne confirmez pas."
 applied = "Appliquée."
 rejected = "Refusée : rien n'a été écrit."
+restored = "Suite de notre dernière conversation (/nouvelle pour repartir de zéro) :"
 stale = "La cible a changé entre-temps : rien n'a été écrit. Nouvelle proposition ci-dessous."
 
 [ui.brief]

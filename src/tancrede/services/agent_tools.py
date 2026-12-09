@@ -1,0 +1,225 @@
+"""Tools the agent may ask for (SPEC §14): read tools run at once, propose tools only
+describe a change that becomes a card (R6, T-AGENT-01).
+
+Arguments come from the model: they are checked here (names, types, required) and
+anything unexpected is dropped (T-AGENT-03). Every result goes through the
+classification filter before it reaches the model (T-AGENT-02).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
+from enum import StrEnum
+from typing import Any
+
+from tancrede.domain.evidence import Evidence
+from tancrede.domain.projects import ProjectStatus, TaskStatus
+from tancrede.domain.workload import Workload
+from tancrede.services.evidence_service import build_evidence
+from tancrede.services.project_service import ProjectService
+from tancrede.services.search_service import SearchService
+
+MAX_EXCERPT_CHARS = 600
+MAX_LISTED = 40
+
+
+class ToolKind(StrEnum):
+    READ = "read"
+    PROPOSE = "propose"
+
+
+@dataclass(frozen=True)
+class Tool:
+    name: str
+    kind: ToolKind
+    description: str
+    required: Mapping[str, type] = field(default_factory=dict[str, type])
+    optional: Mapping[str, type] = field(default_factory=dict[str, type])
+
+    def signature(self) -> str:
+        args = [f"{n}: {t.__name__}" for n, t in self.required.items()]
+        args += [f"{n}?: {t.__name__}" for n, t in self.optional.items()]
+        return f"{self.name}({', '.join(args)}) — {self.description}"
+
+
+TOOLS: dict[str, Tool] = {
+    tool.name: tool
+    for tool in (
+        Tool(
+            "search_sources",
+            ToolKind.READ,
+            "search the person's documents and notes; returns excerpts [E1]… to cite",
+            {"query": str},
+        ),
+        Tool(
+            "list_tasks",
+            ToolKind.READ,
+            "open tasks (status: todo, in_progress, done or all)",
+            optional={"project": str, "status": str},
+        ),
+        Tool("list_projects", ToolKind.READ, "projects with their status"),
+        Tool("get_workload", ToolKind.READ, "today's priorities and overload, computed by the app"),
+        Tool(
+            "propose_task",
+            ToolKind.PROPOSE,
+            "card to add a task (due: YYYY-MM-DD; project created on confirmation if new)",
+            {"title": str},
+            {"project": str, "due": str},
+        ),
+        Tool(
+            "propose_task_update",
+            ToolKind.PROPOSE,
+            "card to change a task (status: todo, in_progress, done)",
+            {"task_id": int},
+            {"title": str, "status": str, "due": str},
+        ),
+        Tool("propose_project", ToolKind.PROPOSE, "card to create a project", {"title": str}),
+        Tool(
+            "propose_project_status",
+            ToolKind.PROPOSE,
+            "card to change a project status (active, paused, done)",
+            {"project_id": int, "status": str},
+        ),
+        Tool("propose_note", ToolKind.PROPOSE, "card to save a note", {"text": str}),
+        Tool(
+            "propose_personality",
+            ToolKind.PROPOSE,
+            "card to change one personality dimension (see the style settings)",
+            {"dimension": str, "value": str},
+        ),
+    )
+}
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    name: str
+    args: dict[str, Any]
+
+
+def _coerce(value: object, expected: type) -> object | None:
+    if expected is int:
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, int):
+            return value
+        if isinstance(value, str) and value.strip().isdigit():
+            return int(value.strip())
+        return None
+    if isinstance(value, (str, int, float)) and not isinstance(value, bool):
+        text = str(value).strip()
+        return text or None
+    return None
+
+
+def check_call(raw: object) -> ToolCall | None:
+    """A valid call to a known tool, with only its declared arguments; None otherwise."""
+    if not isinstance(raw, dict):
+        return None
+    item: dict[str, Any] = {str(k): v for k, v in raw.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+    tool = TOOLS.get(str(item.get("name", "")))
+    given = item.get("args")
+    args_in: dict[str, Any] = (
+        {str(k): v for k, v in given.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+        if isinstance(given, dict)
+        else {}
+    )
+    if tool is None:
+        return None
+    args: dict[str, Any] = {}
+    for name, expected in tool.required.items():
+        value = _coerce(args_in.get(name), expected)
+        if value is None:
+            return None
+        args[name] = value
+    for name, expected in tool.optional.items():
+        if name in args_in and (value := _coerce(args_in[name], expected)) is not None:
+            args[name] = value
+    return ToolCall(tool.name, args)
+
+
+class ReadTools:
+    """Read tools; `allowed` is the classification check (False = excluded label)."""
+
+    def __init__(
+        self,
+        search: SearchService,
+        projects: ProjectService,
+        workload: Callable[[], Workload],
+        allowed: Callable[[str], bool],
+    ) -> None:
+        self._search = search
+        self._projects = projects
+        self._workload = workload
+        self._allowed = allowed
+        self.evidence: list[Evidence] = []  # every excerpt shown to the model in this turn
+
+    def run(self, call: ToolCall) -> str:
+        match call.name:
+            case "search_sources":
+                return self._search_sources(str(call.args["query"]))
+            case "list_tasks":
+                return self._list_tasks(call.args.get("project"), call.args.get("status"))
+            case "list_projects":
+                return self._list_projects()
+            case "get_workload":
+                return self._get_workload()
+            case _:
+                return "unknown tool"
+
+    def _keep(self, lines: list[str]) -> str:
+        kept = [line for line in lines if self._allowed(line)]
+        return "\n".join(kept[:MAX_LISTED]) or "nothing"
+
+    def _search_sources(self, query: str) -> str:
+        found: list[str] = []
+        for item in build_evidence(self._search.search(query)):
+            if not self._allowed(item.excerpt):
+                continue
+            numbered = replace(item, id=f"E{len(self.evidence) + 1}")
+            self.evidence.append(numbered)
+            excerpt = " ".join(numbered.excerpt.split())[:MAX_EXCERPT_CHARS]
+            found.append(f"[{numbered.id}] ({numbered.path_ref}, {numbered.locator}) {excerpt}")
+        return "\n".join(found) or "nothing found"
+
+    def _list_tasks(self, project: object, status: object) -> str:
+        wanted = str(status or "open")
+        lines: list[str] = []
+        for item in self._projects.projects():
+            if project and str(project).casefold() not in item.title.casefold():
+                continue
+            for task in self._projects.tasks(item.id):
+                is_open = task.status is not TaskStatus.DONE
+                if wanted == "open" and not is_open:
+                    continue
+                if wanted in {s.value for s in TaskStatus} and task.status.value != wanted:
+                    continue
+                lines.append(
+                    f"task {task.id} | {task.title} | project {item.id} {item.title}"
+                    f" | {task.status.value} | due {task.due or '-'}"
+                )
+        return self._keep(lines)
+
+    def _list_projects(self) -> str:
+        return self._keep(
+            [f"project {p.id} | {p.title} | {p.status.value}" for p in self._projects.projects()]
+        )
+
+    def _get_workload(self) -> str:
+        workload = self._workload()
+        head = (
+            f"today {workload.today.isoformat()}; open {workload.open_tasks}; overdue"
+            f" {workload.overdue}; due today {workload.due_today}; due within 7 days"
+            f" {workload.due_soon}; overloaded {'yes' if workload.overloaded else 'no'};"
+            f" pending proposals {workload.pending_proposals}"
+        )
+        lines = [
+            f"{n}. task {p.item.task.id} | {p.item.task.title} | {p.item.project} |"
+            f" {p.urgency.name.lower()} | due {p.due.isoformat() if p.due else '-'}"
+            for n, p in enumerate(workload.priorities, start=1)
+        ]
+        return head + "\n" + self._keep(lines)
+
+
+PROJECT_STATUSES = frozenset(s.value for s in ProjectStatus)

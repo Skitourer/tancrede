@@ -67,6 +67,14 @@ class ModelRouter:
         """False in no-model mode (no gateway configured)."""
         return self._default is not None
 
+    def supports(self, kind: TaskKind) -> bool:
+        """False when the gateway for `kind` declares it cannot do it (scripted mock)."""
+        name = self.gateway_for(kind)
+        if name is None:
+            return False
+        check = getattr(self._gateways[name], "supports", None)
+        return bool(check(kind)) if callable(check) else True
+
     def endpoint_hosts(self, name: str) -> frozenset[str]:
         return self._gateway(name).endpoint_hosts
 
