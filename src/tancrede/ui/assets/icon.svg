@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 96 96">
+  <!-- Tancrède icon: a chat bubble whose lines get shorter, the mental load getting lighter. -->
+  <rect width="96" height="96" rx="22" fill="#3F6B5A"/>
+  <path d="M24 26 H72 A8 8 0 0 1 80 34 V58 A8 8 0 0 1 72 66 H44 L30 78 V66 H24 A8 8 0 0 1 16 58 V34 A8 8 0 0 1 24 26 Z" fill="#F3F1EB"/>
+  <path d="M28 38 H66 M28 47 H56 M28 56 H44" stroke="#3F6B5A" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <circle cx="70" cy="56" r="5" fill="#C0643F"/>
+</svg>

@@ -93,3 +93,6 @@ Conventions: [`AGENTS.md`](AGENTS.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) ·
 ## License
 
 [MIT](LICENSE). Developed with the help of Claude.
+
+The bundled Atkinson Hyperlegible font is © 2020 Braille Institute of America, under the
+[SIL Open Font License 1.1](src/tancrede/ui/assets/fonts/OFL.txt).

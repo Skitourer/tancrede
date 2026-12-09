@@ -12,6 +12,7 @@ from tancrede.config.profiles import Profile
 from tancrede.domain.errors import TancredeError
 from tancrede.i18n import t
 from tancrede.policy.mode_switch import ModePrompt
+from tancrede.ui.identity import app_icon, set_windows_app_id
 from tancrede.ui.shell import DesktopShell
 
 
@@ -28,7 +29,10 @@ def confirm_in_dialog(prompt: ModePrompt, destinations: str) -> bool:
 
 
 def run_ui(profile: Profile, config_path: Path | None = None) -> int:
+    set_windows_app_id()
     app = QApplication.instance() or QApplication(sys.argv[:1])
+    if isinstance(app, QApplication):
+        app.setWindowIcon(app_icon())
     try:
         ctx: AppContext = bootstrap(
             profile,
