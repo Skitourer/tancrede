@@ -35,3 +35,4 @@ class Task:
     due: str | None
     version: int
     provenance: str
+    changed: str | None = None  # local ISO date of the last change; None when unknown

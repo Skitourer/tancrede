@@ -175,6 +175,18 @@ Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`
 - T-LOAD-01 Daily brief without model: overdue, due today, due within 7 days, pending proposals.
 - T-LOAD-02 Brain dump → proposals only; model output asking to send, delete or confirm → ignored.
 - T-LOAD-03 Overload alert past the thresholds of §14.
+- T-RITUAL-01 Opening ritual chosen by clock and history only: weekly review at the first opening of the ISO week (it counts as that day's morning plan), evening review at the first opening from 17:00, morning plan at the first opening of the day before 17:00; a disabled ritual is never offered; otherwise the daily brief.
+- T-RITUAL-02 Contents: morning = today's events, overload alert, first 3 priorities, stuck tasks; evening = tasks done today, tasks still open due today or overdue; weekly = tasks done in the last 7 days, open and overdue counts, tasks due within 7 days, stuck tasks.
+- T-RITUAL-03 `/matin`, `/soir`, `/semaine` show the ritual at any time, without model.
+- T-STUCK-01 Stuck task = not done and unchanged for 7 days when in progress, 21 days otherwise; tasks with an unknown change date are never stuck.
+- T-DUMP-02 Sorted brain dump: each item classified task / note / idea / worry by the model; tasks and notes become cards, ideas become note cards marked as ideas, worries are only reflected back; nothing is stored without confirmation.
+- T-BREAK-01 Task breakdown proposes small steps as task cards; nothing changes before confirmation.
+- T-ENERGY-01 Energy check-in off by default; when on, asked in the morning plan; low energy shortens the focus list; the answer stays in the profile database.
+- T-MEM-01 Memory and user profile: facts only stored from confirmed cards, listed, and forgotten one by one; sent to the model as data.
+- T-SUMM-01 Messages beyond the recent history are summarised by the model; the summary replaces them in the prompt; `/oublier` deletes it too.
+- T-STREAM-01 Streaming: text shown as it comes, Escape stops it, cards only once the answer is complete.
+- T-PERSO-04 Personality settings screen: every dimension, preview of a sample answer without model, presets, humour sub-settings; saving creates a version.
+- T-STYLE-01 Style learning only after explicit consent; hypotheses shown as cards; nothing reused without confirmation.
 - T-UI-01 Enter sends, Shift+Enter adds a line; appearance saved and restored at next start.
 - T-AGENT-01 Model asks for a write (task, note, project, personality) → card only; nothing written before confirmation.
 - T-AGENT-02 Tool result carrying an excluded label → removed before reaching the model.
@@ -235,7 +247,7 @@ Moving to the next wave = gate tests green.
 - W3b Assistant: single chat window, intents, general answers flagged, cognitive load (brief, priorities, overload, brain dump), appearance, Enter / Shift+Enter. Gate: T-CHAT-01…04, T-LOAD-01…03, T-UI-01.
 - W3c Agent: agent loop and tools, cards for notes / tasks / projects / personality, keyword fallback, conversations kept, chat commands, `PersonalityProfile` and its prompt. Gate: T-AGENT-01…05, T-PERSO-01…03.
 - W3e Task store in TAME: `TaskStore` protocol, `TameTaskStore`, `[tasks]` configuration and `config init` question, dev safeguard. Gate: T-TAME-01…04.
-- W3d Companion: streaming replies, conversation summaries, memory and user profile (cards), rituals (morning plan, evening review, weekly review), sorted brain dump (task / note / idea / worry), task breakdown, stuck-task detection, optional energy check-in, personality settings screen with preview and presets, humour sub-settings, style learning with consent. Gate: defined at the start of W3d.
+- W3d Companion: streaming replies, conversation summaries, memory and user profile (cards), rituals (morning plan, evening review, weekly review), sorted brain dump (task / note / idea / worry), task breakdown, stuck-task detection, optional energy check-in, personality settings screen with preview and presets, humour sub-settings, style learning with consent. Gate: T-RITUAL-01…03, T-STUCK-01, T-DUMP-02, T-BREAK-01, T-ENERGY-01, T-MEM-01, T-SUMM-01, T-STREAM-01, T-PERSO-04, T-STYLE-01.
 
 ## 13. Open points
 - DEV-O-06 (W0): VS Code / Claude Code detection variables; deny-rule syntax.
@@ -254,6 +266,11 @@ Daily brief and priorities (deterministic; model only adds a short advice when a
 - overdue = due date before today, task not done; priority order: overdue (oldest first), due today, in progress, due within 7 days (soonest first), others.
 - overload alert: at least one overdue task, or more than 5 open tasks due within the next 7 days (threshold chosen for the MVP, to be tuned with use).
 - shown at opening as the first assistant message, and on request.
+
+Rituals (deterministic, no model needed; `[rituals]` in `config.toml`, all on by default):
+- morning plan, evening review and weekly review replace the daily brief at opening according to T-RITUAL-01, and are always available as `/matin`, `/soir`, `/semaine` (`/morning`, `/evening`, `/week`);
+- each ritual shown is recorded per kind with its day in the profile database;
+- stuck tasks (T-STUCK-01) use the date of the last change of each task: recorded by Tancrède's store, `modified` for TAME.
 
 ## 15. Personality
 `PersonalityProfile`, versioned in the profile database: on/off switch, 12 bounded fields, neutral fallback, restore neutral or a previous version, every change recorded. Defaults validated by the user (2026-12-09):

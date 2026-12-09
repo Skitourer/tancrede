@@ -264,6 +264,7 @@ help = """## Direct commands (without the model)
 • `/style neutral`, `/style default`: back to the neutral profile or to the default values
 • `/style off`, `/style on`: turn the style off or on (the guardrails stay active)
 • `/style undo`, `/style history`: back to the previous version, see the latest versions
+• `/morning`, `/evening`, `/week`: morning plan, evening review, weekly review (also offered when the window opens)
 • `/clear`: clear the screen; the conversation goes on and I remember it
 • `/new`: start a new conversation (I start from scratch, the previous one stays stored)
 • `/forget`: delete the current conversation (after confirmation)
@@ -287,6 +288,9 @@ bad_preset = "Unknown preset. Possible presets: {names}."
 off_state = "Style off"
 
 [commands.suggest]
+morning = "morning plan: today's priorities and stuck tasks"
+evening = "evening review: done today, still open"
+weekly = "weekly review"
 help = "see every command"
 clear = "clear the screen, the conversation goes on"
 new = "start a new conversation"
@@ -303,6 +307,9 @@ apply_preset = "apply this preset"
 set_dimension = "set: {dimension}"
 
 [commands.names]
+morning = "morning matin"
+evening = "evening soir"
+weekly = "week weekly semaine"
 help = "help aide ?"
 personality = "style perso personality personnalite"
 new = "new nouvelle nouveau"
@@ -469,6 +476,21 @@ events = "Today's calendar ({count}):"
 all_day = "all day"
 private_event = "(private)"
 calendar_unavailable = "Outlook calendar unavailable right now: is Outlook open?"
+
+[ui.ritual]
+morning_title = "Morning plan — {day}"
+evening_title = "Evening review — {day}"
+weekly_title = "Weekly review — {day}"
+focus = "For today, focus first on:"
+task = "{title} — {project}"
+done_today = "Tasks done today: {count}."
+done_list = "Done:"
+carry_over = "Still open for today or overdue (postpone, delegate or drop):"
+nothing_left = "Nothing overdue or planned for today is still open."
+week_counts = "Over the last 7 days: {done} task(s) done. Open: {open}, {overdue} of them overdue."
+coming = "Due within the next 7 days:"
+stuck = "Tasks that no longer move (nothing changed for a long time):"
+stuck_item = "{title} — {project} (last change: {since})"
 
 [ui.appearance]
 title = "Appearance"

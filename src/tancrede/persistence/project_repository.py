@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from datetime import date
 
 from tancrede.domain.errors import InvalidInput, StaleVersion
 from tancrede.domain.projects import Project, ProjectStatus, Task, TaskStatus
@@ -14,8 +15,12 @@ TASK_FIELDS = frozenset({"title", "status", "due"})
 class ProjectRepository:
     """Writes expect to run inside the caller's transaction (see `ProposalService`)."""
 
-    def __init__(self, conn: sqlite3.Connection) -> None:
+    def __init__(self, conn: sqlite3.Connection, today: Callable[[], date] = date.today) -> None:
         self._conn = conn
+        self._today = today
+
+    def _day(self) -> str:
+        return self._today().isoformat()
 
     def refresh(self) -> None:
         """Nothing cached: every read goes to the database."""
@@ -43,7 +48,7 @@ class ProjectRepository:
 
     def get_task(self, task_id: int) -> Task | None:
         row = self._conn.execute(
-            "SELECT id, project_id, title, status, due, version, provenance FROM tasks"
+            "SELECT id, project_id, title, status, due, version, provenance, changed_on FROM tasks"
             " WHERE id = ?",
             (task_id,),
         ).fetchone()
@@ -51,7 +56,7 @@ class ProjectRepository:
 
     def list_tasks(self, project_id: int) -> list[Task]:
         rows = self._conn.execute(
-            "SELECT id, project_id, title, status, due, version, provenance FROM tasks"
+            "SELECT id, project_id, title, status, due, version, provenance, changed_on FROM tasks"
             " WHERE project_id = ? ORDER BY due IS NULL, due, id",
             (project_id,),
         ).fetchall()
@@ -81,9 +86,9 @@ class ProjectRepository:
             f"project:{project_id}",
         )
         cur = self._conn.execute(
-            "INSERT INTO tasks (project_id, title, status, due, version, provenance)"
-            " VALUES (?, ?, ?, ?, 1, ?)",
-            (project_id, title, TaskStatus.TODO.value, due, provenance),
+            "INSERT INTO tasks (project_id, title, status, due, version, provenance, changed_on)"
+            " VALUES (?, ?, ?, ?, 1, ?, ?)",
+            (project_id, title, TaskStatus.TODO.value, due, provenance, self._day()),
         )
         task = self.get_task(int(cur.lastrowid or 0))
         assert task is not None
@@ -95,9 +100,9 @@ class ProjectRepository:
             raise InvalidInput("task_fields", fields=", ".join(fields))
         assignments = ", ".join(f"{name} = ?" for name in fields)  # names from TASK_FIELDS only
         self._bump(
-            f"UPDATE tasks SET {assignments}, version = version + 1"  # noqa: S608
+            f"UPDATE tasks SET {assignments}, version = version + 1, changed_on = ?"  # noqa: S608
             " WHERE id = ? AND version = ?",
-            (*[changes[name] for name in fields], task_id, version),
+            (*[changes[name] for name in fields], self._day(), task_id, version),
             f"task:{task_id}",
         )
 
@@ -124,4 +129,5 @@ def _task(row: sqlite3.Row) -> Task:
         row["due"],
         row["version"],
         row["provenance"],
+        row["changed_on"],
     )

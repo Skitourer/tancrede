@@ -78,6 +78,7 @@ class TameTask:
     started: bool
     due: str | None  # local ISO date
     version: int
+    changed: str | None = None  # local ISO date of `modified`
 
 
 def parse_export(text: str) -> list[TameTask]:
@@ -105,6 +106,7 @@ def parse_export(text: str) -> list[TameTask]:
                 started=bool(item.get("start")),
                 due=_local_date(item.get("due")),
                 version=_version(item),
+                changed=_local_date(item.get("modified")),
             )
         )
     return tasks
@@ -193,6 +195,7 @@ class TameTaskStore:
             due=task.due,
             version=task.version,
             provenance=PROVENANCE,
+            changed=task.changed,
         )
 
     def list_projects(self) -> list[Project]:

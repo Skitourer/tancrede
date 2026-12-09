@@ -50,6 +50,12 @@ mail_max_items = 2000
 calendar_days = 7          # events the assistant can list from today
 skip_private = true        # Private/Confidential: emails skipped, events show times only
 
+[rituals]
+# Shown when the window opens; always available as /matin, /soir, /semaine.
+morning = true             # morning plan: first opening of the day before 17:00
+evening = true             # evening review: first opening from 17:00
+weekly = true              # weekly review: first opening of the week
+
 [enclave]
 # Hosts reachable besides localhost, and plugins allowed to load.
 allowed_hosts = []

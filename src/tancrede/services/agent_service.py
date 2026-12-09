@@ -526,6 +526,9 @@ class AgentService:
                 return AgentReply(local="commands.cleared", reset=True)
             case CommandKind.FORGET:
                 return AgentReply(local="commands.forget_card", cards=(Card(CardKind.FORGET),))
+            case CommandKind.RITUAL:
+                assert command.ritual is not None
+                return AgentReply(legacy=self._fallback.ritual(command.ritual))
             case CommandKind.INVALID:
                 return AgentReply(local=command.error, params=dict(command.params))
 

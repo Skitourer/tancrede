@@ -18,6 +18,7 @@ from tancrede.domain.evidence import Answer
 from tancrede.domain.intents import Intent, IntentKind, detect_intent
 from tancrede.domain.notes import Note
 from tancrede.domain.proposals import NEW_PROJECT, Action, ActionKind, Proposal
+from tancrede.domain.rituals import Ritual, RitualKind
 from tancrede.domain.task_kind import TaskKind
 from tancrede.domain.workload import Workload
 from tancrede.i18n import t
@@ -28,6 +29,7 @@ from tancrede.services.conversation_service import ConversationService, Prepared
 from tancrede.services.note_service import NoteService
 from tancrede.services.project_service import ProjectService
 from tancrede.services.proposal_service import ProposalService
+from tancrede.services.ritual_service import RitualService
 from tancrede.services.workload_service import WorkloadService
 
 log = logging.getLogger(__name__)
@@ -48,6 +50,7 @@ class ReplyKind(StrEnum):
     NOTE_SAVED = "note_saved"
     PROPOSALS = "proposals"
     BRIEF = "brief"
+    RITUAL = "ritual"  # morning plan, evening review or weekly review
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,7 @@ class Reply:
     note: Note | None = None
     proposals: tuple[Proposal, ...] = ()
     workload: Workload | None = None
+    ritual: Ritual | None = None
 
 
 @dataclass(frozen=True)
@@ -80,8 +84,10 @@ class AssistantService:
         workload: WorkloadService,
         classifier: ClassificationFilter,
         router: ModelRouter,
+        rituals: RitualService | None = None,
     ) -> None:
         self._conversation = conversation
+        self._rituals = rituals
         self._notes = notes
         self._projects = projects
         self._proposals = proposals
@@ -98,8 +104,19 @@ class AssistantService:
         return self.finish(plan, self.call_model(plan))
 
     def opening_brief(self) -> Reply:
-        """First message of the window: the brief, without model (T-LOAD-01)."""
+        """First message of the window, without model: the ritual due now (T-RITUAL-01),
+        otherwise the daily brief (T-LOAD-01)."""
+        ritual = self._rituals.at_opening() if self._rituals is not None else None
+        if ritual is not None:
+            return Reply(ReplyKind.RITUAL, workload=ritual.workload, ritual=ritual)
         return Reply(ReplyKind.BRIEF, workload=self._workload.assess())
+
+    def ritual(self, kind: RitualKind) -> Reply:
+        """A ritual asked by command, whatever the time (T-RITUAL-03)."""
+        if self._rituals is None:
+            return Reply(ReplyKind.BRIEF, workload=self._workload.assess())
+        ritual = self._rituals.run(kind)
+        return Reply(ReplyKind.RITUAL, workload=ritual.workload, ritual=ritual)
 
     def prepare(self, message: str) -> TurnPlan:
         text = message.strip()
