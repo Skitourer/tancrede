@@ -53,8 +53,11 @@ def test_t_mode_05_indicator_visible_on_every_view(tmp_path: Path, qtbot: QtBot)
             window.show_view(index)
             assert window.stack.currentIndex() == index
             assert window.mode_indicator.isVisible()
-            assert window.mode_indicator.text() == t("mode.indicator_open", models="mock")
+            assert window.mode_indicator.text() == t("mode.indicator_open") == "Mode ouvert"
             assert window.mode_indicator.property("mode") == "open"
+        tooltip = window.mode_indicator.toolTip()  # destinations on hover (SPEC §4)
+        assert "mock" in tooltip and t("mode.mock_address") in tooltip
+        assert "mock" in window.mode_indicator.accessibleDescription()
     finally:
         ctx.close()
 

@@ -58,7 +58,7 @@ Set at install in `config.toml` (`mode = "enclave" | "open"`); default `enclave`
 
 `open`:
 - Any gateway and endpoint allowed.
-- Blocking warning at first launch (data may leave the machine; no confidentiality guarantee), naming each configured model and its address; persistent mode indicator in the UI naming the models (addresses in its tooltip). `config init` confirms open mode only once the server and model are chosen, with the same details.
+- Blocking warning at first launch (data may leave the machine; no confidentiality guarantee), naming each configured model and its address; persistent mode indicator in the UI (red "Mode ouvert" pill) whose hover and click show what is sent, to which models and addresses. `config init` confirms open mode only once the server and model are chosen, with the same details.
 - Classification filter optional (applied if labels are configured).
 
 ## 5. Classification
