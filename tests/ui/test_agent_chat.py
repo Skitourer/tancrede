@@ -13,7 +13,7 @@ from pytestqt.qtbot import QtBot
 
 from tancrede.app.bootstrap import AppContext
 from tancrede.i18n import t
-from tancrede.ui.chat_view import ChatView
+from tancrede.ui.chat_view import Bubble, ChatView
 from tests.helpers_agent import ScriptedGateway, build_agent, say
 from tests.helpers_app import open_app, write_config
 
@@ -57,14 +57,17 @@ def test_agent_turn_runs_in_background_and_shows_cards(ctx: AppContext, qtbot: Q
     assert [p.title for p in ctx.projects.projects()] == ["Helios"]
 
 
-def test_running_turn_is_announced_once(ctx: AppContext, qtbot: QtBot) -> None:
+def test_running_turn_shows_typing_dots_once(ctx: AppContext, qtbot: QtBot) -> None:
     view = _chat(ctx, qtbot, say("Voici."))
     _send(view, "Bonjour")
     assert view.busy
-    hint = t("ui.chat.thinking").split("(")[1]  # "(Échap pour annuler)"
-    shown = [label for label in view.findChildren(QLabel) if hint in label.text()]
-    assert len(shown) == 1
+    typing = [item for item in view.items if isinstance(item, Bubble) and item.typing]
+    assert len(typing) == 1 and typing[0].label.toolTip() == t("ui.chat.thinking")
+    first = typing[0].label.text()
+    qtbot.waitUntil(lambda: typing[0].label.text() != first, timeout=2000)  # dots move
+    assert not [label for label in view.findChildren(QLabel) if "Échap" in label.text()]
     qtbot.waitUntil(lambda: not view.busy, timeout=5000)
+    assert not typing[0].typing and "Voici." in typing[0].label.text()
 
 
 def test_cancel_during_the_agent_turn(ctx: AppContext, qtbot: QtBot) -> None:

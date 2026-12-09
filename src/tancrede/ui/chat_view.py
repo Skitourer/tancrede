@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from html import escape
 
-from PySide6.QtCore import QEvent, QObject, Qt, Signal
-from PySide6.QtGui import QKeyEvent, QKeySequence, QShortcut
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QKeyEvent, QKeySequence, QPalette, QShortcut
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 from tancrede.i18n import t
 from tancrede.services.agent_service import AgentPlan, AgentReply, AgentService, Card, Decision
 from tancrede.services.project_service import ProjectService
+from tancrede.ui.appearance import mix
 from tancrede.ui.presenters import agent_reply_html, describe_card, model_text_html
 from tancrede.ui.worker import CancelToken, run_in_background
 
@@ -34,6 +35,8 @@ SEND_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
 USER_INDENT = 140  # pixels: user messages on the right, as in usual chat apps
 ASSISTANT_INDENT = 40
 FOLLOW_MARGIN = 8  # pixels from the bottom still counted as "at the bottom"
+TYPING_INTERVAL_MS = 400  # one dot after the other, like usual messaging apps
+DIM_SHARE = 0.7  # dots not lit fade this far towards the background
 COLUMN_WIDTH = 760  # pixels: a centred reading column, lines stay easy to follow
 
 
@@ -60,6 +63,8 @@ class Bubble(QFrame):
         self.setObjectName(f"{role}Bubble")
         self._html = html
         self._prefix = ""
+        self._timer: QTimer | None = None
+        self._step = 0
         self.label = QLabel(html)
         self.label.setTextFormat(Qt.TextFormat.RichText)
         self.label.setWordWrap(True)
@@ -69,8 +74,44 @@ class Bubble(QFrame):
         layout.addWidget(self.label)
 
     def set_html(self, html: str) -> None:
+        self.stop_typing()
         self._html = html
         self.label.setText(_with_prefix(self._prefix, html))
+
+    @property
+    def typing(self) -> bool:
+        return self._timer is not None
+
+    def start_typing(self) -> None:
+        """Three dots lighting up in turn while the reply is being written."""
+        self.label.setToolTip(t("ui.chat.thinking"))
+        self.label.setAccessibleName(t("ui.chat.thinking"))
+        self._step = 0
+        self._timer = QTimer(self)
+        self._timer.setInterval(TYPING_INTERVAL_MS)
+        self._timer.timeout.connect(self._tick)
+        self._timer.start()
+        self._tick()
+
+    def stop_typing(self) -> None:
+        if self._timer is not None:
+            self._timer.stop()
+            self._timer.deleteLater()
+            self._timer = None
+            self.label.setToolTip("")
+            self.label.setAccessibleName("")
+
+    def _tick(self) -> None:
+        palette = self.window().palette()  # theme colours, set by the style sheet
+        text = palette.color(QPalette.ColorRole.WindowText).name()
+        dim = mix(text, palette.color(QPalette.ColorRole.Window).name(), DIM_SHARE)
+        dots = "".join(
+            f'<span style="color: {text if index == self._step % 3 else dim}">●</span> '
+            for index in range(3)
+        )
+        self._html = f'<p style="font-size: large">{dots.strip()}</p>'
+        self.label.setText(_with_prefix(self._prefix, self._html))
+        self._step += 1
 
     def set_prefix(self, prefix: str) -> None:
         """Speaker shown before the text in terminal style ("" in chat style)."""
@@ -327,7 +368,8 @@ class ChatView(QWidget):
             return
         token = CancelToken()
         self._token = token
-        self._pending = self.add_bubble("assistant", _note("ui.chat.thinking"))
+        self._pending = self.add_bubble("assistant", "")
+        self._pending.start_typing()
         self._set_busy(True)
         self._signals = run_in_background(
             lambda: self._agent.run(plan, lambda: token.cancelled),
