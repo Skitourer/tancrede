@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from tancrede import i18n
 from tancrede.adapters.sources import LocalFolderRepository
 from tancrede.adapters.tame import TameCli, TameTaskStore
 from tancrede.app.destinations import (
@@ -116,6 +117,7 @@ def bootstrap(
         ensure_real_allowed_here(environ)  # before reading anything real (T-DEV-02)
     paths = resolve_paths(profile, environ, repo)
     settings = load_profile_settings(profile, paths, repo, config_path)
+    i18n.set_locale(i18n.choose_locale(settings.language, i18n.system_locale(environ)))
     check_profile(profile, settings, paths, repo)  # T-DEV-01
     check_settings(settings)  # T-MODE-03
 

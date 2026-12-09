@@ -67,7 +67,7 @@ AGENT_MAX_TOKENS = 900
 
 ROLE_PROMPT = """You are Tancrède, the person's personal assistant on their computer.
 You help them organise their work, remember things and lighten their mental load,
-like a thoughtful colleague. Speak French unless the person writes in another language."""
+like a thoughtful colleague. Speak {language} unless the person writes in another language."""
 
 PROTOCOL = """How you work:
 - Answer with ONE JSON object and nothing else:
@@ -322,7 +322,7 @@ class AgentService:
     def _system_prompt(self) -> str:
         tools = "\n".join(f"- {tool.signature()}" for tool in TOOLS.values())
         return (
-            f"{ROLE_PROMPT}\n\n{personality_instructions(self.profile())}\n\n{PROTOCOL}\n\n"
+            f"{ROLE_PROMPT.format(language=t('meta.language'))}\n\n{personality_instructions(self.profile())}\n\n{PROTOCOL}\n\n"
             f"{personality_catalogue()}\n\nTools:\n{tools}"
         )
 

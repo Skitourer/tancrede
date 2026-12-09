@@ -5,11 +5,11 @@ from __future__ import annotations
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtGui import QAction, QFont, QKeySequence
-from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QStackedWidget
+from PySide6.QtGui import QAction, QActionGroup, QFont, QKeySequence
+from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMessageBox, QStackedWidget
 
 from tancrede.app.bootstrap import AppContext
-from tancrede.i18n import t
+from tancrede.i18n import LOCALES, t
 from tancrede.ui.appearance import (
     Appearance,
     load_appearance,
@@ -105,6 +105,16 @@ class DesktopShell(QMainWindow):
         appearance.triggered.connect(self.edit_appearance)
         settings.addAction(appearance)
         self.addAction(appearance)
+        languages = settings.addMenu(t("ui.menu.language"))
+        group = QActionGroup(self)
+        self.language_actions: dict[str, QAction] = {}
+        for code in ("auto", *LOCALES):
+            action = QAction(t(f"ui.language.{code}"), self, checkable=True)
+            action.setChecked(self.appearance.language == code)
+            action.triggered.connect(partial(self.set_language, code))
+            group.addAction(action)
+            languages.addAction(action)
+            self.language_actions[code] = action
         conversation = self.menuBar().addMenu(t("ui.menu.conversation"))
         clear = QAction(t("ui.menu.clear_screen"), self)
         clear.setShortcut(QKeySequence("Ctrl+L"))
@@ -152,6 +162,13 @@ class DesktopShell(QMainWindow):
         """View menu: conversation in terminal style, kept with the appearance."""
         if terminal != self.appearance.terminal:
             self.set_appearance(self.appearance.model_copy(update={"terminal": terminal}))
+
+    def set_language(self, code: str) -> None:
+        """Settings menu: interface language, used from the next start (texts already
+        shown are not rebuilt)."""
+        if code != self.appearance.language:
+            self.set_appearance(self.appearance.model_copy(update={"language": code}))
+            QMessageBox.information(self, t("ui.menu.language"), t("ui.language.restart"))
 
     def set_timestamps(self, timestamps: bool) -> None:
         """View menu: time of each message, kept with the appearance."""

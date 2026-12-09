@@ -4,12 +4,13 @@ import json
 import os
 import sqlite3
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
 
+from tancrede import i18n
 from tancrede.persistence.database import open_database
 
 # Headless Qt for UI tests (pytest-qt), locally and in CI.
@@ -73,3 +74,16 @@ def fake_server() -> Iterator[str]:
     yield f"http://127.0.0.1:{server.server_port}/v1"
     server.shutdown()
     server.server_close()
+
+
+@pytest.fixture(autouse=True)
+def french_by_default(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Tests run in French whatever the machine's language; a test may switch to English."""
+
+    def french(environ: Mapping[str, str] = os.environ) -> str:
+        return "fr_FR"
+
+    monkeypatch.setattr(i18n, "system_locale", french)
+    i18n.set_locale("fr")
+    yield
+    i18n.set_locale("fr")

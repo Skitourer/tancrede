@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -50,6 +51,7 @@ class Appearance(BaseModel):
     outline: str = Field(default="#e2ded4", pattern=COLOUR)
     terminal: bool = False  # conversation shown as in a terminal, with any theme
     timestamps: bool = False  # time of each message, full date when older than today
+    language: Literal["auto", "fr", "en"] = "auto"  # "auto": as in config.toml
 
 
 PRESETS: dict[str, Appearance] = {

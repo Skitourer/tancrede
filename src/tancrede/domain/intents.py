@@ -115,7 +115,7 @@ DUMP_RE = re.compile(
     r"(?:ma\s+)?liste\s+(?:de\s+choses\s+)?[àa]\s+faire)\s*:?\s*(?P<text>.*)$",
     re.IGNORECASE | re.DOTALL,
 )
-DUE_RE = re.compile(r"\s+(?:pour|avant|d'ici|due|by)\s+(?P<due>[^,;]+?)\s*$", re.IGNORECASE)
+DUE_RE = re.compile(r"\s+(?:pour|avant|d'ici|due|by|for)\s+(?P<due>[^,;]+?)\s*$", re.IGNORECASE)
 PROJECT_PART_RE = re.compile(
     r"\s+(?:au|dans\s+le|pour\s+le|sur\s+le|du|to(?:\s+the)?|in(?:\s+the)?)\s+"
     r"(?:projet|project)\s+(?P<project>.+?)\s*$",

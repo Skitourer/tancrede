@@ -23,7 +23,7 @@ RELATIVE = {
     "demain": 1, "tomorrow": 1, "apres-demain": 2, "apres demain": 2,
     "la semaine prochaine": 7, "semaine prochaine": 7, "next week": 7,
 }  # fmt: skip
-LEADING_WORDS = re.compile(r"^(?:pour|avant|d'ici|au plus tard|by|before|on|le|la|ce|this)\s+")
+LEADING_WORDS = re.compile(r"^(?:pour|avant|d'ici|au plus tard|by|before|for|on|le|la|ce|this)\s+")
 ISO_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 NUMERIC_RE = re.compile(r"^(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2}|\d{4}))?$")
 DAY_MONTH_RE = re.compile(r"^(\d{1,2})(?:er)?\s+([a-z]+)(?:\s+(\d{4}))?$")

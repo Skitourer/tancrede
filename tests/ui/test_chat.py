@@ -308,3 +308,18 @@ def test_ctrl_l_clears_the_screen_and_time_option_is_kept(
     assert len(shell.chat.items) == 1
     shell.timestamps_action.trigger()
     assert shell.chat.timestamps and load_appearance(ctx.paths.root).timestamps
+
+
+def test_language_menu_saves_the_choice_for_the_next_start(
+    shell: DesktopShell, ctx: AppContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shown: list[str] = []
+
+    def record_information(parent: object, title: str, text: str) -> None:
+        shown.append(text)
+
+    monkeypatch.setattr("tancrede.ui.shell.QMessageBox.information", record_information)
+    shell.language_actions["en"].trigger()
+    assert load_appearance(ctx.paths.root).language == "en"
+    assert shown == [t("ui.language.restart")]
+    assert shell.language_actions["en"].isChecked()

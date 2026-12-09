@@ -1,3 +1,6 @@
+[meta]
+language = "French"
+
 [cli]
 description = "Tancrède — assistant de bureau pour les notes, les projets et la charge cognitive."
 profile_help = "Profil d'exécution : dev (corpus fictif) ou real (vos données). Par défaut : dev dans une copie du dépôt source, real dans une installation."
@@ -410,6 +413,7 @@ proactive = "proactive"
 views = "Affichage"
 settings = "Réglages"
 appearance = "Apparence…"
+language = "Langue"
 conversation = "Conversation"
 new_conversation = "Nouvelle conversation"
 forget_conversation = "Oublier cette conversation…"
@@ -417,6 +421,12 @@ terminal = "Style terminal"
 timestamps = "Afficher l'heure des messages"
 clear_screen = "Effacer l'écran"
 commands = "Commandes disponibles"
+
+[ui.language]
+auto = "Automatique (langue du système)"
+fr = "Français"
+en = "English"
+restart = "La nouvelle langue sera utilisée au prochain démarrage de Tancrède."
 
 [ui.chat]
 trimmed = "Messages plus anciens masqués pour garder la fenêtre légère : ils restent enregistrés."
@@ -471,6 +481,7 @@ outline = "Contours discrets"
 [config]
 cancelled = "Annulé : rien n'a été écrit."
 error = "Configuration : {message}"
+yes = "oui"
 
 [config.check]
 valid = "Configuration valide : {path}"
@@ -499,6 +510,7 @@ plugins = "Plugins autorisés en mode enclave : {plugins}"
 excluded = "Marquages exclus : {labels}"
 included = "Marquages inclus : {labels}"
 journal = "Journal d'évaluation : {state}"
+language = "Langue : {language}"
 on = "activé"
 off = "désactivé"
 none = "aucun"
@@ -541,6 +553,7 @@ folders = "Dossiers lus en lecture seule."
 api_key = "Gardez ce fichier privé."
 hosts = "Hôtes joignables en mode enclave en plus de cette machine."
 tasks = "Tâches et projets lus et modifiés dans votre liste TAME (commande tk)."
+language = "Langue de l'interface : « auto » (langue du système), « fr » ou « en »."
 
 # Messages of Python's argparse, by their English message id (gettext style).
 [argparse]

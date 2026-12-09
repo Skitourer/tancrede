@@ -10,8 +10,9 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from tancrede.app.bootstrap import AppContext, bootstrap
 from tancrede.config.profiles import Profile
 from tancrede.domain.errors import TancredeError
-from tancrede.i18n import t
+from tancrede.i18n import set_locale, t
 from tancrede.policy.mode_switch import ModePrompt
+from tancrede.ui.appearance import load_appearance
 from tancrede.ui.identity import app_icon, set_windows_app_id
 from tancrede.ui.shell import DesktopShell
 
@@ -42,6 +43,9 @@ def run_ui(profile: Profile, config_path: Path | None = None) -> int:
     except TancredeError as exc:
         QMessageBox.critical(None, t("ui.error_title"), t("error.startup", message=exc))
         return 2
+    language = load_appearance(ctx.paths.root).language
+    if language != "auto":  # chosen in the app (Settings → Language), over config.toml
+        set_locale(language)
     try:
         if ctx.mode_overridden:
             QMessageBox.information(None, t("mode.title"), t("mode.stays_enclave"))
