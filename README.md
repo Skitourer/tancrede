@@ -1,86 +1,125 @@
 # Tancrède
 
-A desktop assistant for notes, projects and cognitive load.
+A local-first desktop assistant for your notes, projects, tasks and cognitive load, for
+Windows and Linux. You talk to it in one chat window; it answers from your own documents
+with checked sources, keeps an eye on your workload, and proposes changes you confirm.
 
-> **Status: early design.** No usable release yet. The specification lives in [`docs/SPEC.md`](docs/SPEC.md).
+> **Status: preview (0.1.0.dev2).** Usable day to day for testing; the companion features
+> (W3d) and the standalone builds (W4) are still to come. Interface in French.
 
-## What it aims to be
+![Tancrède chat window: a structured answer and a proposal card with Confirm and Reject](https://raw.githubusercontent.com/Skitourer/tancrede/main/docs/images/chat-light.png)
 
-- **Conversation first**: ask questions about your notes, documents and projects.
-- **Sourced answers**: every claim points to a source the app actually retrieved; no invented citations.
-- **Your notes are never rewritten**: versioned notes, project memory, visible contradictions.
-- **Nothing happens without you**: actions are proposals you confirm.
-- **Bring your own model**: any OpenAI-compatible endpoint (Ollama, llama.cpp, LM Studio, vLLM, cloud APIs) or a plugin.
+## Highlights
 
-## Two modes
+- **Conversation first**: one chat window, a daily brief at start (overdue, today, the
+  next 7 days, overload alert), the conversation kept from one session to the next.
+- **Sourced answers**: every claim points to an excerpt the app actually retrieved;
+  invented citations are removed; contradictions between sources are shown.
+- **Nothing happens without you**: tasks, projects, notes and personality changes are
+  cards you confirm or reject.
+- **Bring your own model**: any OpenAI-compatible endpoint (Ollama, llama.cpp, LM Studio,
+  vLLM, cloud APIs) or a plugin; without a model, search, notes and commands still work.
+- **Two modes**: `enclave` (confidentiality guardrails enforced in code, only allowed
+  endpoints, classification filtering) and `open` (no restriction, clearly warned).
+- **Works with [TAME](https://github.com/Skitourer/tame)**: your tasks can live in your
+  TAME list (see below).
 
-- **`enclave`**: for sensitive environments. Only allowed endpoints can be reached, classification filtering is mandatory, no telemetry, no outbound network beyond your model.
-- **`open`**: no restriction; you are clearly warned that data may leave your machine.
+## Quick start
 
-## Try it (waves W0–W3: model connection, indexing, sourced answers, desktop app)
+Install [uv](https://docs.astral.sh/uv/), start your model server (e.g. Ollama), then from
+a plain terminal (not VS Code):
 
-Works on Windows and Linux.
+```
+uv tool install tancrede
+tancrede config init      # a few questions, writes config.toml and tests the model
+tancrede index            # index the folders you allowed (read-only)
+tancrede ui               # the desktop app
+```
+
+`tancrede config check` validates the configuration again, `config show` prints it (API keys
+masked), `config path` gives the files used and `config edit` opens `config.toml` and
+validates it on close. HTTPS certificates are checked against the system trust store, so a
+company certificate authority trusted by your browser is trusted too. The commented template
+is [`docs/config.example.toml`](docs/config.example.toml). Data lives in your user data
+directory (`%LOCALAPPDATA%\Tancrede` on Windows, `~/.local/share/Tancrede` on Linux).
+
+## Using the chat
+
+- Enter sends, Shift+Enter adds a line, Escape cancels; three dots show that a reply is
+  being written.
+- With a model, Tancrède works as an agent: it reads your documents, tasks, projects and
+  workload through tools and proposes changes as cards. Without a model able to converse,
+  it falls back to simple phrases: « Note : … », « Ajoute une tâche … au projet … pour
+  vendredi », « En vrac : … ».
+- **Direct commands** run without the model. Type `/` to list them: ↑ ↓ to choose, Tab or
+  Enter to complete.
+
+| Command | Effect |
+|---|---|
+| `/aide` (`/help`) | list the commands |
+| `/effacer` (`/clear`, Ctrl+L) | clear the screen; the conversation goes on and is remembered |
+| `/nouvelle` | start a new conversation (the previous one stays stored) |
+| `/oublier` | delete the current conversation, after confirmation |
+| `/perso` | show Tancrède's personality |
+| `/perso humour 2`, `/perso tutoiement vous`, `/perso concision bref` | change one dimension |
+| `/perso profil coach` | apply a preset (discret, équilibré, coach, complice) |
+| `/perso neutre`, `/perso défaut`, `/perso annuler`, `/perso historique` | reset, undo, history |
+| `/perso off`, `/perso on` | turn the style off or on (guardrails always stay) |
+
+- **Appearance** (Réglages → Apparence): themes « Sauge douce », « Sauge nuit », « Lin et
+  terracotta », sepia and blue, font and colours. The Affichage menu adds a **terminal
+  style** (Ctrl+T) and the **time of each message**; notes, projects and proposals are
+  there too (Ctrl+1…4).
+- **Mode pill**: always visible in the status bar. In `open` mode it is red; hover or click
+  it to see what is sent and to which model and address.
+
+## Tasks in TAME
+
+If you use [TAME](https://github.com/Skitourer/tame) (`tk`, on PyPI as `tame-tasks`),
+Tancrède can keep its tasks and projects in your TAME list instead of its own database, so
+both tools share one list. `config init` offers it when `tk` is installed; otherwise set
+`[tasks] store = "tame"` in `config.toml`.
+
+```mermaid
+flowchart LR
+    you([You]) -- chat --> T[Tancrède]
+    T -- "reads: tk export" --> K[(TAME list)]
+    T -- "proposal card" --> you
+    you -- confirms --> T
+    T -- "writes: tk add / modify / done" --> K
+    you -- "tk in a terminal" --> K
+```
+
+- Tancrède reads the list with `tk export` and changes it with `tk` commands, only after
+  you confirm a card. It never opens TAME's database directly, so TAME's undo and
+  recurrence keep working.
+- If you change a task in `tk` while a card is waiting, the card is not applied and a new
+  one is proposed.
+- Tancrède never deletes, purges or undoes anything in TAME; reopening a completed task is
+  refused (TAME cannot reopen tasks). Project names cannot contain spaces in TAME, so
+  « Projet Helios » becomes `Projet-Helios`.
+- If `tk` cannot be found, Tancrède stops with a clear message rather than silently using
+  its own database.
+
+## Try it without your data
+
+From a clone, the `dev` profile only reads the synthetic corpus in `fixtures/synthetic/` and
+only uses a mock model:
 
 ```
 uv sync
-uv run tancrede check-gateway                    # dev profile, mock model
-uv run tancrede index                            # dev profile, synthetic corpus
-uv run tancrede search "Orion prototype review"   # lexical search, no model needed
+uv run tancrede check-gateway
+uv run tancrede index
 uv run tancrede ask "When is the Orion prototype review?"
-uv run tancrede ui                               # desktop app: one chat window
+uv run tancrede ui
 ```
 
-`ask` answers only from retrieved excerpts, checks every citation, shows contradictions
-between sources and abstains when nothing is found. Without any reachable model it falls
-back to a degraded mode that still lists the sources. Set `eval_journal = true` in the
-configuration to keep each model call in the local evaluation journal (off by default).
+## Documentation
 
-The desktop app is a single chat window (Enter sends, Shift+Enter adds a line, Escape
-cancels). It opens on a daily brief (overdue tasks, today, the next 7 days, an overload alert)
-and keeps the conversation from one session to the next. With a model, Tancrède works as an
-agent: it reads your documents, tasks, projects and workload through tools, answers with
-checked citations, and proposes changes (task, project, note, its own personality) as cards
-you confirm or reject; nothing is written before you confirm. Without a model able to
-converse (or with the dev mock), it falls back to keyword rules: "Note : …",
-"Ajoute une tâche … au projet … pour vendredi", "En vrac : …".
-
-If you use [TAME](https://github.com/Skitourer/tame) (`tk`), Tancrède can keep its tasks and
-projects in your TAME list instead of its own database: `config init` offers it when `tk` is
-installed, or set `[tasks] store = "tame"` in `config.toml`. Tancrède reads the list with
-`tk export` and changes it with `tk` commands, only after you confirm a card.
-
-Chat commands work without a model: `/aide`, `/perso` (show the personality),
-`/perso humour 2`, `/perso tutoiement vous`, `/perso concision bref`, `/perso profil coach`,
-`/perso neutre`, `/perso annuler`, `/nouvelle` (new conversation), `/oublier` (delete the
-current one after confirmation). Colours and font are set in Réglages → Apparence; notes,
-projects and proposals stay available from the Affichage menu (Ctrl+1…4).
-
-The mode stays visible at all times. Notes are versioned (older versions stay
-readable) and searchable without a model. Project and task changes are proposals: nothing is
-written until you confirm, and a proposal whose target changed meanwhile is replaced by a new
-one instead of being applied. Switching from `enclave` to `open` asks for a blocking
-confirmation; without it Tancrède stays in `enclave`.
-
-To use your own model, start your model server (e.g. Ollama), then from a plain terminal (not
-VS Code):
-
-```
-uv run tancrede --profile real config init    # questions, writes config.toml, tests the model
-uv run tancrede --profile real config check   # validate the configuration and test the model again
-uv run tancrede --profile real index
-uv run tancrede --profile real ask "…"
-```
-
-`config show` prints the effective configuration (API keys masked), `config path` the files used,
-`config edit` opens `config.toml` in `$VISUAL`, `$EDITOR` or Notepad and validates it on close.
-HTTPS certificates are checked against the system trust store, so a company certificate
-authority trusted by your browser is trusted too (`ca_bundle` adds one otherwise).
-The commented template is [`docs/config.example.toml`](docs/config.example.toml); the file lives
-in your user data directory (`%LOCALAPPDATA%\Tancrede` on Windows, `~/.local/share/Tancrede` on
-Linux).
-
-Installed as a tool (`uv tool install git+https://github.com/Skitourer/tancrede`), Tancrède
-defaults to the `real` profile: `tancrede config init`, `tancrede ui`.
+- [`docs/SPEC.md`](docs/SPEC.md): the product specification (modes, classification,
+  agent, personality, TAME task store, tests, waves).
+- [`docs/DECISIONS.md`](docs/DECISIONS.md): one line per technical decision.
+- [`docs/config.example.toml`](docs/config.example.toml): every configuration option.
 
 ## Development
 
@@ -90,10 +129,9 @@ uv run pre-commit install
 uv run pytest
 ```
 
-The `dev` profile only reads `fixtures/synthetic/` and only uses mock models. The `real` profile
-refuses to start from a VS Code or Claude Code terminal.
-
-Conventions: [`AGENTS.md`](AGENTS.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md).
+The `real` profile refuses to start from a VS Code or Claude Code terminal. Conventions:
+[`AGENTS.md`](AGENTS.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) ·
+[`SECURITY.md`](SECURITY.md).
 
 ## License
 

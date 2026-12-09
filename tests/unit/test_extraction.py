@@ -19,9 +19,9 @@ def test_markdown_front_matter_goes_to_metadata() -> None:
 
 def test_text_in_windows_encoding(tmp_path: Path) -> None:
     path = tmp_path / "note.txt"
-    path.write_bytes("Réunion prévue à Grenoble".encode("cp1252"))
+    path.write_bytes("Réunion prévue à Lyon".encode("cp1252"))
     doc = extract(path)
-    assert doc is not None and doc.text == "Réunion prévue à Grenoble"
+    assert doc is not None and doc.text == "Réunion prévue à Lyon"
 
 
 def test_pdf_with_text_layer(tmp_path: Path) -> None:

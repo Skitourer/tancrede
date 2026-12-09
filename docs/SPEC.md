@@ -1,4 +1,4 @@
-# Tancrède — SPEC V1.43
+# Tancrède — SPEC V1.44
 
 Single development reference for the public repository; overrides any other document. Project name: Tancrède (display), `tancrede` (repo, PyPI package, import name). License: MIT. This repo must never contain organization-specific content (employer names, internal AI service names, internal marking labels, internal hosts).
 
@@ -229,7 +229,6 @@ Moving to the next wave = gate tests green.
 
 ## 13. Open points
 - DEV-O-06 (W0): VS Code / Claude Code detection variables; deny-rule syntax.
-- PUB-O-01 (W0): reserve `tancrede` on PyPI (empty 0.0.0 release).
 
 ## 14. Assistant and cognitive load
 Agent (with a model): prompt = guardrails and personality (§15) + date + workload summary + recent conversation (last 12 messages) + tool catalogue. The model answers with one JSON object `{"say": "…", "tools": [{"name": "…", "args": {…}}]}`; text that is not this JSON is shown as plain text. Read tools (`search_sources`, `list_tasks`, `list_projects`, `get_workload`) run at once and their results, filtered (§5) and delimited as data, are sent back; at most 4 model steps per message. Write tools (`propose_task`, `propose_task_update`, `propose_project`, `propose_project_status`, `propose_note`, `propose_personality`) only create cards. Unknown tools and invalid arguments are dropped. Chat commands (`/aide`, `/perso …`, `/effacer`, `/nouvelle`, `/oublier`) are handled by code, without model; `/effacer` only hides the messages on screen (also after a restart), the conversation and its history go on.
