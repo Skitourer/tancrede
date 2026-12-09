@@ -53,6 +53,8 @@ uv run tancrede --profile real ask "…"
 
 `config show` prints the effective configuration (API keys masked), `config path` the files used,
 `config edit` opens `config.toml` in `$VISUAL`, `$EDITOR` or Notepad and validates it on close.
+HTTPS certificates are checked against the system trust store, so a company certificate
+authority trusted by your browser is trusted too (`ca_bundle` adds one otherwise).
 The commented template is [`docs/config.example.toml`](docs/config.example.toml); the file lives
 in your user data directory (`%LOCALAPPDATA%\Tancrede` on Windows, `~/.local/share/Tancrede` on
 Linux).

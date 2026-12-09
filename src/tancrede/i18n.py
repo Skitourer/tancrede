@@ -32,3 +32,19 @@ def has_key(key: str, locale: str = "fr") -> bool:
 def t(key: str, locale: str = "fr", **kwargs: object) -> str:
     template = _strings(locale).get(key, key)
     return template.format(**kwargs) if kwargs else template
+
+
+def argparse_gettext(message: str) -> str:
+    key = f"argparse.{message}"
+    return t(key) if has_key(key) else message
+
+
+def translate_argparse() -> None:
+    """Route argparse's own messages (usage, errors) through the locale file.
+
+    argparse looks its messages up with `gettext` through its module-level `_`;
+    replacing that function is the gettext hook without a compiled catalogue.
+    """
+    import argparse
+
+    setattr(argparse, "_", argparse_gettext)  # noqa: B010

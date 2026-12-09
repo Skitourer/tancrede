@@ -82,6 +82,7 @@ def add_config_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) 
     actions.add_parser("show", help=t("cli.config_show_help"))
     actions.add_parser("path", help=t("cli.config_path_help"))
     actions.add_parser("edit", help=t("cli.config_edit_help"))
+    actions.metavar = "{init,check,show,path,edit}"  # named in errors instead of `config_command`
 
 
 def _list_models(base_url: str, api_key: str | None) -> list[str]:
@@ -199,6 +200,8 @@ def _show(
                 secret=secret,
             )
         )
+        if gateway.ca_bundle is not None:
+            say(t("config.show.ca_bundle", name=name, path=gateway.ca_bundle))
     routing = [f"{kind.value} → {name}" for kind, name in settings.routing.items()]
     say(t("config.show.routing", routing=_names(routing)))
     say(t("config.show.hosts", hosts=_names(settings.enclave.allowed_hosts)))
@@ -266,8 +269,8 @@ def init_config(
     console.say(t("config.init.intro", path=target))
     mode = _ask_mode(console)
     folders = _ask_folders(console)
-    base_url, hosts, api_key = _ask_endpoint(console, mode)
-    model = _ask_model(console, base_url, api_key, lister)
+    base_url, hosts, api_key, names = _ask_server(console, mode, lister)
+    model = _ask_model(console, names)
     labels = _ask_labels(console, mode)
     text = render_config(
         ConfigAnswers(
@@ -326,11 +329,32 @@ def _ask_folders(console: Console) -> list[Path]:
             console.say(t("config.init.folder_missing", path=folder))
             continue
         resolved = folder.resolve()
+        if _too_broad(resolved) and not _yes(console, t("config.init.broad_folder", path=resolved)):
+            continue
         if resolved not in folders:
             folders.append(resolved)
     if not folders:
         console.say(t("config.init.no_folder"))
     return folders
+
+
+def _too_broad(folder: Path) -> bool:
+    """The whole home folder or a drive / file-system root."""
+    return folder == Path.home().resolve() or folder.parent == folder
+
+
+def _ask_server(
+    console: Console, mode: Mode, lister: ModelLister
+) -> tuple[str, list[str], str | None, list[str]]:
+    """Endpoint, enclave hosts, API key and the models it lists; asked again on failure."""
+    while True:
+        base_url, hosts, api_key = _ask_endpoint(console, mode)
+        try:
+            return base_url, hosts, api_key, lister(base_url, api_key)
+        except ModelUnavailable as exc:
+            console.say(t("config.init.probe_failed", error=exc))
+        if console.ask(t("config.init.retry_endpoint"), "oui").lower() not in YES_ANSWERS:
+            return base_url, hosts, api_key, []
 
 
 def _ask_endpoint(console: Console, mode: Mode) -> tuple[str, list[str], str | None]:
@@ -351,12 +375,7 @@ def _ask_endpoint(console: Console, mode: Mode) -> tuple[str, list[str], str | N
         return base_url, [host.lower()] if mode == "enclave" else [], api_key
 
 
-def _ask_model(console: Console, base_url: str, api_key: str | None, lister: ModelLister) -> str:
-    try:
-        names = lister(base_url, api_key)
-    except ModelUnavailable as exc:
-        console.say(t("config.init.probe_failed", error=exc))
-        names = []
+def _ask_model(console: Console, names: list[str]) -> str:
     if names:
         console.say(t("config.init.models_found", count=len(names)))
         for number, name in enumerate(names, start=1):
@@ -375,6 +394,9 @@ def _ask_labels(console: Console, mode: Mode) -> list[str]:
     while True:
         answer = console.ask(t("config.init.labels"))
         labels = list(dict.fromkeys(part.strip() for part in answer.split(",") if part.strip()))
-        if labels or mode == "open":
+        if labels:
             return labels
-        console.say(t("config.init.labels_required"))
+        if mode == "enclave":
+            console.say(t("config.init.labels_required"))
+        elif _yes(console, t("config.init.open_without_label")):
+            return labels

@@ -15,7 +15,7 @@ from tancrede.app.gateway_check import check_gateways
 from tancrede.config.profiles import Profile, default_profile, repo_root
 from tancrede.domain.errors import ConfigError, TancredeError
 from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
-from tancrede.i18n import t
+from tancrede.i18n import t, translate_argparse
 from tancrede.policy.mode_switch import ModePrompt
 
 REPLY_PREVIEW_CHARS = 60
@@ -23,6 +23,7 @@ EXCERPT_CHARS = 160
 
 
 def build_parser() -> argparse.ArgumentParser:
+    translate_argparse()
     parser = argparse.ArgumentParser(prog="tancrede", description=t("cli.description"))
     parser.add_argument("--version", action="version", version=f"tancrede {__version__}")
     parser.add_argument("--profile", choices=[p.value for p in Profile], help=t("cli.profile_help"))
@@ -37,6 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("question", help=t("cli.question_help"))
     sub.add_parser("ui", help=t("cli.ui_help"))
     add_config_parser(sub)
+    sub.metavar = "{" + ",".join(sub.choices) + "}"  # named in errors instead of `command`
     return parser
 
 

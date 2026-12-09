@@ -1,16 +1,20 @@
 from __future__ import annotations
 
 import json
+import ssl
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
+import truststore
 
 from tancrede.domain.errors import ConfigError, ModelUnavailable
 from tancrede.domain.task_kind import TaskKind
 from tancrede.models import ModelRequest
 from tancrede.models.openai_compat import OpenAICompatibleGateway
+from tancrede.models.tls import ssl_context
 from tancrede.policy.network import is_loopback
 
 PROMPT = "fictitious question about Orion"
@@ -87,3 +91,40 @@ def test_invalid_base_url(url: str) -> None:
 )
 def test_is_loopback(host: str, expected: bool) -> None:
     assert is_loopback(host) is expected
+
+
+def test_certificate_error_is_named() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError(
+            "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed", request=request
+        )
+
+    with pytest.raises(ModelUnavailable, match="certificat HTTPS non reconnu"):
+        _gateway(handler).complete(ModelRequest(TaskKind.ANSWER, PROMPT))
+
+
+def test_certificate_error_found_in_cause() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        try:
+            raise ssl.SSLCertVerificationError("unable to get local issuer certificate")
+        except ssl.SSLError as exc:
+            raise httpx.ConnectError("handshake failed", request=request) from exc
+
+    with pytest.raises(ModelUnavailable, match="certificat"):
+        _gateway(handler).complete(ModelRequest(TaskKind.ANSWER, PROMPT))
+
+
+def test_system_trust_store_is_used() -> None:
+    assert isinstance(ssl_context(), truststore.SSLContext)
+
+
+def test_missing_ca_bundle_is_a_config_error(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="introuvable"):
+        ssl_context(tmp_path / "missing.pem")
+
+
+def test_invalid_ca_bundle_is_a_config_error(tmp_path: Path) -> None:
+    bundle = tmp_path / "bad.pem"
+    bundle.write_text("not a certificate", encoding="utf-8")
+    with pytest.raises(ConfigError, match="illisible"):
+        ssl_context(bundle)

@@ -27,6 +27,8 @@ type = "openai"
 base_url = "http://localhost:11434/v1"
 model = "llama3.1:8b"
 # api_key = "..."   # only for cloud APIs; keep this file private
+# Certificates are checked against the system trust store (company authorities included).
+# ca_bundle = '/path/to/company-ca.pem'   # only if the authority is not in the system store
 
 [enclave]
 # Hosts reachable besides localhost, and plugins allowed to load.

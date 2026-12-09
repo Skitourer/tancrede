@@ -32,6 +32,7 @@ def build_gateway(
             config.model,
             api_key=config.api_key.get_secret_value() if config.api_key else None,
             timeout_s=config.timeout_s,
+            ca_bundle=config.ca_bundle,
         )
     factory = plugin_factories.get(config.type)
     if factory is None:
