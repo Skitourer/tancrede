@@ -11,10 +11,10 @@ import pytest
 
 from tancrede.app.cli import build_parser, main
 from tancrede.app.config_commands import editor_command, init_config, run_config
+from tancrede.app.destinations import refuse_open
 from tancrede.config.profiles import Profile, resolve_paths
 from tancrede.config.settings import parse_settings
 from tancrede.domain.errors import ModelUnavailable
-from tancrede.policy.mode_switch import refuse
 
 LABEL = "FICTIVE-SECRET"
 
@@ -58,7 +58,7 @@ def _no_models(_url: str, _key: str | None) -> list[str]:
 def _run(argv: list[str], env: dict[str, str], console: ScriptedConsole, **kwargs: object) -> int:
     args = build_parser().parse_args(argv)
     profile = Profile(args.profile or "real")
-    return run_config(args, profile, env, console, refuse, **kwargs)  # type: ignore[arg-type]
+    return run_config(args, profile, env, console, refuse_open, **kwargs)  # type: ignore[arg-type]
 
 
 def _config_file(env: dict[str, str]) -> Path:
@@ -129,15 +129,30 @@ def test_enclave_requires_an_excluded_label(clean_env: dict[str, str]) -> None:
 
 def test_open_mode_needs_confirmation_and_no_label(clean_env: dict[str, str]) -> None:
     paths = resolve_paths(Profile.REAL, clean_env, None)
-    console = ScriptedConsole(["ouvert", "oui", "", "", "non", "m", "", "oui"])
+    console = ScriptedConsole(["ouvert", "", "", "non", "m", "oui", "", "oui"])
     init_config(paths, console, _no_models)
     text = paths.config_file.read_text(encoding="utf-8")
     assert parse_settings(tomllib.loads(text)).mode == "open"
+    # The confirmation names the model and its address.
+    assert "« m » à l'adresse http://localhost:11434/v1" in console.output
+
+
+def test_open_mode_refused_for_a_remote_server_asks_to_allow_it(
+    clean_env: dict[str, str],
+) -> None:
+    paths = resolve_paths(Profile.REAL, clean_env, None)
+    url = "https://models.example.test/v1"
+    console = ScriptedConsole(["ouvert", "", url, "", "non", "m", "non", "oui", LABEL])
+    init_config(paths, console, _no_models)
+    settings = parse_settings(tomllib.loads(paths.config_file.read_text(encoding="utf-8")))
+    assert settings.mode == "enclave"
+    assert settings.enclave.allowed_hosts == ["models.example.test"]
+    assert url in console.output
 
 
 def test_open_mode_not_confirmed_stays_enclave(clean_env: dict[str, str]) -> None:
     paths = resolve_paths(Profile.REAL, clean_env, None)
-    console = ScriptedConsole(["ouvert", "", "", "", "non", "m", LABEL])
+    console = ScriptedConsole(["ouvert", "", "", "non", "m", "", LABEL])
     init_config(paths, console, _no_models)
     text = paths.config_file.read_text(encoding="utf-8")
     assert parse_settings(tomllib.loads(text)).mode == "enclave"
@@ -308,7 +323,7 @@ def test_home_folder_needs_confirmation(clean_env: dict[str, str]) -> None:
 
 def test_open_mode_without_label_asks_again_when_refused(clean_env: dict[str, str]) -> None:
     paths = resolve_paths(Profile.REAL, clean_env, None)
-    console = ScriptedConsole(["ouvert", "oui", "", "", "non", "m", "", "", LABEL])
+    console = ScriptedConsole(["ouvert", "", "", "non", "m", "oui", "", "", LABEL])
     init_config(paths, console, _no_models)
     assert "aucun contenu ne sera filtré" in console.output
     text = paths.config_file.read_text(encoding="utf-8")

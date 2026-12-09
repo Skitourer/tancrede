@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from tancrede.app.destinations import destinations_text
 from tancrede.domain.errors import ModeViolation
 from tancrede.persistence.database import open_database
 from tancrede.persistence.mode_repository import ModeRepository
@@ -21,7 +22,7 @@ def _history(home: Path) -> list[tuple[str | None, str]]:
         conn.close()
 
 
-def _accept(prompt: ModePrompt) -> bool:
+def _accept(prompt: ModePrompt, destinations: str) -> bool:
     return True
 
 
@@ -53,15 +54,18 @@ def test_t_mode_06_switch_with_confirmation_is_recorded(tmp_path: Path) -> None:
     open_app(home).close()
     write_config(home, mode="open")
     asked: list[ModePrompt] = []
+    shown: list[str] = []
 
-    def confirm(prompt: ModePrompt) -> bool:
+    def confirm(prompt: ModePrompt, destinations: str) -> bool:
         asked.append(prompt)
+        shown.append(destinations)
         return True
 
     ctx = open_app(home, confirm)
     ctx.close()
     assert ctx.mode == "open" and not ctx.mode_overridden
     assert asked == [ModePrompt.SWITCH_TO_OPEN]
+    assert shown == [destinations_text(ctx.destinations)]  # the warning names the model
     assert _history(home) == [(None, "enclave"), ("enclave", "open")]
     write_config(home)  # back to enclave: no question needed
     ctx = open_app(home)

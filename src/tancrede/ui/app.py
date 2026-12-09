@@ -15,12 +15,12 @@ from tancrede.policy.mode_switch import ModePrompt
 from tancrede.ui.shell import DesktopShell
 
 
-def confirm_in_dialog(prompt: ModePrompt) -> bool:
+def confirm_in_dialog(prompt: ModePrompt, destinations: str) -> bool:
     """Blocking warning (T-MODE-05, T-MODE-06); "No" is the default button."""
     answer = QMessageBox.warning(
         None,
         t("mode.title"),
-        t(f"mode.{prompt.value}"),
+        t(f"mode.{prompt.value}", destinations=destinations),
         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         QMessageBox.StandardButton.No,
     )
