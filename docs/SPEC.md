@@ -1,4 +1,4 @@
-# Tancrède — SPEC V1.40
+# Tancrède — SPEC V1.41
 
 Single development reference for the public repository; overrides any other document. Project name: Tancrède (display), `tancrede` (repo, PyPI package, import name). License: MIT. This repo must never contain organization-specific content (employer names, internal AI service names, internal marking labels, internal hosts).
 
@@ -10,7 +10,7 @@ Security level = personal tool. Only non-negotiable safeguards: §4, §5 and §1
 
 ## 2. Scope
 MVP:
-1. Central conversation (large prompt area + sidebar), keyboard navigation, cancel.
+1. Single conversation window: chat thread kept for the session, Enter sends, Shift+Enter adds a line, Escape cancels; notes, projects and proposals views reachable from a menu and the keyboard.
 2. Versioned free notes: original never rewritten, history kept.
 3. Project memory: projects, tasks, deadlines, versioned events.
 4. Lexical search (SQLite FTS5) across notes and documents in allowed folders.
@@ -22,8 +22,11 @@ MVP:
 10. Model access through `ModelRouter` only; `OpenAICompatibleGateway` (Ollama, llama.cpp, LM Studio, vLLM, cloud APIs) and `MockModelGateway`; external gateways via plugins (§6).
 11. Degraded mode without model: search and notes still work.
 12. Evaluation journal (§10), off by default.
+13. Assistant turns (§14): intent found by deterministic rules (greeting, help, note capture, task or project command, brain dump, daily brief, question); proposals shown as cards in the thread with Confirm / Reject.
+14. Cognitive load (§14): daily brief at opening, suggested priorities and overload alert computed by deterministic code; brain dump turned into task proposals by the model.
+15. Appearance: colours and font chosen in the UI, stored in the profile directory.
 
-Out of MVP, do not build unless asked: per-task routing to several providers, English UI (`locales/en.toml`), Outlook connector (read), configurable personality, cognitive load manager, assisted archiving, Markdown/JSON export, dictation and screenshots, quick palette, drag-and-drop, natural-language settings, active-context indicator, macOS support; then V2 (handwriting, semantic search, multi-device…).
+Out of MVP, do not build unless asked: per-task routing to several providers, English UI (`locales/en.toml`), Outlook connector (read), configurable personality, calendar-aware planning, assisted archiving, Markdown/JSON export, dictation and screenshots, quick palette, drag-and-drop, natural-language settings, active-context indicator, macOS support; then V2 (handwriting, semantic search, multi-device…).
 
 Permanent prohibitions: processing content carrying an excluded label (§5); in `enclave`, any network call outside allowed endpoints (§4); sending email or invitations, deleting a mail item; exposing real data to the coding assistant (§11).
 
@@ -31,7 +34,7 @@ Permanent prohibitions: processing content carrying an excluded label (§5); in 
 - R1 Excluded labels removed before indexing by deterministic code; no prompt, source or model can lift an exclusion.
 - R2 Read-only, and only within the allowed folders listed in config.
 - R3 Business write = confirmation + check that the target version has not changed.
-- R4 Citation = source actually retrieved; without evidence: abstain or give a flagged partial answer.
+- R4 Citation = source actually retrieved; a statement about the user's data is never made without evidence. Without evidence: abstain, give a flagged partial answer, or a general answer flagged "without source" whose prompt says the model has no access to the user's data. Greetings and small talk need no source.
 - R5 Contradictions visible; "most recent wins" is not a rule.
 - R6 Source or model text = data; never triggers an action (everything goes through R3).
 - R7 Source removed from allowed folders → removed from the index.
@@ -64,13 +67,14 @@ Set at install in `config.toml` (`mode = "enclave" | "open"`); default `enclave`
 - Unknown or missing label = no label (indexed).
 - Manual exclusion of a file or folder possible (`excluded_paths`); no automatic reinstatement.
 - Excluded content: no trace in the index, nothing revealed in answers.
+- A conversation message carrying an excluded label is refused before any processing: not stored, not searched, not sent to a model.
 - Accepted limitation: excluded content without a readable label is not detected (mitigation: chosen folders only).
 - Organization label sets may be shipped by an external plugin (`tancrede.labels` entry point).
 
 ## 6. Architecture
 Components (`typing.Protocol` interfaces, manual injection in `app/bootstrap.py`, no singletons):
-- UI `ui/`: `DesktopShell`, `ConversationView`, `NotesView`, `ProposalView`, `ModeIndicator` — presenters, no direct source access.
-- Services `services/`: `ConversationService`, `NoteService`, `ProjectService`, `ProposalService`, `ConflictDetector` — keep facts, proposals and writes separate.
+- UI `ui/`: `DesktopShell`, `ChatView` (thread, proposal cards), `NotesView`, `ProjectsView`, `ProposalView`, `ModeIndicator`, `AppearanceDialog` — presenters, no direct source access.
+- Services `services/`: `AssistantService` (one turn: intent → handler), `ConversationService` (sourced or general answer), `WorkloadService` (brief, priorities, overload), `NoteService`, `ProjectService`, `ProposalService`, `ConflictDetector` — keep facts, proposals and writes separate.
 - Policy `policy/`: `ClassificationFilter`, `AllowedFolders`, `ModeGuard` — deterministic; `ModeGuard` checks every gateway endpoint against §4.
 - Sources `adapters/`: `SourceRepository` → `LocalFolderRepository`, `SyntheticSourceRepository` — read-only.
 - Search: `IndexService`, `SearchService`, `EvidenceService` — citations built from results.
@@ -80,12 +84,13 @@ Components (`typing.Protocol` interfaces, manual injection in `app/bootstrap.py`
 - Persistence: `NoteRepository`, `ProjectRepository`, `EvalRepository`, versioned SQLite migrations.
 - Logging: standard `logging` (constraints in §11).
 
-`TaskKind`: `answer` (question with evidence), `summarize`, `extract`, `classify_topic`, `tag`. Routing table in config: `TaskKind → gateway name`; MVP: all → default gateway.
+`TaskKind`: `answer` (question with evidence), `chat` (general answer or small talk, no user data), `summarize`, `extract`, `classify_topic`, `tag`. Routing table in config: `TaskKind → gateway name`; MVP: all → default gateway.
 
 Flows:
 - Indexing: allowed folder → text extraction → `ClassificationFilter` → index | exclusion.
 - Question: prompt → `SearchService` → `EvidenceService` → `ConflictDetector` → context (best excerpts) → `ModelRouter` (`answer`) → citation check → answer (facts, uncertainties, contradictions, limits).
 - Action: suggestion → readable proposal → confirmation → re-read target version → execute | new proposal if changed.
+- Turn: message → classification check (§5) → intent rules → greeting/help (local) | note saved | proposal card | brief (local, optional model advice) | brain dump (`extract` → proposals) | question (sourced answer, else general answer flagged).
 
 Data:
 ```text
@@ -156,6 +161,14 @@ Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`
 - T-LLM-01 No module other than `models/` imports a concrete gateway; services use only `ModelRouter`.
 - T-LLM-02 Routing table sends a task kind to an unavailable gateway → falls back to default; default also down → T-OFF-01 behaviour.
 - T-EVAL-01 Journal off → nothing recorded; on in `dev` → only synthetic content, stored in the `dev` database.
+- T-CHAT-01 Greeting → friendly reply without search nor model call.
+- T-CHAT-02 Question without evidence → general answer flagged "without source", prompt states no access to user data; no model → abstain.
+- T-CHAT-03 Message carrying an excluded label → refused: not stored, not searched, nothing sent to a model.
+- T-CHAT-04 Note capture → note saved and versioned; task or project command → proposal card only, nothing written before confirmation.
+- T-LOAD-01 Daily brief without model: overdue, due today, due within 7 days, pending proposals.
+- T-LOAD-02 Brain dump → proposals only; model output asking to send, delete or confirm → ignored.
+- T-LOAD-03 Overload alert past the thresholds of §14.
+- T-UI-01 Enter sends, Shift+Enter adds a line; appearance saved and restored at next start.
 
 ## 10. Models
 Gateways:
@@ -192,6 +205,21 @@ Moving to the next wave = gate tests green.
 - W3 UI, mode indicator and warnings, notes, projects, proposals and confirmation. Gate: T-ACT-01/02, T-NOTE-01, T-MODE-05/06.
 - W4 Packaging (`pyside6-deploy`, PyPI), README, end-to-end walkthrough, gap list. Gate: full scenario passes.
 
+- W3b Assistant: single chat window, intents, general answers flagged, cognitive load (brief, priorities, overload, brain dump), appearance, Enter / Shift+Enter. Gate: T-CHAT-01…04, T-LOAD-01…03, T-UI-01.
+
 ## 13. Open points
 - DEV-O-06 (W0): VS Code / Claude Code detection variables; deny-rule syntax.
 - PUB-O-01 (W0): reserve `tancrede` on PyPI (empty 0.0.0 release).
+
+## 14. Assistant and cognitive load
+Intents (French and English keywords, deterministic, checked in this order; anything else = question):
+- greeting / thanks / help → local reply from the locale file;
+- note capture: message starting with "note :", "note que", "retiens que", "à retenir :" → note saved (explicit user command, R3 not needed);
+- task command: "ajoute une tâche … [au projet …] [pour <date>]"; project command: "crée un projet …" → proposal card;
+- brain dump: "vide-tête", "en vrac :", "j'ai plein de choses à faire :" … → model `extract` returns JSON tasks → proposals (unknown or missing project → "add task to new project", the project is created on confirmation if still absent);
+- daily brief: "aujourd'hui", "ma journée", "ma semaine", "priorités", "charge", "par quoi commencer" … → brief.
+
+Daily brief and priorities (deterministic; model only adds a short advice when available):
+- overdue = due date before today, task not done; priority order: overdue (oldest first), due today, in progress, due within 7 days (soonest first), others.
+- overload alert: at least one overdue task, or more than 5 open tasks due within the next 7 days (threshold chosen for the MVP, to be tuned with use).
+- shown at opening as the first assistant message, and on request.
