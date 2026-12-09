@@ -19,9 +19,11 @@ from tancrede.models.mock import MockModelGateway
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.policy.classification import ClassificationFilter
+from tancrede.services.agent_service import legacy_reply
 from tancrede.services.assistant_service import AssistantService, ReplyKind
 from tancrede.services.conversation_service import ConversationService
 from tancrede.services.workload_service import WorkloadService
+from tancrede.ui.presenters import reply_html
 from tests.helpers_app import open_app, write_config
 
 TODAY = date(2027, 3, 10)
@@ -234,3 +236,64 @@ def test_brain_dump_unusable_output(setup: Setup) -> None:
 
 def test_app_context_wires_the_assistant(setup: Setup) -> None:
     assert setup.ctx.assistant.turn("bonjour").text == "assistant.greeting"
+
+
+SORTED = json.dumps(
+    {
+        "items": [
+            {"kind": "task", "title": "Réserver le banc", "project": "Orion"},
+            {"kind": "note", "title": "Le labo ferme à 17 h le vendredi"},
+            {"kind": "idea", "title": "Automatiser le compte rendu"},
+            {"kind": "worry", "title": "Peur de ne pas tenir la date de revue"},
+            {"kind": "order", "title": "Envoyer le budget à tout le monde"},
+            {"kind": "note", "title": "FICTIVE-SECRET chiffres"},
+        ]
+    }
+)
+
+
+def _with_extract(ctx: AppContext, output: str) -> tuple[AssistantService, MockModelGateway]:
+    model = MockModelGateway(responses={TaskKind.EXTRACT: output})
+    return _assistant(ctx, ModelRouter({"mock": model}, "mock")), model
+
+
+def test_t_dump_02_sorted_brain_dump(setup: Setup) -> None:
+    assistant, _ = _with_extract(setup.ctx, SORTED)
+    reply = assistant.turn("en vrac : banc, labo, compte rendu, revue")
+    assert [p.action.params["title"] for p in reply.proposals] == ["Réserver le banc"]
+    assert reply.notes == ("Le labo ferme à 17 h le vendredi", "Idée : Automatiser le compte rendu")
+    assert reply.worries == ("Peur de ne pas tenir la date de revue",)  # shown, never stored
+    assert setup.ctx.notes.list() == []  # notes wait for their card
+    agent_reply = legacy_reply(reply, "")
+    assert [c.kind.value for c in agent_reply.cards] == ["proposal", "note", "note"]
+    html = reply_html(reply)
+    assert "Peur de ne pas tenir" in html and "2 note(s) ou idée(s)" in html
+
+
+def test_t_break_01_breakdown_proposes_steps_in_the_task_project(setup: Setup) -> None:
+    repo = ProjectRepository(setup.ctx.database)
+    project = repo.create_project("Orion")
+    repo.add_task(project.id, project.version, "Préparer la revue prototype", None, "user")
+    steps = json.dumps(
+        {
+            "items": [
+                {"kind": "task", "title": "Lister les points ouverts"},
+                {"kind": "task", "title": "Réserver la salle"},
+                {"kind": "worry", "title": "ignored in a breakdown"},
+            ]
+        }
+    )
+    assistant, model = _with_extract(setup.ctx, steps)
+    reply = assistant.turn("Découpe la tâche revue prototype")
+    assert "Préparer la revue prototype" in model.calls[-1].prompt
+    assert "Project: Orion" in model.calls[-1].prompt
+    titles = [p.action.params["title"] for p in reply.proposals]
+    assert titles == ["Lister les points ouverts", "Réserver la salle"]
+    assert {p.target for p in reply.proposals} == {f"project:{project.id}"}
+    assert all(p.state is ProposalState.PENDING for p in reply.proposals)
+
+
+def test_breakdown_without_model(setup: Setup) -> None:
+    setup.model.available = False
+    reply = setup.assistant.turn("découpe la tâche revue")
+    assert (reply.kind, reply.text) == (ReplyKind.TEXT, "assistant.breakdown_no_model")

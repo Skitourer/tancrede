@@ -23,6 +23,7 @@ class IntentKind(StrEnum):
     TASK = "task"
     PROJECT = "project"
     BRAIN_DUMP = "brain_dump"
+    BREAKDOWN = "breakdown"  # break one task into small steps (T-BREAK-01)
     BRIEF = "brief"
     QUESTION = "question"
 
@@ -115,6 +116,11 @@ DUMP_RE = re.compile(
     r"(?:ma\s+)?liste\s+(?:de\s+choses\s+)?[àa]\s+faire)\s*:?\s*(?P<text>.*)$",
     re.IGNORECASE | re.DOTALL,
 )
+BREAKDOWN_RE = re.compile(
+    r"^\s*(?:d[ée]coupe[rz]?|d[ée]compose[rz]?|break\s+down|split)\s+"
+    r"(?:(?:la|ma|cette|the|my|this)\s+)?(?:t[âa]che\s+|task\s+)?(?P<text>.+?)\s*[.!]?\s*$",
+    re.IGNORECASE | re.DOTALL,
+)
 DUE_RE = re.compile(r"\s+(?:pour|avant|d'ici|due|by|for)\s+(?P<due>[^,;]+?)\s*$", re.IGNORECASE)
 PROJECT_PART_RE = re.compile(
     r"\s+(?:au|dans\s+le|pour\s+le|sur\s+le|du|to(?:\s+the)?|in(?:\s+the)?)\s+"
@@ -171,6 +177,8 @@ def detect_intent(message: str, today: date) -> Intent:
         return Intent(IntentKind.PROJECT, match.group("title").strip(QUOTES + ".!"))
     if match := TASK_RE.match(text):
         return _split_task(match.group("rest"), today)
+    if match := BREAKDOWN_RE.match(text):
+        return Intent(IntentKind.BREAKDOWN, match.group("text").strip(QUOTES))
     if match := DUMP_RE.match(text):
         return Intent(IntentKind.BRAIN_DUMP, match.group("text").strip() or text)
     if len(BULLET_RE.findall(text)) >= 2 and "?" not in text:

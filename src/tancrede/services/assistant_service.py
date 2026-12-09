@@ -8,7 +8,8 @@ Nothing the model writes is executed (R6): it only becomes text or proposals.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date
 from enum import StrEnum
 from pathlib import Path
 
@@ -17,14 +18,17 @@ from tancrede.domain.errors import ExcludedByClassification, InvalidInput, Model
 from tancrede.domain.evidence import Answer
 from tancrede.domain.intents import Intent, IntentKind, detect_intent
 from tancrede.domain.notes import Note
+from tancrede.domain.projects import TaskStatus
 from tancrede.domain.proposals import NEW_PROJECT, Action, ActionKind, Proposal
 from tancrede.domain.rituals import Ritual, RitualKind
 from tancrede.domain.task_kind import TaskKind
+from tancrede.domain.text import normalize
 from tancrede.domain.workload import Workload
 from tancrede.i18n import t
 from tancrede.models import ModelRequest, ModelResponse, ModelRouter
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.services import brain_dump
+from tancrede.services.brain_dump import ItemKind
 from tancrede.services.conversation_service import ConversationService, PreparedQuestion
 from tancrede.services.note_service import NoteService
 from tancrede.services.project_service import ProjectService
@@ -62,6 +66,8 @@ class Reply:
     proposals: tuple[Proposal, ...] = ()
     workload: Workload | None = None
     ritual: Ritual | None = None
+    notes: tuple[str, ...] = ()  # note cards to confirm (brain dump notes and ideas)
+    worries: tuple[str, ...] = ()  # reflected back only, never stored
 
 
 @dataclass(frozen=True)
@@ -72,6 +78,7 @@ class TurnPlan:
     request: ModelRequest | None = None
     question: PreparedQuestion | None = None
     workload: Workload | None = None
+    project: str | None = None  # breakdown: project of the task broken down
 
 
 class AssistantService:
@@ -138,6 +145,8 @@ class AssistantService:
                 return TurnPlan(text, intent, self._propose([self._task_proposal(intent)]))
             case IntentKind.BRAIN_DUMP:
                 return self._prepare_dump(text, intent)
+            case IntentKind.BREAKDOWN:
+                return self._prepare_breakdown(text, intent)
             case IntentKind.BRIEF:
                 return self._prepare_brief(text, intent)
             case IntentKind.QUESTION:
@@ -200,6 +209,25 @@ class AssistantService:
         request = brain_dump.build_request(intent.text, names, self._workload.today())
         return TurnPlan(text, intent, request=request)
 
+    def _prepare_breakdown(self, text: str, intent: Intent) -> TurnPlan:
+        if not self._router.available:
+            return TurnPlan(text, intent, Reply(ReplyKind.TEXT, "assistant.breakdown_no_model"))
+        task, project = self._find_task(intent.text)
+        allowed_project = project if project and self._allowed(project) else None
+        request = brain_dump.build_breakdown(task, allowed_project)
+        return TurnPlan(text, intent, request=request, project=allowed_project)
+
+    def _find_task(self, wanted: str) -> tuple[str, str | None]:
+        """The open task whose title matches best, with its project; else the text."""
+        key = normalize(wanted)
+        for item in self._workload.items():
+            if item.task.status is TaskStatus.DONE:
+                continue
+            title = normalize(item.task.title)
+            if key and (key in title or title in key):
+                return item.task.title, item.project
+        return wanted, None
+
     def _prepare_brief(self, text: str, intent: Intent) -> TurnPlan:
         workload = self._workload.assess()
         lines = [
@@ -225,6 +253,8 @@ class AssistantService:
                 return Reply(ReplyKind.BRIEF, advice, workload=plan.workload)
             case IntentKind.BRAIN_DUMP:
                 return self._finish_dump(response)
+            case IntentKind.BREAKDOWN:
+                return self._finish_breakdown(plan, response)
             case _:
                 assert plan.question is not None
                 return Reply(
@@ -232,17 +262,46 @@ class AssistantService:
                 )
 
     def _finish_dump(self, response: ModelResponse | None) -> Reply:
+        """Tasks become proposals, notes and ideas note cards, worries are only shown."""
         if response is None:
             return Reply(ReplyKind.TEXT, "assistant.dump_no_model")
         actions: list[tuple[str, Action]] = []
-        for task in brain_dump.parse_tasks(response.text):
-            if not self._allowed(task.title):
+        notes: list[str] = []
+        worries: list[str] = []
+        for item in brain_dump.parse_tasks(response.text):
+            if not self._allowed(item.title):
                 continue
-            target, extra = self._projects.target_for(task.project)
-            due = task.due.isoformat() if task.due else None
-            actions.append(
-                (target, Action(ActionKind.ADD_TASK, {"title": task.title, "due": due, **extra}))
-            )
-        if not actions:
+            match item.kind:
+                case ItemKind.TASK:
+                    actions.append(self._dump_task(item.title, item.project, item.due))
+                case ItemKind.NOTE:
+                    notes.append(item.title)
+                case ItemKind.IDEA:
+                    notes.append(t("assistant.idea_note", text=item.title))
+                case ItemKind.WORRY:
+                    worries.append(item.title)
+        if not (actions or notes or worries):
             return Reply(ReplyKind.TEXT, "assistant.dump_nothing")
-        return self._propose(actions)
+        reply = self._propose(actions) if actions else Reply(ReplyKind.PROPOSALS)
+        if reply.kind is not ReplyKind.PROPOSALS:  # every task refused
+            if not (notes or worries):
+                return reply
+            reply = Reply(ReplyKind.PROPOSALS)
+        return replace(reply, notes=tuple(notes), worries=tuple(worries))
+
+    def _finish_breakdown(self, plan: TurnPlan, response: ModelResponse | None) -> Reply:
+        if response is None:
+            return Reply(ReplyKind.TEXT, "assistant.breakdown_no_model")
+        steps = [
+            item
+            for item in brain_dump.parse_tasks(response.text)[: brain_dump.MAX_STEPS]
+            if item.kind is ItemKind.TASK and self._allowed(item.title)
+        ]
+        if not steps:
+            return Reply(ReplyKind.TEXT, "assistant.dump_nothing")
+        return self._propose([self._dump_task(s.title, plan.project, s.due) for s in steps])
+
+    def _dump_task(self, title: str, project: str | None, due: date | None) -> tuple[str, Action]:
+        target, extra = self._projects.target_for(project)
+        when = due.isoformat() if due else None
+        return target, Action(ActionKind.ADD_TASK, {"title": title, "due": when, **extra})
