@@ -32,7 +32,13 @@ from tancrede.services.agent_service import AgentPlan, AgentReply, AgentService,
 from tancrede.services.chat_commands import Suggestion, suggest
 from tancrede.services.project_service import ProjectService
 from tancrede.ui.appearance import mix
-from tancrede.ui.presenters import agent_reply_html, describe_card, model_text_html
+from tancrede.ui.presenters import (
+    Theme,
+    agent_reply_html,
+    describe_card,
+    model_text_html,
+    themed_html,
+)
 from tancrede.ui.worker import CancelToken, run_in_background
 
 SEND_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
@@ -143,6 +149,7 @@ class Bubble(QFrame):
         self.setObjectName(f"{role}Bubble")
         self._html = html
         self._prefix = ""
+        self._theme = Theme()
         self._timer: QTimer | None = None
         self._step = 0
         self.label = QLabel(html)
@@ -156,7 +163,7 @@ class Bubble(QFrame):
     def set_html(self, html: str) -> None:
         self.stop_typing()
         self._html = html
-        self.label.setText(_with_prefix(self._prefix, html))
+        self._render()
 
     @property
     def typing(self) -> bool:
@@ -190,13 +197,18 @@ class Bubble(QFrame):
             for index in range(3)
         )
         self._html = f'<p style="font-size: large">{dots.strip()}</p>'
-        self.label.setText(_with_prefix(self._prefix, self._html))
+        self._render()
         self._step += 1
 
-    def set_prefix(self, prefix: str) -> None:
-        """Speaker shown before the text in terminal style ("" in chat style)."""
+    def set_style(self, prefix: str, theme: Theme) -> None:
+        """Speaker shown before the text in terminal style ("" in chat style) and the
+        theme colours of headings and code."""
         self._prefix = prefix
-        self.label.setText(_with_prefix(prefix, self._html))
+        self._theme = theme
+        self._render()
+
+    def _render(self) -> None:
+        self.label.setText(_with_prefix(self._prefix, themed_html(self._html, self._theme)))
 
 
 class ActionCard(QFrame):
@@ -253,7 +265,7 @@ class ChatView(QWidget):
         self._agent = agent
         self._projects = projects
         self.terminal = False
-        self._accent = ""
+        self._theme = Theme()
         self._rows: list[tuple[QWidget, QSpacerItem, int]] = []
         self._token: CancelToken | None = None
         self._signals: object = None
@@ -338,21 +350,19 @@ class ChatView(QWidget):
 
     def add_bubble(self, role: str, html: str) -> Bubble:
         bubble = Bubble(role, html)
-        bubble.set_prefix(self._prefix(role))
+        bubble.set_style(self._prefix(role), self._theme)
         self._append(bubble, indent=role == "user")
         return bubble
 
-    def set_terminal(self, terminal: bool, accent: str) -> None:
-        """Terminal style: speaker prefixes, every message on the left.
-
-        The monospace font and the shapes come from the theme style sheet.
-        """
+    def set_style(self, terminal: bool, theme: Theme) -> None:
+        """Theme colours in messages; terminal style: speaker prefixes, every message on
+        the left (the monospace font and the shapes come from the style sheet)."""
         self.terminal = terminal
-        self._accent = accent
+        self._theme = theme
         for widget, spacer, width in self._rows:
             spacer.changeSize(0 if terminal else width, 0, QSizePolicy.Policy.Fixed)
             if isinstance(widget, Bubble):
-                widget.set_prefix(self._prefix(widget.role))
+                widget.set_style(self._prefix(widget.role), theme)
         self.thread_layout.invalidate()
 
     def _prefix(self, role: str) -> str:
@@ -360,7 +370,9 @@ class ChatView(QWidget):
             return ""
         if role == "user":
             return f"<b>{escape(t('ui.chat.terminal_user'))}</b>"
-        return f'<b style="color: {self._accent}">{escape(t("ui.chat.terminal_assistant"))}</b>'
+        return (
+            f'<b style="color: {self._theme.accent}">{escape(t("ui.chat.terminal_assistant"))}</b>'
+        )
 
     def add_card(self, card: Card) -> ActionCard:
         widget = ActionCard(card, self._agent, self._projects)

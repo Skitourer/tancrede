@@ -30,6 +30,7 @@ from tancrede.ui.appearance import (
 )
 from tancrede.ui.appearance_dialog import AppearanceDialog, safe_font_name
 from tancrede.ui.chat_view import Bubble
+from tancrede.ui.presenters import Theme
 from tancrede.ui.shell import DesktopShell, app_font
 from tests.helpers_app import open_app, write_config
 
@@ -266,12 +267,22 @@ def test_terminal_style_toggles_and_is_kept(
 
 def test_terminal_prefix_sits_on_the_first_line() -> None:
     bubble = Bubble("assistant", "<p>Bonjour</p>")
-    bubble.set_prefix("<b>tancrède ›</b>")
+    bubble.set_style("<b>tancrède ›</b>", Theme())
     assert bubble.label.text() == "<p><b>tancrède ›</b> Bonjour</p>"
     bubble.set_html("<ul><li>un</li></ul>")
     assert bubble.label.text() == "<p><b>tancrède ›</b></p><ul><li>un</li></ul>"
-    bubble.set_prefix("")
+    bubble.set_style("", Theme())
     assert bubble.label.text() == "<ul><li>un</li></ul>"
+
+
+def test_headings_and_code_take_the_theme_colours(shell: DesktopShell) -> None:
+    shell.set_appearance(PRESETS["linen"])
+    bubble = shell.chat.add_bubble("assistant", "<h3>Titre</h3><p><code>/aide</code></p>")
+    accent = PRESETS["linen"].accent
+    assert f'<h3 style="color: {accent}' in bubble.label.text()
+    assert f'<code style="color: {accent}; background-color: {PRESETS["linen"].outline};' in (
+        bubble.label.text()
+    )
 
 
 def test_presets_keep_the_terminal_choice() -> None:

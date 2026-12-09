@@ -16,6 +16,7 @@ from tancrede.ui.chat_view import ChatView
 from tancrede.ui.identity import app_icon, load_house_fonts
 from tancrede.ui.mode_indicator import ModeIndicator
 from tancrede.ui.notes_view import NotesView
+from tancrede.ui.presenters import Theme
 from tancrede.ui.projects_view import ProjectsView
 from tancrede.ui.proposal_view import ProposalView
 
@@ -137,5 +138,6 @@ class DesktopShell(QMainWindow):
             self.set_appearance(self.appearance.model_copy(update={"terminal": terminal}))
 
     def _apply_terminal(self) -> None:
-        self.chat.set_terminal(self.appearance.terminal, self.appearance.accent)
+        theme = Theme(accent=self.appearance.accent, code_background=self.appearance.outline)
+        self.chat.set_style(self.appearance.terminal, theme)
         self.terminal_action.setChecked(self.appearance.terminal)

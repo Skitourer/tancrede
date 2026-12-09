@@ -5,7 +5,13 @@ from __future__ import annotations
 from tancrede.domain.personality import DEFAULT, Dimension
 from tancrede.services.agent_service import AgentReply, Card, CardKind, parse_agent_output
 from tancrede.services.agent_tools import check_call
-from tancrede.ui.presenters import agent_reply_html, describe_card, model_text_html
+from tancrede.ui.presenters import (
+    Theme,
+    agent_reply_html,
+    describe_card,
+    model_text_html,
+    themed_html,
+)
 
 
 def test_protocol_json_and_plain_text() -> None:
@@ -45,6 +51,21 @@ def test_model_text_keeps_stars_that_are_not_italic() -> None:
     assert model_text_html("3 * 4 = 12") == "<p>3 * 4 = 12</p>"
     assert model_text_html("a*b*c") == "<p>a*b*c</p>"
     assert model_text_html("*ouvert") == "<p>*ouvert</p>"
+
+
+def test_model_text_headings_numbered_lists_code_and_commands() -> None:
+    html = model_text_html("## Plan\n1. un\n2. deux\nTapez `x **y**` ou /aide le 09/12/2026")
+    assert html.startswith("<h3>Plan</h3><ol><li>un</li><li>deux</li></ol>")
+    assert "<code>x **y**</code>" in html and "<code>/aide</code>" in html
+    assert "09/12/2026" in html and "<code>/12" not in html
+
+
+def test_themed_html_colours_headings_and_code() -> None:
+    html = themed_html(
+        "<h3>T</h3><code>c</code>", Theme(accent="#123456", code_background="#abcdef")
+    )
+    assert '<h3 style="color: #123456' in html
+    assert '<code style="color: #123456; background-color: #abcdef;' in html
 
 
 def test_profile_reply_shows_every_dimension() -> None:
