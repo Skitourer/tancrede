@@ -15,6 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 log = logging.getLogger(__name__)
 
 FILE_NAME = "appearance.json"
+# Bundled with the app (SIL Open Font License, `assets/fonts/OFL.txt`): designed for
+# legibility, it is the house font of the "sage" identity (DECISIONS W3-09).
+HOUSE_FONT = "Atkinson Hyperlegible"
 COLOUR = r"^#[0-9a-fA-F]{6}$"
 FONT_NAME = r"^[\w .\-]*$"  # letters, digits, spaces, dots and dashes; "" = system font
 COLOUR_FIELDS = ("background", "surface", "text", "user_bubble", "assistant_bubble", "accent")
@@ -23,25 +26,26 @@ COLOUR_FIELDS = ("background", "surface", "text", "user_bubble", "assistant_bubb
 class Appearance(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True)
 
-    font_family: str = Field(default="", pattern=FONT_NAME, max_length=80)
+    # Default: the "sage" identity (linen ground, forest text, sage accent).
+    font_family: str = Field(default=HOUSE_FONT, pattern=FONT_NAME, max_length=80)
     font_size: int = Field(default=11, ge=8, le=28)
-    background: str = Field(default="#f6f7f9", pattern=COLOUR)
+    background: str = Field(default="#f3f1eb", pattern=COLOUR)
     surface: str = Field(default="#ffffff", pattern=COLOUR)
-    text: str = Field(default="#1d2228", pattern=COLOUR)
-    user_bubble: str = Field(default="#dbe8ff", pattern=COLOUR)
+    text: str = Field(default="#26312c", pattern=COLOUR)
+    user_bubble: str = Field(default="#dde8e1", pattern=COLOUR)
     assistant_bubble: str = Field(default="#ffffff", pattern=COLOUR)
-    accent: str = Field(default="#2f6fdf", pattern=COLOUR)
+    accent: str = Field(default="#3f6b5a", pattern=COLOUR)
 
 
 PRESETS: dict[str, Appearance] = {
     "light": Appearance(),
     "dark": Appearance(
-        background="#1e2126",
-        surface="#272b31",
-        text="#e7e9ec",
-        user_bubble="#2c4a7a",
-        assistant_bubble="#30353d",
-        accent="#6ea0ff",
+        background="#1e2622",
+        surface="#2b3631",
+        text="#e8eeea",
+        user_bubble="#3e5c50",
+        assistant_bubble="#2b3631",
+        accent="#8dbba6",
     ),
     "sepia": Appearance(
         background="#f4ecd8",
@@ -50,6 +54,14 @@ PRESETS: dict[str, Appearance] = {
         user_bubble="#e6d3ad",
         assistant_bubble="#fbf6ea",
         accent="#8a5a2b",
+    ),
+    "blue": Appearance(
+        background="#f6f7f9",
+        surface="#ffffff",
+        text="#1d2228",
+        user_bubble="#dbe8ff",
+        assistant_bubble="#ffffff",
+        accent="#2f6fdf",
     ),
 }
 
