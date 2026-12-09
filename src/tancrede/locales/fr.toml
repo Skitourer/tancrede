@@ -316,6 +316,9 @@ balanced = "équilibré"
 coach = "coach"
 companion = "complice"
 
+[personality]
+humour_scale = "de 0 (aucun) à 5 (très marqué)"
+
 [personality.dimension]
 formality = "Formalité"
 warmth = "Chaleur"

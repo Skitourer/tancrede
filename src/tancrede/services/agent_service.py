@@ -318,14 +318,10 @@ class AgentService:
         self._conversations.add(self._conversation, "assistant", content)
 
     def _system_prompt(self) -> str:
-        dimensions = "; ".join(
-            f"{d.value} ({'0-5' if d is Dimension.HUMOUR else ', '.join(LEVELS[d])})"
-            for d in Dimension
-        )
         tools = "\n".join(f"- {tool.signature()}" for tool in TOOLS.values())
         return (
             f"{ROLE_PROMPT}\n\n{personality_instructions(self.profile())}\n\n{PROTOCOL}\n\n"
-            f"Personality dimensions for propose_personality: {dimensions}.\n\nTools:\n{tools}"
+            f"{personality_catalogue()}\n\nTools:\n{tools}"
         )
 
     def _context(self, message: str) -> str:
@@ -506,3 +502,24 @@ class AgentService:
 def _legacy_reply(reply: Reply, notice: str) -> AgentReply:
     cards = tuple(Card(CardKind.PROPOSAL, proposal=p) for p in reply.proposals)
     return AgentReply(legacy=reply, notice=notice, cards=cards)
+
+
+def personality_catalogue() -> str:
+    """Dimensions and values for `propose_personality`: ids for the tool, labels in the
+    interface language for the person (the model must never show the ids)."""
+    lines = [
+        "Personality dimensions for propose_personality, as id (label) and values as"
+        " id = label. Use the ids only in tool arguments; when talking to the person,"
+        " always use the labels, in the interface language.",
+    ]
+    for dimension in Dimension:
+        label = t(f"personality.dimension.{dimension.value}")
+        if dimension is Dimension.HUMOUR:
+            values = t("personality.humour_scale")
+        else:
+            values = ", ".join(
+                f"{level} = « {t(f'personality.level.{dimension.value}.{level}')} »"
+                for level in LEVELS[dimension]
+            )
+        lines.append(f"- {dimension.value} ({label}): {values}")
+    return "\n".join(lines)

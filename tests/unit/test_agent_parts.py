@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 from tancrede.domain.personality import DEFAULT, Dimension
-from tancrede.services.agent_service import AgentReply, Card, CardKind, parse_agent_output
+from tancrede.services.agent_service import (
+    AgentReply,
+    Card,
+    CardKind,
+    parse_agent_output,
+    personality_catalogue,
+)
 from tancrede.services.agent_tools import check_call
 from tancrede.ui.presenters import (
     Theme,
@@ -82,3 +88,10 @@ def test_cards_are_described_in_plain_words() -> None:
     assert describe_card(card, none, none) == "Personnalité : Concision → bref"
     note = describe_card(Card(CardKind.NOTE, text="<b>x</b>"), none, none)
     assert "<b>x</b>" in note  # shown as plain text by the card widget
+
+
+def test_personality_catalogue_gives_labels_in_the_interface_language() -> None:
+    catalogue = personality_catalogue()
+    assert "formality (Formalité): familiar = « familier »" in catalogue
+    assert "humour (Humour): de 0 (aucun) à 5 (très marqué)" in catalogue
+    assert "always use the labels" in catalogue
