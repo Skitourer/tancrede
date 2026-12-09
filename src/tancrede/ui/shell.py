@@ -13,6 +13,7 @@ from tancrede.i18n import t
 from tancrede.ui.appearance import Appearance, load_appearance, save_appearance, stylesheet
 from tancrede.ui.appearance_dialog import AppearanceDialog
 from tancrede.ui.chat_view import ChatView
+from tancrede.ui.identity import app_icon, load_house_fonts
 from tancrede.ui.mode_indicator import ModeIndicator
 from tancrede.ui.notes_view import NotesView
 from tancrede.ui.projects_view import ProjectsView
@@ -31,6 +32,7 @@ def app_font(appearance: Appearance, base: QFont) -> QFont:
 
 def apply_appearance(appearance: Appearance) -> None:
     """Font on the application (sizes every widget and menu), colours by style sheet."""
+    load_house_fonts()
     app = QApplication.instance()
     if isinstance(app, QApplication):
         app.setFont(app_font(appearance, QFont()))
@@ -41,6 +43,7 @@ class DesktopShell(QMainWindow):
     def __init__(self, ctx: AppContext) -> None:
         super().__init__()
         self.setWindowTitle(t("ui.title"))
+        self.setWindowIcon(app_icon())
         self.resize(1000, 780)
         self._settings_dir: Path = ctx.paths.root
         self.appearance = load_appearance(self._settings_dir)
