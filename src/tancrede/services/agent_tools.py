@@ -301,7 +301,7 @@ class ReadTools:
             numbered = replace(item, id=f"E{len(self.evidence) + 1}")
             self.evidence.append(numbered)
             excerpt = " ".join(numbered.excerpt.split())[:MAX_EXCERPT_CHARS]
-            found.append(f"[{numbered.id}] ({numbered.path_ref}, {numbered.locator}) {excerpt}")
+            found.append(f"[{numbered.id}] ({numbered.source_name}, {numbered.locator}) {excerpt}")
         return "\n".join(found) or "nothing found"
 
     def _list_tasks(self, project: object, status: object) -> str:
