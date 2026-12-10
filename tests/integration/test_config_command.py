@@ -12,6 +12,7 @@ import pytest
 from tancrede.app.cli import build_parser, main
 from tancrede.app.config_commands import editor_command, init_config, run_config
 from tancrede.app.destinations import refuse_open
+from tancrede.app.terminal import Tone
 from tancrede.config.profiles import Profile, resolve_paths
 from tancrede.config.settings import parse_settings
 from tancrede.domain.errors import ModelUnavailable
@@ -27,7 +28,7 @@ class ScriptedConsole:
         self._interactive = interactive
         self.lines: list[str] = []
 
-    def say(self, text: str) -> None:
+    def say(self, text: str, tone: Tone | None = None) -> None:
         self.lines.append(text)
 
     def ask(self, question: str, default: str = "") -> str:
