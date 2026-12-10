@@ -1,5 +1,6 @@
 {
-  "include": ["src", "tests"],
+  "include": ["src", "tests", "tools"],
+  "extraPaths": ["src", "tools"],
   "pythonVersion": "3.13",
   "typeCheckingMode": "strict",
   "venvPath": ".",
