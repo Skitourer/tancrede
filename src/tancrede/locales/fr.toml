@@ -2,6 +2,8 @@
 language = "French"
 
 [cli]
+shortcut_help = "Ajouter Tancrède au menu Démarrer (Windows) ou au menu des applications (Linux)."
+shortcut_remove_help = "Retirer ce raccourci."
 description = "Tancrède — assistant de bureau pour les notes, les projets et la charge cognitive."
 profile_help = "Profil d'exécution : dev (corpus fictif) ou real (vos données). Par défaut : dev dans une copie du dépôt source, real dans une installation."
 config_help = "Fichier de configuration (profil dev uniquement)."
@@ -37,6 +39,8 @@ config_only_dev = "L'option --config n'est autorisée qu'avec le profil dev."
 bad_profile = "Profil inconnu : {value} (attendu : dev ou real)."
 
 [errors]
+shortcut_no_launcher = "lanceur {launcher} introuvable. Installez Tancrède avec « uv tool install tancrede », puis relancez la commande."
+shortcut_no_folder = "la variable d'environnement {variable} n'est pas définie."
 personality_value = "valeur impossible pour la dimension {dimension} : {value}."
 # Profiles (SPEC §11)
 dev_needs_checkout = "le profil dev ne fonctionne que depuis une copie du dépôt source. Pour vos données, utilisez le profil real (--profile real)."
@@ -825,3 +829,10 @@ outlook = "Windows : lire les courriels et l'agenda d'Outlook classique, en lect
 "not allowed with argument %s" = "incompatible avec l'argument %s"
 "ignored explicit argument %r" = "argument explicite ignoré : %r"
 "can't open '%(filename)s': %(error)s" = "impossible d'ouvrir « %(filename)s » : %(error)s"
+
+[shortcut]
+created = "Raccourci créé : {path}"
+removed = "Raccourci retiré : {path}"
+none = "Aucun raccourci à retirer."
+failed = "Raccourci impossible : {message}"
+comment = "Assistant pour les notes, les projets et la charge cognitive"
