@@ -248,7 +248,7 @@ approved. An approval covers the proposed action only.
   English only. Decisions stay one line each in `docs/DECISIONS.md` instead of ADR files.
   No generated API reference (application, not a library).
 - Releases: release-please (`release-please.yml`) acts as a dedicated GitHub App, the
-  same as TAME (`RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY` secrets); merging its
+  same as TAME (`RELEASE_APP_ID` variable = client ID, `RELEASE_APP_PRIVATE_KEY` secret); merging its
   release PR creates the release and `publish.yml` sends it to PyPI.
 - Desktop app, no server: §5 web rules and the "restart local servers" rule do not apply.
 
