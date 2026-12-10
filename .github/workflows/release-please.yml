@@ -18,13 +18,13 @@ jobs:
       - id: app
         # Without the App secrets (forks, before set-up) the job does nothing.
         env:
-          APP_ID: ${{ secrets.RELEASE_APP_ID }}
-        run: echo "ready=${{ env.APP_ID != '' }}" >> "$GITHUB_OUTPUT"
+          CLIENT_ID: ${{ vars.RELEASE_APP_ID }}
+        run: echo "ready=${{ env.CLIENT_ID != '' }}" >> "$GITHUB_OUTPUT"
       - id: app-token
         if: steps.app.outputs.ready == 'true'
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
+          client-id: ${{ vars.RELEASE_APP_ID }}  # the App's client ID (not secret)
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
       - if: steps.app.outputs.ready == 'true'
         uses: googleapis/release-please-action@v5
