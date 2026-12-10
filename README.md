@@ -171,6 +171,7 @@ uv run tancrede ui
 - [`docs/SPEC.md`](docs/SPEC.md): the product specification (modes, classification,
   agent, personality, TAME task store, Outlook connector, tests, waves).
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): one line per technical decision.
+- [`docs/GAPS.md`](docs/GAPS.md): what the MVP does not do yet.
 - [`docs/config.example.toml`](docs/config.example.toml): every configuration option.
 
 ## Development
