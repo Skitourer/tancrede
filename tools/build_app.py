@@ -18,6 +18,8 @@ import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 
+from third_party import bundled_distributions, write_notices
+
 REPO = Path(__file__).resolve().parents[1]
 ICONS = REPO / "src" / "tancrede" / "ui" / "assets" / "icons"
 ICON_SIZES = (16, 24, 32, 48, 64, 128, 256)
@@ -101,8 +103,10 @@ def nuitka_args(version: str, windows: bool) -> list[str]:
     if windows:
         args += [
             f"--output-filename={APP_NAME}.exe",
-            # No console window from the Explorer; output still reaches a terminal.
-            "--windows-console-mode=attach",
+            # A console program, so a terminal waits for it and `config init` can read
+            # answers; the console Windows opens for a double-click is hidden. `attach`
+            # (a GUI program) let the shell take the prompt back at once (DECISIONS W4-04).
+            "--windows-console-mode=hide",
             "--product-name=Tancrede",
             f"--file-version={windows_file_version(version)}",
             f"--product-version={windows_file_version(version)}",
@@ -209,6 +213,7 @@ def main() -> int:
     dist = out / f"{APP_NAME}.dist"
     smoke_test(dist / (f"{APP_NAME}.exe" if windows else f"{APP_NAME}.bin"))
     shutil.copy2(REPO / "LICENSE", dist / "LICENSE.txt")
+    write_notices(dist, bundled_distributions(APP_NAME, dist))
     stem = archive_stem(version, platform.system(), platform.machine())
     print(archive(dist, REPO / "build" / "release", stem, windows))
     return 0

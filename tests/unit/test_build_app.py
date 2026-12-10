@@ -82,7 +82,7 @@ def test_nuitka_args_per_platform() -> None:
         assert "--include-distribution-metadata=tancrede" in args
     assert "--output-filename=tancrede.exe" in windows
     assert "--file-version=0.1.0.0" in windows
-    assert "--windows-console-mode=attach" in windows
+    assert "--windows-console-mode=hide" in windows
     assert "--output-filename=tancrede.bin" in linux
     assert not any(arg.startswith("--windows") for arg in linux)
 
