@@ -1,0 +1,34 @@
+name: Release
+
+# release-please keeps a release pull request (version and CHANGELOG.md from Conventional
+# Commits) up to date; merging it creates the GitHub release, which runs publish.yml.
+# It acts as the release GitHub App, never as the maintainer: a release made with the
+# default GITHUB_TOKEN would not start publish.yml.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - id: app
+        # Without the App secrets (forks, before set-up) the job does nothing.
+        env:
+          APP_ID: ${{ secrets.RELEASE_APP_ID }}
+        run: echo "ready=${{ env.APP_ID != '' }}" >> "$GITHUB_OUTPUT"
+      - id: app-token
+        if: steps.app.outputs.ready == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - if: steps.app.outputs.ready == 'true'
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

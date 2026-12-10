@@ -247,8 +247,9 @@ approved. An approval covers the proposed action only.
   + `page.fr.md`), while `docs/SPEC.md`, `docs/DECISIONS.md` and `docs/GAPS.md` stay in
   English only. Decisions stay one line each in `docs/DECISIONS.md` instead of ADR files.
   No generated API reference (application, not a library).
-- Releases: until W4, the maintainer publishes a GitHub release by hand
-  (`publish.yml` sends it to PyPI); release-please and the generated CHANGELOG come in W4.
+- Releases: release-please (`release-please.yml`) acts as a dedicated GitHub App, the
+  same as TAME (`RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY` secrets); merging its
+  release PR creates the release and `publish.yml` sends it to PyPI.
 - Desktop app, no server: §5 web rules and the "restart local servers" rule do not apply.
 
 ## Project specifics
