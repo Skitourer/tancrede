@@ -34,7 +34,7 @@ from tests.helpers_app import open_app
 from tests.integration.test_config_command import ScriptedConsole
 
 LABEL = "FICTIVE-SECRET"
-NEW_MESSAGE = re.compile(r"New message from the person:\n<<<\n(.*?)\n>>>", re.DOTALL)
+NEW_MESSAGE = "New message from the person:\n<<<\n"
 KICKOFF_EVIDENCE = re.compile(r"\[(E\d+)\] \([^,]*orion_kickoff\.md")
 TASK_TITLE = "Réserver le banc d'essai"
 NOTE_TEXT = "Le banc d'essai est libre jeudi matin."
@@ -42,8 +42,7 @@ NOTE_TEXT = "Le banc d'essai est libre jeudi matin."
 
 def _agent_answer(prompt: str, due: str) -> str:
     """What the scripted model answers to one agent step."""
-    match = NEW_MESSAGE.search(prompt)
-    message = match.group(1) if match else ""
+    message = prompt.partition(NEW_MESSAGE)[2].partition("\n>>>")[0]
     if "revue du prototype Orion" in message:
         evidence = KICKOFF_EVIDENCE.search(prompt)
         if evidence is None:
