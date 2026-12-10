@@ -62,8 +62,8 @@ profile reads only the synthetic corpus and uses a mock model). Conventions:
 
 [MIT](LICENSE). Developed with the help of Claude.
 
-The bundled Atkinson Hyperlegible font is © 2020 Braille Institute of America, under the
-[SIL Open Font License 1.1](src/tancrede/ui/assets/fonts/OFL.txt).
+The bundled Inter font is © 2016 The Inter Project Authors, under the
+[SIL Open Font License 1.1](src/tancrede/ui/assets/fonts/OFL-Inter.txt).
 The bundled Atkinson Hyperlegible Mono font (terminal style) is © 2020-2024 The Atkinson
 Hyperlegible Mono Project Authors, under the
 [SIL Open Font License 1.1](src/tancrede/ui/assets/fonts/OFL-Mono.txt).

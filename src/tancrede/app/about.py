@@ -21,7 +21,7 @@ REPOSITORY = "https://github.com/Skitourer/tancrede"
 REQUIREMENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 # Bundled fonts (ui/assets/fonts): name, copyright holder, licence file.
 FONTS = (
-    ("Atkinson Hyperlegible", "© 2020 Braille Institute of America", "OFL.txt"),
+    ("Inter", "© 2016 The Inter Project Authors", "OFL-Inter.txt"),
     (
         "Atkinson Hyperlegible Mono",
         "© 2020-2024 The Atkinson Hyperlegible Mono Project Authors",
