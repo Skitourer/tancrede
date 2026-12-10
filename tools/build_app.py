@@ -12,7 +12,9 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tomllib
+import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -176,13 +178,21 @@ def smoke_test(executable: Path) -> None:
 
 
 def archive(dist: Path, release: Path, stem: str, windows: bool) -> Path:
-    """Archive the build folder as `tancrede/` inside a zip (Windows) or tar.gz (Linux)."""
+    """Archive the build folder as `tancrede/` inside a zip (Windows) or tar.gz (Linux).
+
+    The folder is not renamed first: right after the smoke test, Windows may still hold
+    the executable open (antivirus scan) and refuse the rename."""
     release.mkdir(parents=True, exist_ok=True)
-    staging = dist.parent / APP_NAME
-    shutil.rmtree(staging, ignore_errors=True)
-    dist.rename(staging)
-    archive_format = "zip" if windows else "gztar"
-    return Path(shutil.make_archive(str(release / stem), archive_format, staging.parent, APP_NAME))
+    if not windows:
+        target = release / f"{stem}.tar.gz"
+        with tarfile.open(target, "w:gz") as tar:
+            tar.add(dist, arcname=APP_NAME)
+        return target
+    target = release / f"{stem}.zip"
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zip_file:
+        for path in sorted(dist.rglob("*")):
+            zip_file.write(path, Path(APP_NAME) / path.relative_to(dist))
+    return target
 
 
 def _windows() -> bool:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import struct
 import tarfile
+import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -131,3 +132,17 @@ def test_desktop_main_opens_the_app_without_arguments(monkeypatch: pytest.Monkey
     assert cli.desktop_main([]) == 0
     assert cli.desktop_main(["config", "init"]) == 0
     assert calls == [["ui"], ["config", "init"]]
+
+
+def test_archive_zip_keeps_the_build_folder_in_place(tmp_path: Path) -> None:
+    dist = tmp_path / "out" / "tancrede.dist"
+    (dist / "lib").mkdir(parents=True)
+    (dist / "tancrede.exe").write_text("binary", encoding="utf-8")
+    (dist / "lib" / "data.toml").write_text("x = 1", encoding="utf-8")
+    result = build_app.archive(dist, tmp_path / "release", "tancrede-0.1.0-windows-x64", True)
+    assert result.name == "tancrede-0.1.0-windows-x64.zip"
+    with zipfile.ZipFile(result) as archive:
+        names = archive.namelist()
+    assert "tancrede/tancrede.exe" in names
+    assert "tancrede/lib/data.toml" in names
+    assert dist.is_dir()
