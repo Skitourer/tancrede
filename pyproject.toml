@@ -35,11 +35,10 @@ Repository = "https://github.com/Skitourer/tancrede"
 [project.scripts]
 tancrede = "tancrede.app.cli:main"
 
+[project.gui-scripts]
+tancrede-ui = "tancrede.app.cli:ui_main"
+
 [dependency-groups]
-build = [
-    "nuitka==4.1.1",
-    "patchelf>=0.19.3.0 ; sys_platform == 'linux'",
-]
 dev = [
     "pip-audit>=2.10.1",
     "pre-commit>=4.0",
@@ -70,8 +69,6 @@ ignore = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# `tools/` holds repository scripts (build), tested but not shipped.
-pythonpath = ["tools"]
 addopts = "-ra"
 # Unclosed SQLite connections and files are bugs, not noise.
 filterwarnings = ["error::ResourceWarning", "error::pytest.PytestUnraisableExceptionWarning"]

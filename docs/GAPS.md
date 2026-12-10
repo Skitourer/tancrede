@@ -6,10 +6,7 @@ request that fixes them.
 
 | Area | Today | To close it |
 |---|---|---|
-| First launch | Opening the app without `config.toml` (double-click on the standalone build) shows "startup refused" with the `tancrede config init` command; the person has to open a terminal. | The window offers "Set up now", which opens a terminal running `config init`, then starts the app. |
-| Standalone builds | No installer, no Start menu or desktop entry: the archive is unpacked by hand. | An installer per user (Windows) and a `.desktop` file (Linux). |
-| Standalone builds | Executables are not signed: Windows SmartScreen warns on first launch. | A code-signing certificate, used by the `Build` workflow. |
-| Standalone builds | Gateway plugins (SPEC §6) are separate packages found through entry points; a standalone build cannot load them. | Plugins through `pip install tancrede`, or a plugin folder read by the build. |
-| Standalone builds | Linux build checked by CI only (start, `--version`, `--help`); not yet tried by a person. | A manual test on a Linux desktop. |
+| First launch | Opening the app without `config.toml` shows "startup refused" with the `tancrede config init` command; the person has to open a terminal. | The window offers "Set up now", which opens a terminal running `config init`, then starts the app. |
+| Standalone builds | Dropped for the MVP (DECISIONS W4-04): Tancrède installs from PyPI with `uv tool install tancrede`, which needs uv and a terminal. | An executable is worth it only with set-up in the window, an installer and a code-signing certificate; the `pyside6-deploy` tooling of #51 is in the history. |
 | Pseudonyms | Names are replaced only when read in email headers (DECISIONS W3-18); a name in a document body reaches the model as is. | Out of MVP: needs entity recognition. |
 | Platforms | macOS untested (SPEC §7). | Out of MVP. |

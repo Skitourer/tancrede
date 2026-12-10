@@ -1,4 +1,4 @@
-# Tancrède — SPEC V1.47
+# Tancrède — SPEC V1.49
 
 Single development reference for the public repository; overrides any other document. Project name: Tancrède (display), `tancrede` (repo, PyPI package, import name). License: MIT. This repo must never contain organization-specific content (employer names, internal AI service names, internal marking labels, internal hosts).
 
@@ -131,7 +131,7 @@ tancrede/ pyproject.toml uv.lock .pre-commit-config.yaml .gitignore LICENSE READ
 - Services off the UI thread via `QThreadPool`, cancellation by token.
 - Errors: `TancredeError` → `ExcludedByClassification`, `StaleVersion`, `SourceUnavailable`, `ModelUnavailable`, `ModeViolation`.
 - Platforms: Windows and Linux, both tested in CI; macOS untested. No OS-specific code outside `config/profiles.py` and future optional plugins.
-- Packaging: standalone `pyside6-deploy` (Windows and Linux), per-user install without admin rights; also `pip install tancrede`.
+- Packaging: PyPI package, installed per user without admin rights with `uv tool install tancrede` (or `pip install tancrede`); no standalone executable in the MVP (DECISIONS W4-04). `tancrede shortcut` adds a Start menu shortcut (Windows) or a desktop entry (Linux) starting the `tancrede-ui` GUI script.
 
 ## 8. Synthetic corpus `fixtures/synthetic/`
 Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`). Required cases:
@@ -248,7 +248,7 @@ Moving to the next wave = gate tests green.
 - W1 `ClassificationFilter`, allowed folders, `ModeGuard`, SQLite + migrations, FTS5 index. Gate: T-CLS-01…06, T-MODE-01…04 → real data allowed in `real`.
 - W2 Search, evidence, contradictions, answers via router, no-model mode, evaluation journal. Gate: T-REL-01, T-CONFL-01, T-OFF-01, T-LLM-02, T-EVAL-01.
 - W3 UI, mode indicator and warnings, notes, projects, proposals and confirmation. Gate: T-ACT-01/02, T-NOTE-01, T-MODE-05/06.
-- W4 Packaging (`pyside6-deploy`, PyPI), README, end-to-end walkthrough, gap list. Gate: full scenario passes (T-E2E-01).
+- W4 Packaging (PyPI), README, end-to-end walkthrough, gap list. Gate: full scenario passes (T-E2E-01).
 
 - W3b Assistant: single chat window, intents, general answers flagged, cognitive load (brief, priorities, overload, brain dump), appearance, Enter / Shift+Enter. Gate: T-CHAT-01…04, T-LOAD-01…03, T-UI-01.
 - W3c Agent: agent loop and tools, cards for notes / tasks / projects / personality, keyword fallback, conversations kept, chat commands, `PersonalityProfile` and its prompt. Gate: T-AGENT-01…05, T-PERSO-01…03.

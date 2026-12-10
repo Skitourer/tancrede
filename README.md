@@ -5,7 +5,7 @@ Windows and Linux. You talk to it in one chat window; it answers from your own d
 with checked sources, keeps an eye on your workload, and proposes changes you confirm.
 
 > **Status: preview (0.1.0.dev2).** Usable day to day for testing; the companion features
-> (W3d) and the standalone builds (W4) are still to come. Interface in French and English.
+> (W3d) are in; the release work (W4) is under way. Interface in French and English.
 
 ![Tancrède chat window: a structured answer and a proposal card with Confirm and Reject](https://raw.githubusercontent.com/Skitourer/tancrede/main/docs/images/chat-light.png)
 
@@ -43,9 +43,11 @@ uv tool install tancrede
 tancrede config init      # a few questions, writes config.toml and tests the model
 tancrede index            # index the folders you allowed (read-only)
 tancrede ui               # the desktop app
+tancrede shortcut         # optional: Start menu (Windows) or applications menu (Linux)
 ```
 
-`tancrede config check` validates the configuration again, `config show` prints it (API keys
+The shortcut opens the app without a terminal (`tancrede-ui`); `tancrede shortcut --remove`
+takes it away. `tancrede config check` validates the configuration again, `config show` prints it (API keys
 masked), `config path` gives the files used and `config edit` opens `config.toml` and
 validates it on close. `config connectors` shows TAME and Outlook and activates one installed
 after the configuration (the app also offers it in the chat at startup). HTTPS certificates are checked against the system trust store, so a

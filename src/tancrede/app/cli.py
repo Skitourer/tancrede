@@ -1,4 +1,5 @@
-"""Command line: `tancrede check-gateway | index | search | ask | ui | config`, `--version`."""
+"""Command line: `tancrede check-gateway | index | search | ask | ui | config | shortcut`,
+`--version`; `tancrede-ui` opens the desktop app."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from tancrede import __version__, i18n
+from tancrede.adapters.desktop_shortcut import create_shortcut, launcher_path, remove_shortcut
 from tancrede.app.bootstrap import AppContext, bootstrap
 from tancrede.app.config_commands import YES_ANSWERS, TerminalConsole, add_config_parser, run_config
 from tancrede.app.gateway_check import check_gateways
@@ -37,6 +39,8 @@ def build_parser() -> argparse.ArgumentParser:
     ask = sub.add_parser("ask", help=t("cli.ask_help"))
     ask.add_argument("question", help=t("cli.question_help"))
     sub.add_parser("ui", help=t("cli.ui_help"))
+    shortcut = sub.add_parser("shortcut", help=t("cli.shortcut_help"))
+    shortcut.add_argument("--remove", action="store_true", help=t("cli.shortcut_remove_help"))
     add_config_parser(sub)
     sub.metavar = "{" + ",".join(sub.choices) + "}"  # named in errors instead of `command`
     return parser
@@ -130,6 +134,22 @@ def confirm_in_terminal(prompt: ModePrompt, destinations: str) -> bool:
     return input(t("mode.confirm_question")).strip().lower() in YES_ANSWERS
 
 
+def _shortcut(remove: bool, environ: Mapping[str, str]) -> int:
+    """Create or remove the Start menu shortcut / desktop entry of the app."""
+    try:
+        if remove:
+            removed = remove_shortcut(environ, sys.platform)
+            print(t("shortcut.removed", path=removed) if removed else t("shortcut.none"))
+            return 0
+        launcher = launcher_path(sys.argv[0], sys.platform)
+        path = create_shortcut(environ, sys.platform, launcher, t("shortcut.comment"))
+    except (TancredeError, OSError) as exc:
+        print(t("shortcut.failed", message=exc), file=sys.stderr)
+        return 1
+    print(t("shortcut.created", path=path))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = None) -> int:
     environ = os.environ if environ is None else environ
     i18n.set_locale(
@@ -147,6 +167,8 @@ def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = 
         return 2
     if args.command == "config":
         return run_config(args, profile, environ, TerminalConsole(), confirm_in_terminal)
+    if args.command == "shortcut":
+        return _shortcut(args.remove, environ)
     if args.command == "ui":
         from tancrede.ui.app import run_ui  # Qt is loaded only for the desktop app
 
@@ -178,7 +200,6 @@ if __name__ == "__main__":
     sys.exit(main())
 
 
-def desktop_main(argv: Sequence[str] | None = None) -> int:
-    """Entry point of the standalone builds: without arguments, open the desktop app."""
-    args = list(sys.argv[1:] if argv is None else argv)
-    return main(args or ["ui"])
+def ui_main() -> int:
+    """`tancrede-ui`: the desktop app, started without console window (Start menu, .desktop)."""
+    return main(["ui"])
