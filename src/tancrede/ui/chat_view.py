@@ -254,13 +254,15 @@ class ActionCard(QFrame):
         )
         self.reject_button = QPushButton(t("ui.proposals.reject"))
         self.reject_button.setObjectName("secondary")
+        self.status.hide()
         buttons = QHBoxLayout()
-        buttons.addWidget(self.status, 1)
+        buttons.addStretch(1)
         buttons.addWidget(self.reject_button)
         buttons.addWidget(self.confirm_button)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 12, 16, 12)
         layout.addWidget(self.label)
+        layout.addWidget(self.status)  # own row, like ConnectorCard: long messages wrap
         layout.addLayout(buttons)
         self.confirm_button.clicked.connect(self.confirm)
         self.reject_button.clicked.connect(self.reject)
@@ -276,16 +278,16 @@ class ActionCard(QFrame):
         try:
             preview = self._agent.strong_preview(self.card)
         except TancredeError as error:  # Outlook closed, item gone: nothing done
-            self.status.setText(t("tasks.failed").format(message=str(error)))
+            self._set_status(t("tasks.failed").format(message=str(error)))
             return
         dialog = StrongConfirmDialog(preview, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
-            self.status.setText(t("ui.strong.cancelled"))
+            self._set_status(t("ui.strong.cancelled"))
             return
         decision = self._agent.confirm_strong(
             self.card, preview.fingerprint, dialog.accepted_unknown
         )
-        self.status.setText(t(decision.status).format(**decision.params))
+        self._set_status(t(decision.status).format(**decision.params))
         if decision.status != "ui.strong.changed":  # changed: a new preview may be confirmed
             self.confirm_button.setEnabled(False)
             self.reject_button.setEnabled(False)
@@ -294,9 +296,13 @@ class ActionCard(QFrame):
     def reject(self) -> None:
         self._decide(accept=False)
 
+    def _set_status(self, text: str) -> None:
+        self.status.setText(text)
+        self.status.show()
+
     def _decide(self, accept: bool) -> None:
         decision = self._agent.decide(self.card, accept)
-        self.status.setText(t(decision.status).format(**decision.params))
+        self._set_status(t(decision.status).format(**decision.params))
         self.confirm_button.setEnabled(False)
         self.reject_button.setEnabled(False)
         self.decided.emit(decision)
