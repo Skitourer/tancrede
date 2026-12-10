@@ -46,8 +46,13 @@ tancrede ui               # the desktop app
 tancrede shortcut         # optional: Start menu (Windows) or applications menu (Linux)
 ```
 
-The shortcut opens the app without a terminal (`tancrede-ui`); `tancrede shortcut --remove`
-takes it away. `tancrede uninstall` deletes your Tancrède data and the shortcut (it offers a
+Two ways to open the app: `tancrede ui` from a terminal, which shows messages and errors
+there, and `tancrede-ui`, the same app without a console window, which the shortcut uses.
+`tancrede shortcut --remove` takes the shortcut away. `tancrede help [command]`,
+`tancrede version` (paste it into a bug report) and `tancrede credits` (author, licences,
+fonts, libraries) need no configuration.
+
+`tancrede uninstall` deletes your Tancrède data and the shortcut (it offers a
 backup and asks you to type a word first), then tells you the command that removes the program. `tancrede config check` validates the configuration again, `config show` prints it (API keys
 masked), `config path` gives the files used and `config edit` opens `config.toml` and
 validates it on close. `config connectors` shows TAME and Outlook and activates one installed
