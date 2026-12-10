@@ -10,6 +10,21 @@ uv sync
 uv run pre-commit install
 ```
 
+## Standalone build
+
+```
+uv sync --group build
+uv run python tools/build_app.py
+```
+
+`pyside6-deploy` compiles the app with Nuitka (pinned in the `build` group; on Windows it
+uses Visual Studio's C compiler if present, otherwise it downloads one; on Linux it needs
+`gcc` and `patchelf`). The script checks that the executable starts (`--version`, `--help`)
+and writes `build/release/tancrede-<version>-<system>-<arch>.zip` (Windows) or `.tar.gz`
+(Linux). Without arguments the executable opens the desktop app; with arguments it is the
+`tancrede` command line. The `Build` workflow does the same on Windows and Ubuntu 22.04 and
+attaches the archives to each published release.
+
 ## Before opening a pull request
 
 ```
