@@ -1,11 +1,18 @@
 name: Build
 
 # Standalone desktop builds (pyside6-deploy + Nuitka) for Windows and Linux.
-# On a published release they are attached to it; a manual run keeps them as artifacts.
+# On a published release they are attached to it; otherwise they stay as run artifacts.
 
 on:
   release:
     types: [published]
+  pull_request:
+    # Pull requests that change the build itself or its dependencies.
+    paths:
+      - tools/build_app.py
+      - .github/workflows/build.yml
+      - pyproject.toml
+      - uv.lock
   workflow_dispatch:
 
 permissions:
