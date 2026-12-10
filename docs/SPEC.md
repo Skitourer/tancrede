@@ -1,4 +1,4 @@
-# Tancrède — SPEC V1.49
+# Tancrède — SPEC V1.50
 
 Single development reference for the public repository; overrides any other document. Project name: Tancrède (display), `tancrede` (repo, PyPI package, import name). License: MIT. This repo must never contain organization-specific content (employer names, internal AI service names, internal marking labels, internal hosts).
 
@@ -131,7 +131,7 @@ tancrede/ pyproject.toml uv.lock .pre-commit-config.yaml .gitignore LICENSE READ
 - Services off the UI thread via `QThreadPool`, cancellation by token.
 - Errors: `TancredeError` → `ExcludedByClassification`, `StaleVersion`, `SourceUnavailable`, `ModelUnavailable`, `ModeViolation`.
 - Platforms: Windows and Linux, both tested in CI; macOS untested. No OS-specific code outside `config/profiles.py` and future optional plugins.
-- Packaging: PyPI package, installed per user without admin rights with `uv tool install tancrede` (or `pip install tancrede`); no standalone executable in the MVP (DECISIONS W4-04). `tancrede shortcut` adds a Start menu shortcut (Windows) or a desktop entry (Linux) starting the `tancrede-ui` GUI script.
+- Packaging: PyPI package, installed per user without admin rights with `uv tool install tancrede` (or `pip install tancrede`); no standalone executable in the MVP (DECISIONS W4-04). `tancrede shortcut` adds a Start menu shortcut (Windows) or a desktop entry (Linux) starting the `tancrede-ui` GUI script. `tancrede uninstall [--keep-data]` (`real` only, T-DEV-02 applies) deletes the shortcut and the files Tancrède wrote in its data folder after the person types a confirmation word (optional zip backup first), keeps anything else, then names the uv or pip command that removes the program.
 
 ## 8. Synthetic corpus `fixtures/synthetic/`
 Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`). Required cases:
