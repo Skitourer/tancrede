@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import html
 import json
-import re
 import threading
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -35,19 +34,26 @@ from tests.integration.test_config_command import ScriptedConsole
 
 LABEL = "FICTIVE-SECRET"
 NEW_MESSAGE = "New message from the person:\n<<<\n"
-KICKOFF_EVIDENCE = re.compile(r"\[(E\d+)\] \([^,]*orion_kickoff\.md")
 TASK_TITLE = "Réserver le banc d'essai"
 NOTE_TEXT = "Le banc d'essai est libre jeudi matin."
+
+
+def _evidence_id(prompt: str, file_name: str) -> str | None:
+    """Marker of the search result naming this file, e.g. `E2`, if the app sent one."""
+    for line in prompt.splitlines():
+        if line.startswith("[E") and file_name in line:
+            return line[1 : line.index("]")]
+    return None
 
 
 def _agent_answer(prompt: str, due: str) -> str:
     """What the scripted model answers to one agent step."""
     message = prompt.partition(NEW_MESSAGE)[2].partition("\n>>>")[0]
     if "revue du prototype Orion" in message:
-        evidence = KICKOFF_EVIDENCE.search(prompt)
+        evidence = _evidence_id(prompt, "orion_kickoff.md")
         if evidence is None:
             return say("", ("search_sources", {"query": "Orion prototype review"}))
-        return say(f"La revue du prototype Orion est prévue le 15 mars 2027 [{evidence[1]}].")
+        return say(f"La revue du prototype Orion est prévue le 15 mars 2027 [{evidence}].")
     if "réserver le banc" in message:
         args: dict[str, object] = {"title": TASK_TITLE, "project": "Orion", "due": due}
         return say("Je te propose cette tâche.", ("propose_task", args))
