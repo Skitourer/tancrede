@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -207,6 +208,19 @@ def test_the_model_knows_the_local_time(ctx: AppContext) -> None:
     s = scripted(ctx, say("Il est 17 h 49."))
     s.agent.turn("Quelle heure est-il ?")
     assert "Today: 2027-03-10 (Wednesday), local time 17:49 (UTC+0100)" in s.model.calls[0].prompt
+
+
+def test_history_messages_carry_their_date(ctx: AppContext) -> None:
+    # Bug: "tomorrow" said the day before was read as tomorrow from today.
+    s = scripted(ctx, say("Réparation vélo demain matin."), say("C'est aujourd'hui."))
+    s.agent.turn("Mon agenda de demain ?")
+    sent = "2027-03-09T17:00:00+00:00"
+    ctx.database.execute("UPDATE messages SET created_at = ?", (sent,))
+    s.agent.turn("Et ce matin ?")
+    stamp = datetime.fromisoformat(sent).astimezone().strftime("%Y-%m-%d %a %H:%M")
+    prompt = s.model.calls[1].prompt
+    assert f"[{stamp}] Person: Mon agenda de demain ?" in prompt
+    assert f"[{stamp}] Tancrède: Réparation vélo demain matin." in prompt
 
 
 def test_clear_hides_the_screen_but_keeps_the_conversation(ctx: AppContext) -> None:
