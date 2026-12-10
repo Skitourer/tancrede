@@ -9,7 +9,7 @@ on:
   pull_request:
     # Pull requests that change the build itself or its dependencies.
     paths:
-      - tools/build_app.py
+      - tools/**
       - .github/workflows/build.yml
       - pyproject.toml
       - uv.lock

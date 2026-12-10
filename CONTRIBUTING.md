@@ -21,7 +21,8 @@ uv run python tools/build_app.py
 uses Visual Studio's C compiler if present, otherwise it downloads one; on Linux it needs
 `gcc`; `patchelf` comes with the `build` group). The script checks that the executable starts (`--version`, `--help`)
 and writes `build/release/tancrede-<version>-<system>-<arch>.zip` (Windows) or `.tar.gz`
-(Linux). Without arguments the executable opens the desktop app; with arguments it is the
+(Linux), with `THIRD-PARTY-NOTICES.txt` and the licence texts of everything bundled
+(`tools/third_party.py`). Without arguments the executable opens the desktop app; with arguments it is the
 `tancrede` command line. The `Build` workflow does the same on Windows and Ubuntu 22.04 and
 attaches the archives to each published release.
 
