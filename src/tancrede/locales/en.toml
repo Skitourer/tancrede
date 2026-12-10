@@ -2,6 +2,10 @@
 language = "English"
 
 [cli]
+help_help = "Show the general help, or the help of a command (e.g. tancrede help config)."
+help_topic_help = "Command to show the help of."
+version_cmd_help = "Show the versions of Tancrède, Python and PySide6, the system and the kind of install."
+credits_help = "Show the author, licence, fonts and libraries used."
 uninstall_help = "Delete what Tancrède created on this computer (data, shortcut), before removing the program."
 uninstall_keep_help = "Keep the data: only remove the shortcut."
 shortcut_help = "Add Tancrède to the Start menu (Windows) or the applications menu (Linux)."
@@ -17,7 +21,7 @@ search_help = "Search the index (no model)."
 query_help = "Words to search for."
 ask_help = "Ask a question: sourced answer, contradictions reported."
 question_help = "The question."
-ui_help = "Open the desktop app."
+ui_help = "Open the desktop app from the terminal (messages shown here). The shortcut uses tancrede-ui, the same app without a console window."
 config_cmd_help = "Create, check or show the configuration."
 config_init_help = "Create config.toml through questions, then test the connection to the model."
 config_force_help = "Replace an existing config.toml (the old one is kept as .bak)."
@@ -866,3 +870,16 @@ projects = "{count} project(s)"
 tasks = "{count} task(s)"
 conversations = "{count} conversation(s)"
 memory = "{count} remembered fact(s)"
+
+[about]
+system = "System: {system}"
+install = "Install: {kind}"
+author = "By {author}, {licence} licence."
+claude = "Developed with the help of Claude (Anthropic)."
+fonts = "Fonts:"
+libraries = "Libraries:"
+
+[about.kind]
+uv_tool = "uv tool (upgrade: uv tool upgrade tancrede)"
+pip = "pip (upgrade: pip install --upgrade tancrede)"
+source = "source checkout"
