@@ -1,4 +1,5 @@
-"""Command line: `tancrede check-gateway | index | search | ask | ui | config | shortcut`,
+"""Command line: `tancrede check-gateway | index | search | ask | ui | config | shortcut |
+uninstall`,
 `--version`; `tancrede-ui` opens the desktop app."""
 
 from __future__ import annotations
@@ -7,6 +8,7 @@ import argparse
 import os
 import sys
 from collections.abc import Mapping, Sequence
+from datetime import date
 from pathlib import Path
 
 from tancrede import __version__, i18n
@@ -14,6 +16,7 @@ from tancrede.adapters.desktop_shortcut import create_shortcut, launcher_path, r
 from tancrede.app.bootstrap import AppContext, bootstrap
 from tancrede.app.config_commands import YES_ANSWERS, TerminalConsole, add_config_parser, run_config
 from tancrede.app.gateway_check import check_gateways
+from tancrede.app.uninstall import run_uninstall
 from tancrede.config.profiles import Profile, default_profile, repo_root
 from tancrede.domain.errors import ConfigError, TancredeError
 from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
@@ -41,6 +44,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("ui", help=t("cli.ui_help"))
     shortcut = sub.add_parser("shortcut", help=t("cli.shortcut_help"))
     shortcut.add_argument("--remove", action="store_true", help=t("cli.shortcut_remove_help"))
+    uninstall = sub.add_parser("uninstall", help=t("cli.uninstall_help"))
+    uninstall.add_argument("--keep-data", action="store_true", help=t("cli.uninstall_keep_help"))
     add_config_parser(sub)
     sub.metavar = "{" + ",".join(sub.choices) + "}"  # named in errors instead of `command`
     return parser
@@ -167,6 +172,19 @@ def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = 
         return 2
     if args.command == "config":
         return run_config(args, profile, environ, TerminalConsole(), confirm_in_terminal)
+    if args.command == "uninstall":
+        if profile is not Profile.REAL:
+            print(t("uninstall.real_only"), file=sys.stderr)
+            return 2
+        return run_uninstall(
+            environ,
+            TerminalConsole(),
+            sys.platform,
+            sys.prefix,
+            Path.home(),
+            date.today(),
+            keep_data=args.keep_data,
+        )
     if args.command == "shortcut":
         return _shortcut(args.remove, environ)
     if args.command == "ui":

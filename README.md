@@ -47,7 +47,8 @@ tancrede shortcut         # optional: Start menu (Windows) or applications menu 
 ```
 
 The shortcut opens the app without a terminal (`tancrede-ui`); `tancrede shortcut --remove`
-takes it away. `tancrede config check` validates the configuration again, `config show` prints it (API keys
+takes it away. `tancrede uninstall` deletes your Tancrède data and the shortcut (it offers a
+backup and asks you to type a word first), then tells you the command that removes the program. `tancrede config check` validates the configuration again, `config show` prints it (API keys
 masked), `config path` gives the files used and `config edit` opens `config.toml` and
 validates it on close. `config connectors` shows TAME and Outlook and activates one installed
 after the configuration (the app also offers it in the chat at startup). HTTPS certificates are checked against the system trust store, so a
