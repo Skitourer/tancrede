@@ -38,6 +38,7 @@ tancrede = "tancrede.app.cli:main"
 [dependency-groups]
 build = [
     "nuitka==4.1.1",
+    "patchelf>=0.19.3.0 ; sys_platform == 'linux'",
 ]
 dev = [
     "pip-audit>=2.10.1",

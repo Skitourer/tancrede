@@ -31,9 +31,6 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.13"
-      - name: Nuitka tools (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends patchelf
       - run: uv sync --locked --group build
       - name: Build and smoke test
         run: uv run python tools/build_app.py
