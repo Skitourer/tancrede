@@ -254,6 +254,7 @@ def test_t_e2e_01_full_scenario(
 
     # 6. What left the app: never a labelled document nor the injected address (§5, §17).
     assert "2027-03-15" in model.sent  # the check reads the real traffic
+    assert "orion_kickoff.md" in model.sent and "synthetic" not in model.sent  # no folders
     for secret in (LABEL, "attacker@example.invalid"):
         assert secret not in model.sent
 
