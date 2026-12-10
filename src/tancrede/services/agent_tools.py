@@ -27,6 +27,8 @@ MAX_EXCERPT_CHARS = 600
 MAX_LISTED = 40
 MAX_EVENT_DAYS = 31
 DEFAULT_EVENT_DAYS = 7
+MAX_EMAIL_DAYS = 90  # the default `outlook.mail_days` window (SPEC §17)
+DEFAULT_EMAIL_DAYS = 7
 
 
 class ToolKind(StrEnum):
@@ -54,7 +56,7 @@ TOOLS: dict[str, Tool] = {
         Tool(
             "search_sources",
             ToolKind.READ,
-            "search the person's documents and notes; returns excerpts [E1]… to cite",
+            "search the person's documents, notes and emails; returns excerpts [E1]… to cite",
             {"query": str},
         ),
         Tool(
@@ -69,6 +71,14 @@ TOOLS: dict[str, Tool] = {
             "list_events",
             ToolKind.READ,
             "calendar events from today on (days: 1 to 31, default 7), read from Outlook",
+            optional={"days": int},
+        ),
+        Tool(
+            "list_emails",
+            ToolKind.READ,
+            "emails received from today back (days: 1 to 90, default 7), newest first, as read"
+            " from Outlook at the last indexing: date, sender, subject, #id; read one with"
+            " search_sources",
             optional={"days": int},
         ),
         Tool(
@@ -194,6 +204,7 @@ def _coerce(value: object, expected: type) -> object | None:
 
 
 CALENDAR_TOOLS = frozenset({"list_events"})
+EMAIL_TOOLS = frozenset({"list_emails"})
 STYLE_TOOLS = frozenset({"propose_style"})
 # Outlook action tools, offered only for the actions enabled in `outlook.actions` (#37).
 MAIL_TOOLS: dict[str, ActionKind] = {
@@ -209,14 +220,20 @@ MAIL_TOOLS: dict[str, ActionKind] = {
 
 
 def available_tools(
-    *, calendar: bool, style: bool = False, mail: frozenset[ActionKind] = frozenset()
+    *,
+    calendar: bool,
+    emails: bool = False,
+    style: bool = False,
+    mail: frozenset[ActionKind] = frozenset(),
 ) -> dict[str, Tool]:
-    """Tools offered to the model: calendar tools only when a calendar is connected, style
-    hypotheses only after consent (T-STYLE-01), Outlook actions only when enabled (#37);
-    a call to a tool not offered is dropped."""
+    """Tools offered to the model: calendar and email lists only when Outlook is connected,
+    style hypotheses only after consent (T-STYLE-01), Outlook actions only when enabled
+    (#37); a call to a tool not offered is dropped."""
     hidden = {name for name, kind in MAIL_TOOLS.items() if kind not in mail}
     if not calendar:
         hidden |= CALENDAR_TOOLS
+    if not emails:
+        hidden |= EMAIL_TOOLS
     if not style:
         hidden |= STYLE_TOOLS
     return {name: tool for name, tool in TOOLS.items() if name not in hidden}
@@ -258,12 +275,14 @@ class ReadTools:
         workload: Callable[[], Workload],
         allowed: Callable[[str], bool],
         events: Callable[[int], list[CalendarEvent]] | None = None,
+        emails: Callable[[int], list[str]] | None = None,
     ) -> None:
         self._search = search
         self._projects = projects
         self._workload = workload
         self._allowed = allowed
         self._events = events  # None: no calendar connected
+        self._emails = emails  # source names of indexed emails; None: no mailbox connected
         self.evidence: list[Evidence] = []  # every excerpt shown to the model in this turn
 
     def run(self, call: ToolCall) -> str:
@@ -286,6 +305,8 @@ class ReadTools:
                 return self._get_workload()
             case "list_events":
                 return self._list_events(call.args.get("days"))
+            case "list_emails":
+                return self._list_emails(call.args.get("days"))
             case _:
                 return "unknown tool"
 
@@ -350,6 +371,16 @@ class ReadTools:
             return "no calendar connected"
         count = days if isinstance(days, int) else DEFAULT_EVENT_DAYS
         return self._keep([event_line(e) for e in self._events(max(1, min(count, MAX_EVENT_DAYS)))])
+
+    def _list_emails(self, days: object) -> str:
+        if self._emails is None:
+            return "no mailbox connected"
+        count = days if isinstance(days, int) else DEFAULT_EMAIL_DAYS
+        names = self._emails(max(1, min(count, MAX_EMAIL_DAYS)))
+        if not names:
+            # Emails are read by `tancrede index` only (SPEC §17): say how to get them.
+            return "no email indexed for these days; the person runs `tancrede index` to read them"
+        return self._keep([f"email {name}" for name in names])
 
 
 def event_line(event: CalendarEvent) -> str:

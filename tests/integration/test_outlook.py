@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from tancrede.adapters.outlook import MAIL_KIND, MAIL_PREFIX, mail_digest
+from tancrede.adapters.outlook import MAIL_KIND, MAIL_PREFIX, mail_digest, recent_emails
 from tancrede.adapters.sources import LocalFolderRepository
 from tancrede.config.settings import LabelRule
 from tancrede.domain.errors import InvalidInput
@@ -175,6 +175,34 @@ def test_events_tool_offered_only_with_a_calendar() -> None:
     assert "list_events" not in without
     assert check_call(raw, without) is None  # not offered: the call is dropped
     assert check_call(raw, available_tools(calendar=True)) == ToolCall("list_events", {"days": 2})
+
+
+def test_emails_tool_offered_only_with_the_mailbox() -> None:
+    raw = {"name": "list_emails", "args": {"days": 3}}
+    assert check_call(raw, available_tools(calendar=True)) is None
+    assert check_call(raw, available_tools(calendar=True, emails=True)) == ToolCall(
+        "list_emails", {"days": 3}
+    )
+
+
+def test_agent_lists_indexed_emails_newest_first(
+    memory_db: sqlite3.Connection, repo: IndexRepository, tmp_path: Path
+) -> None:
+    # Bug: asked for the emails to handle, the agent said it had no access to the mailbox.
+    tools = ReadTools(
+        SearchService(repo),
+        ProjectService(ProjectRepository(memory_db)),
+        _workload(memory_db, None).assess,
+        lambda text: "FICTIVE-SECRET" not in text,
+        emails=lambda days: recent_emails(repo.known_paths(MAIL_KIND), TODAY, days),
+    )
+    assert "no email indexed" in tools.run(ToolCall("list_emails", {}))
+
+    inbox = [_mail(1, "Review on Thursday."), _mail(3, "Agenda."), _mail(40, "Old news.")]
+    _index(repo, tmp_path, connector(FakeNamespace(inbox=inbox))).refresh()
+    listed = tools.run(ToolCall("list_emails", {"days": 7})).splitlines()
+    assert [line.split(" — ")[1].split(" #")[0] for line in listed] == ["Orion 1", "Orion 3"]
+    assert "Orion 40" in tools.run(ToolCall("list_emails", {"days": 90}))
 
 
 def test_t_pseudo_02_email_people_never_reach_the_model(
