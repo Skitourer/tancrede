@@ -176,9 +176,3 @@ def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = 
 
 if __name__ == "__main__":
     sys.exit(main())
-
-
-def desktop_main(argv: Sequence[str] | None = None) -> int:
-    """Entry point of the standalone builds: without arguments, open the desktop app."""
-    args = list(sys.argv[1:] if argv is None else argv)
-    return main(args or ["ui"])

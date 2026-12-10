@@ -5,7 +5,7 @@ Windows and Linux. You talk to it in one chat window; it answers from your own d
 with checked sources, keeps an eye on your workload, and proposes changes you confirm.
 
 > **Status: preview (0.1.0.dev2).** Usable day to day for testing; the companion features
-> (W3d) and the standalone builds (W4) are still to come. Interface in French and English.
+> (W3d) are in; the release work (W4) is under way. Interface in French and English.
 
 ![Tancrède chat window: a structured answer and a proposal card with Confirm and Reject](https://raw.githubusercontent.com/Skitourer/tancrede/main/docs/images/chat-light.png)
 
