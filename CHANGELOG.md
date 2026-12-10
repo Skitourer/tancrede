@@ -1,0 +1,49 @@
+# Changelog
+
+## [0.1.0](https://github.com/Skitourer/tancrede/compare/v0.1.0-dev.2...v0.1.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **w4:** drop the standalone executables ([#55](https://github.com/Skitourer/tancrede/issues/55))
+
+### Features
+
+* English interface ([#34](https://github.com/Skitourer/tancrede/issues/34)) ([2cc731b](https://github.com/Skitourer/tancrede/commit/2cc731b2f35022cbf03edea152237adbab1a1b7a))
+* offer connectors installed after configuration ([#48](https://github.com/Skitourer/tancrede/issues/48)) ([a53a4ce](https://github.com/Skitourer/tancrede/commit/a53a4ceeede39928c563378b5674c473f86c8b2f))
+* **outlook:** send, delete, invite and respond under strong confirmation ([#50](https://github.com/Skitourer/tancrede/issues/50)) ([0c65d2e](https://github.com/Skitourer/tancrede/commit/0c65d2ed66c809d4c2d4076f5359faf45d414689))
+* reversible Outlook actions confirmed on cards ([#49](https://github.com/Skitourer/tancrede/issues/49)) ([f298931](https://github.com/Skitourer/tancrede/commit/f2989311c33f64633d60e90f0309ad676870ea2c))
+* **W3d:** memory of the person and conversation summaries ([#43](https://github.com/Skitourer/tancrede/issues/43)) ([8f70ae3](https://github.com/Skitourer/tancrede/commit/8f70ae38b1beed87bf21bb16bbe6fd64c6b47cc7))
+* **W3d:** morning plan, evening review, weekly review and stuck tasks ([#40](https://github.com/Skitourer/tancrede/issues/40)) ([b2e3433](https://github.com/Skitourer/tancrede/commit/b2e34338d8dda01244b7a7f6221d41cfc98558df))
+* **W3d:** optional energy check-in for the morning plan ([#42](https://github.com/Skitourer/tancrede/issues/42)) ([d54f2d3](https://github.com/Skitourer/tancrede/commit/d54f2d3599e8a021b9739f56776ba819ac307301))
+* **W3d:** personality settings screen with preview and humour settings ([#45](https://github.com/Skitourer/tancrede/issues/45)) ([10b804c](https://github.com/Skitourer/tancrede/commit/10b804c12b831d8e80efd6e8a09aa95b3124ec46))
+* **W3d:** sorted brain dump and task breakdown ([#41](https://github.com/Skitourer/tancrede/issues/41)) ([378a622](https://github.com/Skitourer/tancrede/commit/378a6226fd8f03623f323c177132f1efaa2983b0))
+* **W3d:** streaming replies ([#44](https://github.com/Skitourer/tancrede/issues/44)) ([b9a0f7c](https://github.com/Skitourer/tancrede/commit/b9a0f7ccd16824fbf32576ff3ceb43230183aa35))
+* **W3d:** style learning with consent ([#46](https://github.com/Skitourer/tancrede/issues/46)) ([1cd8a5e](https://github.com/Skitourer/tancrede/commit/1cd8a5ea683a5a6659a33f0287b9fc548158b6ee))
+* **W3:** read emails and calendar from the local classic Outlook, with pseudonyms ([#36](https://github.com/Skitourer/tancrede/issues/36)) ([0a462c8](https://github.com/Skitourer/tancrede/commit/0a462c80dfeed25490eddce9845bcf617ba9bd45))
+* **w4:** coloured and wrapped terminal output ([#59](https://github.com/Skitourer/tancrede/issues/59)) ([437fd2f](https://github.com/Skitourer/tancrede/commit/437fd2f941d92a711ba4a241423e4cb5fad75530))
+* **w4:** standalone Windows and Linux builds with pyside6-deploy ([#51](https://github.com/Skitourer/tancrede/issues/51)) ([70986f4](https://github.com/Skitourer/tancrede/commit/70986f42944f34477746192315e70c70252341af))
+* **w4:** Start menu shortcut or desktop entry (tancrede shortcut) ([#56](https://github.com/Skitourer/tancrede/issues/56)) ([e909f8d](https://github.com/Skitourer/tancrede/commit/e909f8da9f93a20719b84e2ceb9a6d21105a28ca))
+* **w4:** tancrede help, version and credits ([#58](https://github.com/Skitourer/tancrede/issues/58)) ([53a4d1d](https://github.com/Skitourer/tancrede/commit/53a4d1de5f275d4765c9be3889599f4454e88bf7))
+* **w4:** tancrede uninstall deletes the data and the shortcut ([#57](https://github.com/Skitourer/tancrede/issues/57)) ([69f932b](https://github.com/Skitourer/tancrede/commit/69f932b7d23d077cc1065a54d66637e674501872))
+
+
+### Bug fixes
+
+* **w4:** date the earlier messages sent to the model ([#66](https://github.com/Skitourer/tancrede/issues/66)) ([07bd081](https://github.com/Skitourer/tancrede/commit/07bd081a283e2cfa9ff5074d6062d1ab1f0cef37))
+* **w4:** Inter as the house font, for a plain zero ([#65](https://github.com/Skitourer/tancrede/issues/65)) ([94ed376](https://github.com/Skitourer/tancrede/commit/94ed37648116aa09c5434cd660880e10490f3b94))
+* **w4:** keep background task signals alive until delivered ([#60](https://github.com/Skitourer/tancrede/issues/60)) ([7a881c6](https://github.com/Skitourer/tancrede/commit/7a881c678389d1da333136e623b3be3959039796))
+* **w4:** let the agent list the indexed emails ([#63](https://github.com/Skitourer/tancrede/issues/63)) ([446c644](https://github.com/Skitourer/tancrede/commit/446c6441316717d2f8989f86b3d6f7144a7e74a2))
+* **w4:** name files without their folders in what the model sees ([#54](https://github.com/Skitourer/tancrede/issues/54)) ([97587d0](https://github.com/Skitourer/tancrede/commit/97587d03ad3fed6c1a74eae78c803bf78b25bdbe))
+* **w4:** show card answers on their own row ([#61](https://github.com/Skitourer/tancrede/issues/61)) ([a1af325](https://github.com/Skitourer/tancrede/commit/a1af325b2aaacced9f9f1c1da5988a9bce96abe4))
+* **w4:** start tancrede-ui without a console ([#62](https://github.com/Skitourer/tancrede/issues/62)) ([823d881](https://github.com/Skitourer/tancrede/commit/823d8815dead293db0b8ebc55139540dc4440d1e))
+
+
+### Documentation
+
+* **w4:** bilingual MkDocs Material site published on GitHub Pages ([#64](https://github.com/Skitourer/tancrede/issues/64)) ([64b3e21](https://github.com/Skitourer/tancrede/commit/64b3e21d7d5d828f76506b32dbb90f5b222e0052))
+
+
+### Build
+
+* **w4:** drop the standalone executables ([#55](https://github.com/Skitourer/tancrede/issues/55)) ([f7824a7](https://github.com/Skitourer/tancrede/commit/f7824a768235c823e6b97263dddda5a7a2e1653a))
