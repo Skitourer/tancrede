@@ -15,9 +15,9 @@ import importlib
 import logging
 import sys
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -77,6 +77,22 @@ def mail_reference(message: MailMessage) -> str:
     digest = mail_digest(message.entry_id)
     subject = message.subject or "-"
     return f"{MAIL_PREFIX} {message.received:%Y-%m-%d %H:%M} {message.sender} — {subject} #{digest}"
+
+
+def mail_received(reference: str) -> datetime | None:
+    """Reception time written in a source name by `mail_reference`; None if not one."""
+    stamp = reference.removeprefix(f"{MAIL_PREFIX} ")[:16]
+    try:
+        return datetime.strptime(stamp, "%Y-%m-%d %H:%M")
+    except ValueError:
+        return None
+
+
+def recent_emails(references: Iterable[str], today: date, days: int) -> list[str]:
+    """Source names of the emails received in the last `days` days, newest first."""
+    since = datetime.combine(today - timedelta(days=days - 1), datetime.min.time())
+    dated = [(received, ref) for ref in references if (received := mail_received(ref))]
+    return [ref for received, ref in sorted(dated, reverse=True) if received >= since]
 
 
 def mail_document(message: MailMessage) -> ExtractedDocument:

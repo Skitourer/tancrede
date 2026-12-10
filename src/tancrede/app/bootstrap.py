@@ -11,7 +11,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from tancrede import i18n
-from tancrede.adapters.outlook import OutlookConnector, outlook_connector, outlook_installed
+from tancrede.adapters.outlook import (
+    MAIL_KIND,
+    OutlookConnector,
+    outlook_connector,
+    outlook_installed,
+)
 from tancrede.adapters.outlook_actions import outlook_writer
 from tancrede.adapters.outlook_strong import outlook_strong_writer
 from tancrede.adapters.sources import LocalFolderRepository
@@ -284,6 +289,7 @@ def _wire(
         personality=PersonalityRepository(database),
         memory=MemoryRepository(database),
         style=StyleConsentRepository(database),
+        emails=(lambda: index_repository.known_paths(MAIL_KIND)) if outlook is not None else None,
     )
 
     if resolution.change is not None:  # recorded once startup succeeded (T-MODE-06)
