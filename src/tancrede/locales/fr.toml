@@ -173,6 +173,7 @@ nav_notes = "Notes"
 nav_projects = "Projets"
 nav_proposals = "Propositions"
 error_title = "Tancrède"
+startup_failed = "Tancrède n'a pas pu démarrer ({error}). Pour voir le détail, lancez « tancrede ui » dans un terminal."
 
 [ui.conversation]
 send = "Envoyer"
