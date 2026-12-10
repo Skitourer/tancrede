@@ -323,7 +323,6 @@ class ChatView(QWidget):
         self._theme = Theme()
         self._rows: list[tuple[QWidget, QSpacerItem, int]] = []
         self._token: CancelToken | None = None
-        self._signals: object = None
         self._pending: Bubble | None = None
         self.items: list[QWidget] = []
 
@@ -547,7 +546,7 @@ class ChatView(QWidget):
         self._pending = self.add_bubble("assistant", "")
         self._pending.start_typing()
         self._set_busy(True)
-        self._signals = run_in_background(
+        run_in_background(
             lambda report: self._agent.run(plan, lambda: token.cancelled, report),
             lambda result: self._done(token, plan, result),
             self._failed,
