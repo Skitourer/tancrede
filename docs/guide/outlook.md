@@ -1,0 +1,37 @@
+# Outlook (Windows)
+
+On Windows, Tancrède can read the emails and the calendar of **classic Outlook** (tested
+target: Outlook 2024 LTSC). It asks the Outlook installed on your computer, as a macro would:
+nothing is installed on a server and Tancrède contacts no server. The new Outlook is not
+supported.
+
+```toml
+[outlook]
+enabled = true
+mail_folders = ["inbox", "sent"]   # or a path such as "Projects/Orion"
+```
+
+- `tancrede index` adds the emails of the last 90 days (`mail_days`, at most
+  `mail_max_items`) to the search, through the same classification filter as documents.
+- The daily brief starts with today's events; the assistant can list the coming ones.
+- Read only by default. With `actions = ["read_state", "move", "draft", "appointment"]`
+  (any subset), Tancrède may propose to mark an email read or unread, move it (never to
+  Deleted Items), save a draft (never sent) or add a personal appointment without
+  attendees; each one is a card you confirm.
+- Sending, deleting (to Deleted Items only), inviting and answering invitations need
+  `"send"`, `"delete"`, `"invite"`, `"respond"` in `actions`. The card only prepares: a
+  dialog then shows exactly what Outlook would send (recipients, with external and
+  never-seen addresses marked, full text, attachments), and its button only works after a
+  few seconds. List your own domains in `internal_domains` so other addresses stand out.
+- Items marked Private or Confidential are skipped (events show their times only); set
+  `skip_private = false` to include them.
+- Email addresses, and the names of senders and recipients, are replaced by tokens such as
+  `[person-7]` before anything goes to a model, and put back in the answer on your
+  computer.
+- Without classic Outlook (none, or the new Outlook only), Tancrède says so once at start
+  and runs as if the connector were off.
+- If Outlook asks whether to allow access, your antivirus status is probably out of date:
+  Outlook only allows programmatic access silently when Windows reports an up-to-date
+  antivirus.
+
+All keys are in [`config.example.toml`](../config.example.toml).

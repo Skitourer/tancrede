@@ -27,3 +27,6 @@ Thumbs.db
 # Dev profile data and config
 .dev-data/
 dev.toml
+
+# MkDocs build output
+site/
