@@ -5,6 +5,8 @@ uninstall | help | version | credits`,
 from __future__ import annotations
 
 import argparse
+import io
+import logging
 import os
 import sys
 from collections.abc import Mapping, Sequence
@@ -26,6 +28,7 @@ from tancrede.i18n import t, translate_argparse
 from tancrede.policy.mode_switch import ModePrompt
 
 REPLY_PREVIEW_CHARS = 60
+log = logging.getLogger(__name__)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -245,6 +248,25 @@ if __name__ == "__main__":
     sys.exit(main())
 
 
+class _DiscardedOutput(io.TextIOBase):
+    """Stands for the missing console of the GUI launcher; what is written is dropped."""
+
+    def write(self, text: str) -> int:
+        return len(text)
+
+
 def ui_main() -> int:
     """`tancrede-ui`: the desktop app, started without console window (Start menu, .desktop)."""
-    return main(["ui"])
+    # The Windows GUI launcher (pythonw) has no console: sys.stdout and sys.stderr are None
+    # and the first write or terminal check would crash before any window opens.
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            setattr(sys, name, _DiscardedOutput())
+    try:
+        return main(["ui"])
+    except Exception as exc:  # nobody sees a traceback here: say it in a dialog
+        log.exception("ui.startup_failed")
+        from tancrede.ui.app import show_startup_failure
+
+        show_startup_failure(exc)
+        return 1
