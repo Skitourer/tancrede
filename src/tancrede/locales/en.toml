@@ -136,17 +136,15 @@ mail_unavailable = "Outlook does not answer: emails not updated (those already i
 
 [search]
 none = "No results."
-hit = "{path} ({locator}, version {version})"
+details = "{locator} · version {version}"
 
 [ask]
 no_evidence = "No source found: no answer (nothing is made up)."
 degraded = "Degraded mode: no model available. Here are the sources found."
 unsupported = "Warning: partial answer, no verifiable citation."
 removed = "Made-up citations removed: {ids}"
-contradiction = "Contradiction ({subject}):"
-claim = "  - {date} [{id}]"
-sources = "Sources:"
-source = "[{id}] {path} ({locator}, version {version})"
+contradiction = "Contradiction — {subject}"
+sources = "Sources"
 
 [mode]
 first_launch_open = "Open mode: no confidentiality guarantee. Your questions, excerpts of your documents, your notes and your tasks may leave this machine towards:\n{destinations}"

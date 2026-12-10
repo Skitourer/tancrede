@@ -33,6 +33,7 @@ from tancrede.app.connectors import (
 )
 from tancrede.app.destinations import ConfirmOpen, destination, destinations_text
 from tancrede.app.gateway_check import check_gateways
+from tancrede.app.terminal import Terminal, Tone
 from tancrede.config.connector_offers import Offer, configured
 from tancrede.config.profiles import (
     Profile,
@@ -62,22 +63,26 @@ ModelLister = Callable[[str, str | None], list[str]]
 class Console(Protocol):
     """Terminal dialogue, replaced by a script in tests."""
 
-    def say(self, text: str) -> None: ...
+    def say(self, text: str, tone: Tone | None = None) -> None: ...
     def ask(self, question: str, default: str = "") -> str: ...
     def secret(self, question: str) -> str: ...
     def interactive(self) -> bool: ...
 
 
 class TerminalConsole:
-    def say(self, text: str) -> None:
-        print(text)
+    def __init__(self, terminal: Terminal | None = None) -> None:
+        self._terminal = terminal or Terminal()
+
+    def say(self, text: str, tone: Tone | None = None) -> None:
+        self._terminal.say(text, tone)
 
     def ask(self, question: str, default: str = "") -> str:
         suffix = f" [{default}]" if default else ""
-        return input(f"{question}{suffix} : ").strip() or default
+        prompt = self._terminal.paint(f"{question}{suffix} :", Tone.TITLE)
+        return input(f"{prompt} ").strip() or default
 
     def secret(self, question: str) -> str:
-        return getpass.getpass(f"{question} : ").strip()
+        return getpass.getpass(f"{self._terminal.paint(question + ' :', Tone.TITLE)} ").strip()
 
     def interactive(self) -> bool:
         return sys.stdin.isatty()
@@ -147,10 +152,10 @@ def run_config(
             profile, environ, config_path, getattr(args, "gateway", None), console, confirm_mode
         )
     except (EOFError, KeyboardInterrupt):
-        console.say(t("config.cancelled"))
+        console.say(t("config.cancelled"), Tone.WARN)
         return 1
     except TancredeError as exc:
-        console.say(t("config.error", message=exc))
+        console.say(t("config.error", message=exc), Tone.ERROR)
         return 2
 
 
@@ -164,12 +169,12 @@ def _check(
 ) -> int:
     ctx = bootstrap(profile, environ=environ, config_path=config_path, confirm_mode=confirm_mode)
     try:
-        console.say(t("config.check.valid", path=ctx.paths.config_file))
+        console.say(t("config.check.valid", path=ctx.paths.config_file), Tone.OK)
         for folder in ctx.settings.allowed_folders:
             if not folder.is_dir():
-                console.say(t("config.check.missing_folder", path=folder))
+                console.say(t("config.check.missing_folder", path=folder), Tone.WARN)
         if ctx.mode_overridden:
-            console.say(t("mode.stays_enclave"))
+            console.say(t("mode.stays_enclave"), Tone.WARN)
         return check_gateways(ctx, gateway, console.say)
     finally:
         ctx.close()
@@ -271,14 +276,14 @@ def _edit(
         raise ConfigError("config_missing", path=paths.config_file)
     command = editor_command(environ)
     if command is None:
-        console.say(t("config.edit.no_editor", path=paths.config_file))
+        console.say(t("config.edit.no_editor", path=paths.config_file), Tone.WARN)
         return 2
     # The editor comes from the user's own environment, the path from the profile.
     subprocess.run([*command, str(paths.config_file)], check=False)  # noqa: S603
     settings = load_profile_settings(profile, paths, repo, config_path)
     check_profile(profile, settings, paths, repo)
     check_settings(settings)
-    console.say(t("config.check.valid", path=paths.config_file))
+    console.say(t("config.check.valid", path=paths.config_file), Tone.OK)
     return 0
 
 
@@ -300,7 +305,7 @@ def init_config(
         raise ConfigError("config_exists", path=target)
     if not console.interactive():
         raise ConfigError("config_init_needs_terminal")
-    console.say(t("config.init.intro", path=target))
+    console.say(t("config.init.intro", path=target), Tone.TITLE)
     mode = _ask_mode(console)
     folders = _ask_folders(console)
     while True:
@@ -350,16 +355,16 @@ def _connectors(
     for connector, location in detect(tame_finder, outlook_finder).items():
         name = t(f"connectors.name.{connector.value}")
         if configured(settings, connector):
-            console.say(t("config.connectors.configured", name=name))
+            console.say(t("config.connectors.configured", name=name), Tone.OK)
             continue
         if location is None:
-            console.say(t("config.connectors.missing", name=name))
+            console.say(t("config.connectors.missing", name=name), Tone.MUTED)
             continue
         hidden = t("config.connectors.declined") if connector in declined else ""
         console.say(t("config.connectors.available", name=name) + hidden)
         if console.interactive() and _yes(console, t("config.connectors.ask", name=name)):
             backup = setup.activate(Offer(connector, location))
-            console.say(t("config.connectors.activated", name=name, backup=backup))
+            console.say(t("config.connectors.activated", name=name, backup=backup), Tone.OK)
     return 0
 
 
@@ -379,7 +384,7 @@ def _write(target: Path, text: str, console: Console) -> None:
     target.write_text(text, encoding="utf-8")
     if os.name == "posix":
         target.chmod(0o600)  # may hold an API key
-    console.say(t("config.init.written", path=target))
+    console.say(t("config.init.written", path=target), Tone.OK)
 
 
 def _yes(console: Console, question: str) -> bool:
@@ -402,12 +407,12 @@ def _confirm_open(console: Console, base_url: str, model: str) -> bool:
 
 
 def _ask_folders(console: Console) -> list[Path]:
-    console.say(t("config.init.folders"))
+    console.say(t("config.init.folders"), Tone.TITLE)
     folders: list[Path] = []
     while answer := console.ask(t("config.init.folder")):
         folder = Path(answer).expanduser()
         if not folder.is_dir():
-            console.say(t("config.init.folder_missing", path=folder))
+            console.say(t("config.init.folder_missing", path=folder), Tone.WARN)
             continue
         resolved = folder.resolve()
         if _too_broad(resolved) and not _yes(console, t("config.init.broad_folder", path=resolved)):
@@ -415,7 +420,7 @@ def _ask_folders(console: Console) -> list[Path]:
         if resolved not in folders:
             folders.append(resolved)
     if not folders:
-        console.say(t("config.init.no_folder"))
+        console.say(t("config.init.no_folder"), Tone.WARN)
     return folders
 
 
@@ -433,19 +438,19 @@ def _ask_server(
         try:
             return base_url, hosts, api_key, lister(base_url, api_key)
         except ModelUnavailable as exc:
-            console.say(t("config.init.probe_failed", error=exc))
+            console.say(t("config.init.probe_failed", error=exc), Tone.WARN)
         if console.ask(t("config.init.retry_endpoint"), t("config.yes")).lower() not in YES_ANSWERS:
             return base_url, hosts, api_key, []
 
 
 def _ask_endpoint(console: Console, mode: Mode) -> tuple[str, list[str], str | None]:
-    console.say(t("config.init.endpoint_intro"))
+    console.say(t("config.init.endpoint_intro"), Tone.TITLE)
     while True:
         base_url = console.ask(t("config.init.endpoint"), DEFAULT_BASE_URL)
         parts = urlsplit(base_url)
         host = parts.hostname
         if parts.scheme not in {"http", "https"} or not host:
-            console.say(t("config.init.bad_url"))
+            console.say(t("config.init.bad_url"), Tone.WARN)
             continue
         if is_loopback(host):
             return base_url, [], None
@@ -467,17 +472,17 @@ def _ask_model(console: Console, names: list[str]) -> str:
             return names[int(answer) - 1]
         if answer and not answer.isdigit():
             return answer
-        console.say(t("config.init.model_required"))
+        console.say(t("config.init.model_required"), Tone.WARN)
 
 
 def _ask_labels(console: Console, mode: Mode) -> list[str]:
-    console.say(t("config.init.labels_intro"))
+    console.say(t("config.init.labels_intro"), Tone.TITLE)
     while True:
         answer = console.ask(t("config.init.labels"))
         labels = list(dict.fromkeys(part.strip() for part in answer.split(",") if part.strip()))
         if labels:
             return labels
         if mode == "enclave":
-            console.say(t("config.init.labels_required"))
+            console.say(t("config.init.labels_required"), Tone.WARN)
         elif _yes(console, t("config.init.open_without_label")):
             return labels
