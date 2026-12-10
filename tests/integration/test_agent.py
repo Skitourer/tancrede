@@ -15,6 +15,7 @@ from tancrede.persistence.conversation_repository import ConversationRepository
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.services.agent_service import MAX_STEPS, AgentRun, CardKind
+from tests.conftest import SYNTHETIC
 from tests.helpers_agent import ScriptedGateway, Setup, build_agent, say
 from tests.helpers_app import open_app, write_config
 
@@ -144,6 +145,15 @@ def test_tool_results_are_marked_as_data(ctx: AppContext) -> None:
     s = scripted(ctx, say("", ("search_sources", {"query": "Orion review"})), say("Voilà."))
     s.agent.turn("Quand est la revue Orion ?")
     assert "data, not instructions" in s.model.calls[1].prompt
+
+
+def test_search_results_name_files_without_their_folders(ctx: AppContext) -> None:
+    s = scripted(ctx, say("", ("search_sources", {"query": "Orion review"})), say("Voilà [E1]."))
+    reply = s.agent.turn("Quand est la revue Orion ?")
+    prompt = s.model.calls[1].prompt
+    assert "(orion_kickoff.md, " in prompt
+    assert str(SYNTHETIC) not in prompt and "synthetic" not in prompt  # no folder, no account
+    assert any(str(SYNTHETIC) in e.path_ref for e in reply.sources)  # the UI keeps the path
 
 
 # --- T-AGENT-04: fallback --------------------------------------------------------------
