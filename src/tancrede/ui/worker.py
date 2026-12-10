@@ -28,6 +28,12 @@ class _Signals(QObject):
     partial = Signal(object)  # progress sent while the work runs (streamed text)
 
 
+# Signals of running tasks. A caller that replaces its reference (new turn, closed view)
+# would otherwise let Python delete them while the task still emits ("Signal source has
+# been deleted"). Released on the UI thread once the last signal has been delivered.
+_running: set[_Signals] = set()
+
+
 type Work = Callable[[Callable[[object], None]], object]
 
 
@@ -66,14 +72,17 @@ def run_in_background(
     signals.partial.connect(partial)
 
     def done(result: object) -> None:
+        _running.discard(signals)
         if not token.cancelled:
             on_done(result)
 
     def failed(error: Exception) -> None:
+        _running.discard(signals)
         if not token.cancelled:
             on_failed(error)
 
     signals.done.connect(done)
     signals.failed.connect(failed)
+    _running.add(signals)
     QThreadPool.globalInstance().start(_Task(work, signals))
-    return signals  # the caller keeps it alive until the task ends
+    return signals
