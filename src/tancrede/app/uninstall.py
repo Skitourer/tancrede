@@ -15,7 +15,7 @@ import zipfile
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from tancrede.adapters.desktop_shortcut import ShortcutError, remove_shortcut, shortcut_path
 from tancrede.app.config_commands import YES_ANSWERS, Console
@@ -127,7 +127,8 @@ def delete_owned(folder: DataFolder) -> list[Path]:
 
 def program_command(prefix: str) -> str:
     """The command that removes the program: uv for `uv tool install`, else pip."""
-    parts = [part.lower() for part in Path(prefix).parts]
+    # PureWindowsPath splits on both separators, so one rule reads both platforms.
+    parts = [part.lower() for part in PureWindowsPath(prefix).parts]
     if "tools" in parts and "uv" in parts:
         return "uv tool uninstall tancrede"
     return "pip uninstall tancrede"
