@@ -157,3 +157,23 @@ def test_card_later_and_decline(ctx: AppContext, tmp_path: Path, qtbot: QtBot) -
     decline.decline_button.click()
     assert read_declined(tmp_path / "connector_offers.json") == {Connector.OUTLOOK}
     ctx.close()
+
+
+def test_answered_card_shows_its_status_below_the_question(
+    ctx: AppContext, tmp_path: Path, qtbot: QtBot
+) -> None:
+    # Bug: the long status shared the button row and was drawn over the question.
+    path = _config(tmp_path / "real")
+    offers = ConnectorOffers(path, tmp_path / "real", (Offer(Connector.OUTLOOK),))
+    view = ChatView(build_agent(ctx, ScriptedGateway([])), ctx.projects, connectors=offers)
+    qtbot.addWidget(view)
+    view.resize(500, 600)
+    view.show()
+    [card] = view.connector_cards
+    card.activate_button.click()
+    qtbot.waitUntil(lambda: card.status.geometry().top() >= card.label.geometry().bottom())
+    assert not card.activate_button.isVisible()
+    assert card.height() >= card.label.height() + card.status.height()
+    assert "config.toml.bak" in card.status.text()
+    assert str(tmp_path) not in card.status.text()  # the file name, not a long path
+    ctx.close()
