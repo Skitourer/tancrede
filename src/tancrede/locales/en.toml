@@ -2,6 +2,8 @@
 language = "English"
 
 [cli]
+shortcut_help = "Add Tancrède to the Start menu (Windows) or the applications menu (Linux)."
+shortcut_remove_help = "Remove that shortcut."
 description = "Tancrède — desktop assistant for notes, projects and cognitive load."
 profile_help = "Run profile: dev (fictitious corpus) or real (your data). Default: dev in a copy of the source repository, real in an installation."
 config_help = "Configuration file (dev profile only)."
@@ -37,6 +39,8 @@ config_only_dev = "The --config option is only allowed with the dev profile."
 bad_profile = "Unknown profile: {value} (expected: dev or real)."
 
 [errors]
+shortcut_no_launcher = "launcher {launcher} not found. Install Tancrède with \"uv tool install tancrede\", then run the command again."
+shortcut_no_folder = "the environment variable {variable} is not set."
 personality_value = "impossible value for the {dimension} dimension: {value}."
 # Profiles (SPEC §11)
 dev_needs_checkout = "the dev profile only works from a copy of the source repository. For your data, use the real profile (--profile real)."
@@ -825,3 +829,10 @@ outlook = "Windows: read the emails and calendar of classic Outlook, read only (
 "not allowed with argument %s" = "not allowed with argument %s"
 "ignored explicit argument %r" = "ignored explicit argument %r"
 "can't open '%(filename)s': %(error)s" = "can't open '%(filename)s': %(error)s"
+
+[shortcut]
+created = "Shortcut created: {path}"
+removed = "Shortcut removed: {path}"
+none = "No shortcut to remove."
+failed = "Cannot make the shortcut: {message}"
+comment = "Assistant for notes, projects and cognitive load"

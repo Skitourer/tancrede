@@ -35,6 +35,9 @@ Repository = "https://github.com/Skitourer/tancrede"
 [project.scripts]
 tancrede = "tancrede.app.cli:main"
 
+[project.gui-scripts]
+tancrede-ui = "tancrede.app.cli:ui_main"
+
 [dependency-groups]
 dev = [
     "pip-audit>=2.10.1",

@@ -1,4 +1,4 @@
-# Tancrède — SPEC V1.48
+# Tancrède — SPEC V1.49
 
 Single development reference for the public repository; overrides any other document. Project name: Tancrède (display), `tancrede` (repo, PyPI package, import name). License: MIT. This repo must never contain organization-specific content (employer names, internal AI service names, internal marking labels, internal hosts).
 
@@ -131,7 +131,7 @@ tancrede/ pyproject.toml uv.lock .pre-commit-config.yaml .gitignore LICENSE READ
 - Services off the UI thread via `QThreadPool`, cancellation by token.
 - Errors: `TancredeError` → `ExcludedByClassification`, `StaleVersion`, `SourceUnavailable`, `ModelUnavailable`, `ModeViolation`.
 - Platforms: Windows and Linux, both tested in CI; macOS untested. No OS-specific code outside `config/profiles.py` and future optional plugins.
-- Packaging: PyPI package, installed per user without admin rights with `uv tool install tancrede` (or `pip install tancrede`); no standalone executable in the MVP (DECISIONS W4-04).
+- Packaging: PyPI package, installed per user without admin rights with `uv tool install tancrede` (or `pip install tancrede`); no standalone executable in the MVP (DECISIONS W4-04). `tancrede shortcut` adds a Start menu shortcut (Windows) or a desktop entry (Linux) starting the `tancrede-ui` GUI script.
 
 ## 8. Synthetic corpus `fixtures/synthetic/`
 Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`). Required cases:
