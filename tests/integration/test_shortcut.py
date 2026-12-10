@@ -144,3 +144,35 @@ def test_ui_main_opens_the_desktop_app(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli, "main", fake_main)
     assert cli.ui_main() == 0
     assert calls == [["ui"]]
+
+
+def test_ui_main_starts_without_console_streams(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Bug: the Windows GUI launcher (pythonw) has no console, so sys.stdout is None and the
+    # terminal set-up crashed before any window, leaving no trace.
+    import tancrede.ui.app as ui_app
+
+    opened: list[tuple[object, ...]] = []
+
+    def fake_run_ui(*args: object) -> int:
+        opened.append(args)
+        return 0
+
+    monkeypatch.setattr(sys, "stdout", None)
+    monkeypatch.setattr(sys, "stderr", None)
+    monkeypatch.setattr(ui_app, "run_ui", fake_run_ui)
+    assert cli.ui_main() == 0
+    assert len(opened) == 1
+
+
+def test_ui_main_shows_an_unexpected_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tancrede.ui.app as ui_app
+
+    shown: list[Exception] = []
+
+    def broken_main(argv: Sequence[str] | None = None) -> int:
+        raise RuntimeError("fictitious failure")
+
+    monkeypatch.setattr(cli, "main", broken_main)
+    monkeypatch.setattr(ui_app, "show_startup_failure", shown.append)
+    assert cli.ui_main() == 1
+    assert [type(error) for error in shown] == [RuntimeError]

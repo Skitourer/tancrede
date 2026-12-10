@@ -30,6 +30,14 @@ def confirm_in_dialog(prompt: ModePrompt, destinations: str) -> bool:
     return answer == QMessageBox.StandardButton.Yes
 
 
+def show_startup_failure(error: Exception) -> None:
+    """Last resort of `tancrede-ui`, which has no console: name the error and the way to see it."""
+    _application = QApplication.instance() or QApplication(sys.argv[:1])  # kept for the box
+    QMessageBox.critical(
+        None, t("ui.error_title"), t("ui.startup_failed", error=type(error).__name__)
+    )
+
+
 def run_ui(profile: Profile, config_path: Path | None = None) -> int:
     set_windows_app_id()
     app = QApplication.instance() or QApplication(sys.argv[:1])

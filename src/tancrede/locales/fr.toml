@@ -173,6 +173,7 @@ nav_notes = "Notes"
 nav_projects = "Projets"
 nav_proposals = "Propositions"
 error_title = "Tancrède"
+startup_failed = "Tancrède n'a pas pu démarrer ({error}). Pour voir le détail, lancez « tancrede ui » dans un terminal."
 
 [ui.conversation]
 send = "Envoyer"
@@ -752,7 +753,7 @@ offer_at = "{name} est installé sur cet ordinateur ({location}) mais pas encore
 activate = "Activer"
 later = "Plus tard"
 decline = "Ne plus proposer"
-activated = "Activé. Redémarrez Tancrède pour l'utiliser. Sauvegarde : {backup}"
+activated = "Activé. Redémarrez Tancrède pour l'utiliser. Copie de sauvegarde : {backup}, à côté de config.toml."
 postponed = "D'accord, je reposerai la question au prochain démarrage."
 declined = "Je ne le proposerai plus. « tancrede config connectors » pour l'activer plus tard."
 failed = "Rien n'a été modifié : {message}"

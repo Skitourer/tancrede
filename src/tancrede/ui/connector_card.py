@@ -40,14 +40,18 @@ class ConnectorCard(QFrame):
         for button in (self.later_button, self.decline_button):
             button.setObjectName("secondary")
         buttons = QHBoxLayout()
-        buttons.addWidget(self.status, 1)
+        buttons.addStretch(1)
         buttons.addWidget(self.decline_button)
         buttons.addWidget(self.later_button)
         buttons.addWidget(self.activate_button)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 12, 16, 12)
         layout.addWidget(self.label)
+        # Own row: a wrapped label beside the buttons did not make the card grow and was
+        # drawn over the question.
+        layout.addWidget(self.status)
         layout.addLayout(buttons)
+        self.status.hide()
         self.activate_button.clicked.connect(self.activate)
         self.later_button.clicked.connect(self.later)
         self.decline_button.clicked.connect(self.decline)
@@ -58,7 +62,7 @@ class ConnectorCard(QFrame):
         except (TancredeError, OSError) as exc:
             self._done(t("connectors.failed", message=exc))
             return
-        self._done(t("connectors.activated", backup=backup))
+        self._done(t("connectors.activated", backup=backup.name))
 
     def later(self) -> None:
         self._done(t("connectors.postponed"))
@@ -73,6 +77,8 @@ class ConnectorCard(QFrame):
 
     def _done(self, status: str) -> None:
         self.status.setText(status)
+        self.status.show()
         for button in (self.activate_button, self.later_button, self.decline_button):
             button.setEnabled(False)
+            button.hide()
         self.answered.emit()
