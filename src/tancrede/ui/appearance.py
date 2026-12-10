@@ -16,9 +16,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 log = logging.getLogger(__name__)
 
 FILE_NAME = "appearance.json"
-# Bundled with the app (SIL Open Font License, `assets/fonts/OFL.txt`): designed for
-# legibility, it is the house font of the "sage" identity (DECISIONS W3-09).
-HOUSE_FONT = "Atkinson Hyperlegible"
+# Bundled with the app (SIL Open Font License, `assets/fonts/OFL-Inter.txt`): designed for
+# screens, plain zero and aligned digits for times and counts (DECISIONS W4-12).
+HOUSE_FONT = "Inter"
+# House font until W4-12; its slashed zero read badly. Saved appearances move to Inter.
+FORMER_HOUSE_FONT = "Atkinson Hyperlegible"
 MONO_FONT = "Atkinson Hyperlegible Mono"  # terminal style, same family and licence
 # The open-mode warning stays red in every theme: it must stand out (SPEC §4).
 OPEN_MODE_RED = "#b3261e"
@@ -101,10 +103,13 @@ def load_appearance(directory: Path) -> Appearance:
     if not path.is_file():
         return Appearance()
     try:
-        return Appearance.model_validate(json.loads(path.read_text(encoding="utf-8")))
+        appearance = Appearance.model_validate(json.loads(path.read_text(encoding="utf-8")))
     except (ValueError, ValidationError):
         log.warning("appearance.invalid", extra={"code": FILE_NAME})
         return Appearance()
+    if appearance.font_family == FORMER_HOUSE_FONT:
+        return appearance.model_copy(update={"font_family": HOUSE_FONT})
+    return appearance
 
 
 def save_appearance(directory: Path, appearance: Appearance) -> None:
