@@ -1,0 +1,87 @@
+site_name: Tancrède
+site_description: Local-first desktop assistant for notes, projects, tasks and cognitive load.
+site_url: https://skitourer.github.io/tancrede/
+repo_url: https://github.com/Skitourer/tancrede
+repo_name: Skitourer/tancrede
+edit_uri: edit/main/docs/
+copyright: MIT licence · developed with the help of Claude
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: green
+      accent: deep orange
+      toggle:
+        icon: material/weather-night
+        name: Dark theme
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: green
+      accent: deep orange
+      toggle:
+        icon: material/weather-sunny
+        name: Light theme
+  features:
+    - navigation.sections
+    - navigation.footer
+    - content.code.copy
+    - search.highlight
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: fr
+          name: Français
+          build: true
+          nav_translations:
+            Home: Accueil
+            Guide: Guide
+            Install and configure: Installer et configurer
+            The chat: La conversation
+            Tasks in TAME: Tâches dans TAME
+            Outlook (Windows): Outlook (Windows)
+            Try without your data: Essayer sans vos données
+            Operations: Exploitation
+            Contributing: Contribuer
+            Technical reference: Référence technique
+            Specification: Spécification
+            Decisions: Décisions
+            Gap list: Écarts
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Home: index.md
+  - Guide:
+      - Install and configure: guide/install.md
+      - The chat: guide/chat.md
+      - Tasks in TAME: guide/tame.md
+      - Outlook (Windows): guide/outlook.md
+      - Try without your data: guide/try.md
+  - Operations: operations.md
+  - Contributing: contributing.md
+  - Technical reference:
+      - Specification: SPEC.md
+      - Decisions: DECISIONS.md
+      - Gap list: GAPS.md

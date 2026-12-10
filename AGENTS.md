@@ -243,9 +243,10 @@ approved. An approval covers the proposed action only.
 ## Project exceptions
 
 - Licence: MIT, chosen at creation (public repo).
-- Docs: English only (`docs/SPEC.md`, `docs/DECISIONS.md`) until W4, where MkDocs
-  Material, the French mirror and Pages publishing are set up. Decisions stay one line each
-  in `docs/DECISIONS.md` instead of ADR files.
+- Docs: MkDocs Material site published on GitHub Pages; user pages bilingual (`page.md`
+  + `page.fr.md`), while `docs/SPEC.md`, `docs/DECISIONS.md` and `docs/GAPS.md` stay in
+  English only. Decisions stay one line each in `docs/DECISIONS.md` instead of ADR files.
+  No generated API reference (application, not a library).
 - Releases: until W4, the maintainer publishes a GitHub release by hand
   (`publish.yml` sends it to PyPI); release-please and the generated CHANGELOG come in W4.
 - Desktop app, no server: §5 web rules and the "restart local servers" rule do not apply.
