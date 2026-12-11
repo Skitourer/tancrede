@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/Skitourer/tancrede/compare/v0.4.0...v0.5.0) (2026-12-11)
+
+
+### Features
+
+* **w4:** count meetings in the cognitive load ([#85](https://github.com/Skitourer/tancrede/issues/85)) ([e5fccf0](https://github.com/Skitourer/tancrede/commit/e5fccf0a89a5ae5e543cda0c231d89eeed0ca811))
+* **w4:** show the cognitive load in the status bar ([#87](https://github.com/Skitourer/tancrede/issues/87)) ([9d4d03e](https://github.com/Skitourer/tancrede/commit/9d4d03eea920dac1bf074b0afd065aa69f910dcc))
+
 ## [0.4.0](https://github.com/Skitourer/tancrede/compare/v0.3.0...v0.4.0) (2026-12-11)
 
 
