@@ -13,6 +13,7 @@ import logging
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -29,6 +30,9 @@ from tancrede.persistence.tame_link_repository import TameLinkRepository
 log = logging.getLogger(__name__)
 
 TIMEOUT_S = 15
+# CREATE_NO_WINDOW (Win32 process creation flags): `tk` is a console program, and from
+# tancrede-ui, which has no console, Windows opened a terminal window for every call.
+NO_WINDOW = 0x08000000
 CACHE_S = 2.0  # several reads in one turn share one export
 PROVENANCE = "tame"
 INBOX_KEY = ""  # tasks without a project
@@ -58,6 +62,7 @@ class TameCli:
                 env=self._env,
                 timeout=TIMEOUT_S,
                 check=False,
+                creationflags=NO_WINDOW if sys.platform == "win32" else 0,
             )
         except FileNotFoundError:
             raise TaskStoreError("tame_missing", command=self._command) from None

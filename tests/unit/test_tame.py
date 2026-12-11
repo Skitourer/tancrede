@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import subprocess
 from collections.abc import Sequence
 
 import pytest
 
-from tancrede.adapters.tame import TameTaskStore, parse_export, tame_project_name
+from tancrede.adapters import tame as tame_module
+from tancrede.adapters.tame import TameCli, TameTaskStore, parse_export, tame_project_name
 from tancrede.domain.errors import StaleVersion, TaskStoreError
 from tancrede.domain.projects import ProjectStatus, TaskStatus
 from tancrede.persistence.tame_link_repository import TameLinkRepository
@@ -142,3 +144,21 @@ def test_local_project_and_status(links: TameLinkRepository) -> None:
     assert paused is not None and paused.status is ProjectStatus.PAUSED
     with pytest.raises(StaleVersion):
         store.set_project_status(helios.id, helios.version, ProjectStatus.DONE)
+
+
+@pytest.mark.parametrize(("platform", "flags"), [("win32", 0x08000000), ("linux", 0)])
+def test_tk_runs_without_a_console_window(
+    platform: str, flags: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Bug: from tancrede-ui (no console), every chat request flashed a terminal window,
+    # one per `tk` call. 0x08000000 is CREATE_NO_WINDOW (Win32 process creation flags).
+    seen: dict[str, object] = {}
+
+    def fake_run(command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        seen.update(options)
+        return subprocess.CompletedProcess(command, 0, "[]", "")
+
+    monkeypatch.setattr(tame_module.sys, "platform", platform)
+    monkeypatch.setattr(tame_module.subprocess, "run", fake_run)
+    TameCli("tk")(["status:all", "export"])
+    assert seen["creationflags"] == flags
