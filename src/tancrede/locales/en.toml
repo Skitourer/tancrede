@@ -189,6 +189,7 @@ contradictions = "Contradictions"
 contradiction = "{subject}:"
 sources = "Sources"
 source = "{path} ({locator}, version {version})"
+email_source = "Email: {title}"
 
 [ui.notes]
 search = "Search the notes (no model)…"
