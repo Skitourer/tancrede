@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tomllib
+from datetime import time
 from pathlib import Path
 from typing import Any, Literal
 
@@ -63,6 +64,23 @@ class RitualsConfig(_Strict):
     energy: bool = False  # optional check-in in the morning plan (T-ENERGY-01)
 
 
+class WorkloadConfig(_Strict):
+    """Working day for the meeting load (SPEC §14); shares of the day, MVP values."""
+
+    day_start: time = time(9, 0)
+    day_end: time = time(17, 30)
+    busy: float = Field(default=0.50, gt=0, le=1)  # meetings on this share = high load
+    saturated: float = Field(default=0.75, gt=0, le=1)  # this share = saturated day
+
+    @model_validator(mode="after")
+    def _check_day(self) -> WorkloadConfig:
+        if self.day_end <= self.day_start:
+            raise ValueError("workload.day_end must be after workload.day_start")
+        if self.saturated < self.busy:
+            raise ValueError("workload.saturated must be at least workload.busy")
+        return self
+
+
 type OutlookAction = Literal[
     "read_state", "move", "draft", "appointment", "send", "delete", "invite", "respond"
 ]
@@ -99,6 +117,7 @@ class Settings(_Strict):
     tasks: TasksConfig = Field(default_factory=TasksConfig)
     outlook: OutlookConfig = Field(default_factory=OutlookConfig)
     rituals: RitualsConfig = Field(default_factory=RitualsConfig)
+    workload: WorkloadConfig = Field(default_factory=WorkloadConfig)
     language: Literal["auto", "fr", "en"] = "auto"  # "auto": the system language
 
     @model_validator(mode="after")

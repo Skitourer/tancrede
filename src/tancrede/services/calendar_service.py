@@ -35,14 +35,19 @@ class CalendarService:
 
     def between(self, start: datetime, end: datetime) -> list[CalendarEvent]:
         """Raises `SourceUnavailable` when the calendar cannot be read."""
+        return [e for e in self._read(start, end) if self._allowed(e)]
+
+    def busy(self, start: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
+        """Times of the events that take time (not all-day ones), labelled ones included:
+        their time counts, nothing else about them is kept."""
+        return [(e.start, e.end) for e in self._read(start, end) if not e.all_day]
+
+    def _read(self, start: datetime, end: datetime) -> list[CalendarEvent]:
         key = (start, end)
         cached = self._cache.get(key)
         if cached is not None and self._monotonic() - cached[0] < CACHE_SECONDS:
             return cached[1]
-        events = sorted(
-            (e for e in self._source.events(start, end) if self._allowed(e)),
-            key=lambda e: (e.start, e.end),
-        )
+        events = sorted(self._source.events(start, end), key=lambda e: (e.start, e.end))
         now = self._monotonic()
         self._cache = {k: v for k, v in self._cache.items() if now - v[0] < CACHE_SECONDS}
         self._cache[key] = (now, events)

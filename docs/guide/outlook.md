@@ -16,6 +16,9 @@ mail_folders = ["inbox", "sent"]   # or a path such as "Projects/Orion"
   5 minutes, through the same classification filter as documents. `tancrede index` reads
   them too.
 - The daily brief starts with today's events; the assistant can list the coming ones.
+- Meetings count in your load: the brief shows today's meeting time and free slots
+  between 09:00 and 17:30 (`[workload]` in `config.toml`). A day with meetings on 75 % of
+  it and a task due that day is an overload; the brief gives the reasons.
 - Read only by default. With `actions = ["read_state", "move", "draft", "appointment"]`
   (any subset), Tancrède may propose to mark an email read or unread, move it (never to
   Deleted Items), save a draft (never sent) or add a personal appointment without

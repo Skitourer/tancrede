@@ -14,6 +14,7 @@ from enum import StrEnum
 from typing import Any
 
 from tancrede.domain.calendar import CalendarEvent
+from tancrede.domain.day_load import DayLoad, duration
 from tancrede.domain.errors import SourceUnavailable, TaskStoreError
 from tancrede.domain.evidence import Evidence
 from tancrede.domain.projects import ProjectStatus, TaskStatus
@@ -353,7 +354,7 @@ class ReadTools:
         head = (
             f"today {workload.today.isoformat()}; open {workload.open_tasks}; overdue"
             f" {workload.overdue}; due today {workload.due_today}; due within 7 days"
-            f" {workload.due_soon}; overloaded {'yes' if workload.overloaded else 'no'};"
+            f" {workload.due_soon}; load {workload.load.level.name.lower()};"
             f" pending proposals {workload.pending_proposals}"
         )
         lines = [
@@ -364,6 +365,7 @@ class ReadTools:
         if workload.calendar_unavailable:
             head += "; calendar unavailable"
         lines += [event_line(e) for e in workload.events]
+        head += "".join(f"\n{day_line(d)}" for d in workload.days)
         return head + "\n" + self._keep(lines)
 
     def _list_events(self, days: object) -> str:
@@ -395,3 +397,12 @@ def event_line(event: CalendarEvent) -> str:
 
 
 PROJECT_STATUSES = frozenset(s.value for s in ProjectStatus)
+
+
+def day_line(load: DayLoad) -> str:
+    """Meeting time of one working day for the model: times only, never subjects."""
+    slots = ", ".join(f"{b:%H:%M}-{e:%H:%M}" for b, e in load.free_slots) or "none"
+    return (
+        f"{load.day.isoformat()} {load.day:%a}: meetings {duration(load.busy_minutes)}"
+        f" ({load.share:.0%} of the working day), free {duration(load.free_minutes)}: {slots}"
+    )

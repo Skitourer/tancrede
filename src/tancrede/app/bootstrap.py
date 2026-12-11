@@ -38,6 +38,7 @@ from tancrede.config.profiles import (
     resolve_paths,
 )
 from tancrede.config.settings import Settings, load_settings
+from tancrede.domain.day_load import WorkHours
 from tancrede.domain.errors import ConfigError
 from tancrede.domain.rituals import RitualKind
 from tancrede.i18n import t
@@ -275,7 +276,15 @@ def _wire(
     proposals = ProposalService(database, proposal_repository, project_repository, mail)
     projects = ProjectService(project_repository)
     calendar = CalendarService(outlook, classifier) if outlook is not None else None
-    workload = WorkloadService(project_repository, proposal_repository, calendar=calendar)
+    hours = WorkHours(
+        settings.workload.day_start,
+        settings.workload.day_end,
+        settings.workload.busy,
+        settings.workload.saturated,
+    )
+    workload = WorkloadService(
+        project_repository, proposal_repository, calendar=calendar, hours=hours
+    )
     conversation = ConversationService(search, router)
     enabled = frozenset(
         kind for kind in RitualKind if getattr(settings.rituals, kind.value)

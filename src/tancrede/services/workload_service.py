@@ -6,8 +6,9 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime, time, timedelta
 
+from tancrede.domain.day_load import WorkHours, day_load, work_days
 from tancrede.domain.errors import SourceUnavailable
 from tancrede.domain.projects import ProjectStatus
 from tancrede.domain.proposals import ProposalState
@@ -26,11 +27,15 @@ class WorkloadService:
         proposals: ProposalRepository,
         today: Callable[[], date] = date.today,
         calendar: CalendarService | None = None,
+        hours: WorkHours | None = None,
+        now: Callable[[], datetime] = datetime.now,
     ) -> None:
         self._projects = projects
         self._proposals = proposals
         self._today = today
         self.calendar = calendar
+        self._hours = hours or WorkHours()
+        self._now = now
 
     def today(self) -> date:
         return self._today()
@@ -47,12 +52,21 @@ class WorkloadService:
     def assess(self, items: list[TaskItem] | None = None) -> Workload:
         items = self.items() if items is None else items
         pending = len(self._proposals.list(ProposalState.PENDING))
-        workload = assess(items, self._today(), pending)
+        workload = replace(assess(items, self._today(), pending), hours=self._hours)
         if self.calendar is None:
             return workload
+        days = work_days(workload.today)
         try:
             events = self.calendar.day(workload.today)
+            busy = self.calendar.busy(
+                datetime.combine(days[0], time()),
+                datetime.combine(days[-1], time()) + timedelta(days=1),
+            )
         except SourceUnavailable as exc:  # shown in the brief; tasks still work
             log.info("calendar.unavailable", extra={"code": exc.code})
             return replace(workload, calendar_unavailable=True)
-        return replace(workload, events=tuple(events))
+        loads = tuple(
+            day_load(day, busy, self._hours, self._now() if day == workload.today else None)
+            for day in days
+        )
+        return replace(workload, events=tuple(events), days=loads)
