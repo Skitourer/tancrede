@@ -623,6 +623,14 @@ restored = "Continuing our last conversation (/new to start from scratch):"
 stale = "The target changed in the meantime: nothing was written. New proposal below."
 
 [ui.brief]
+day_off = "Day off work (leave, travel or personal): no meeting counted."
+focus = "Focus: {focus} ({slots})."
+away = "Leave or travel: {time}."
+personal = "Personal: {time}."
+kind_focus = " — focus"
+kind_away = " — leave or travel"
+kind_personal = " — personal"
+kind_free = " — free"
 title = "Daily overview — {day}"
 empty = "No open task. Tell me for example “Add a task …” or “Brain dump: …”."
 counts = "{open} open task(s): {overdue} overdue, {today} for today, {soon} within 7 days."
@@ -645,6 +653,7 @@ private_event = "(private)"
 calendar_unavailable = "Outlook calendar unavailable right now: is Outlook open?"
 
 [ui.ritual]
+focus_slot = "Focus block {slot}: a good time for “{title}”."
 ask_energy = "How is your energy this morning? Answer /energy low, normal or high: I will adapt the list."
 energy_low = "Low energy: one thing at a time, the rest can wait."
 energy_normal = "Normal energy."
@@ -953,7 +962,7 @@ calm = "Nothing special: nothing overdue, few deadlines ahead."
 click = "Click to see the morning plan."
 
 [ui.privacy]
-text = "How Tancrède protects your data\n\nEverything stays on this machine:\n  • the index of your documents, your notes, projects and conversations, and the pseudonym table are in your profile folder; logs never contain content.\n  • Tancrède sends no telemetry and no update check; only the configured models are called.\n\nEnclave mode (default):\n  • models are reached only on this machine or on the servers listed in enclave.allowed_hosts; any other call is refused.\n  • the classification filter is mandatory: without an excluded label configured, Tancrède refuses to start.\n\nOpen mode:\n  • any model is allowed, online services included: your data may leave the machine, with no confidentiality guarantee.\n  • it is turned on in config.toml and confirmed at startup; the red pill keeps reminding you.\n  • the classification filter still applies when labels are configured.\n\nWhat is sent to the model:\n  • your message, the recent conversation and the facts you asked it to remember;\n  • your tasks, your projects and the summary of your load;\n  • excerpts of documents, notes, emails and appointments the assistant looks at to answer you, after the classification filter.\n\nExcluded labels:\n  • a document carrying an excluded label is neither indexed nor sent; a message carrying one is refused before any processing.\n  • a labelled appointment counts by its times only in your load; its subject never appears.\n\nPseudonyms:\n  • before each call, email addresses and the names read in email headers (sender, recipients) are replaced by tokens such as [email-3] or [person-7]; the real values are put back in the answer, on your machine.\n  • limit: a name never seen in an email header, in a document body for instance, is sent as is.\n\nOutlook (Windows):\n  • Tancrède drives the Outlook on your computer, with no server or online service.\n  • private and confidential items are skipped (emails) or reduced to their times (appointments).\n  • nothing changes without your confirmation; sending, inviting, answering an invitation or deleting goes through a strong confirmation that shows exactly what leaves; a deletion goes to Deleted Items, never further."
+text = "How Tancrède protects your data\n\nEverything stays on this machine:\n  • the index of your documents, your notes, projects and conversations, and the pseudonym table are in your profile folder; logs never contain content.\n  • Tancrède sends no telemetry and no update check; only the configured models are called.\n\nEnclave mode (default):\n  • models are reached only on this machine or on the servers listed in enclave.allowed_hosts; any other call is refused.\n  • the classification filter is mandatory: without an excluded label configured, Tancrède refuses to start.\n\nOpen mode:\n  • any model is allowed, online services included: your data may leave the machine, with no confidentiality guarantee.\n  • it is turned on in config.toml and confirmed at startup; the red pill keeps reminding you.\n  • the classification filter still applies when labels are configured.\n\nWhat is sent to the model:\n  • your message, the recent conversation and the facts you asked it to remember;\n  • your tasks, your projects and the summary of your load;\n  • excerpts of documents, notes, emails and appointments the assistant looks at to answer you, after the classification filter.\n\nExcluded labels:\n  • a document carrying an excluded label is neither indexed nor sent; a message carrying one is refused before any processing.\n  • a labelled appointment counts by its times only in your load; its subject never appears.\n\nPseudonyms:\n  • before each call, email addresses and the names read in email headers (sender, recipients) are replaced by tokens such as [email-3] or [person-7]; the real values are put back in the answer, on your machine.\n  • limit: a name never seen in an email header, in a document body for instance, is sent as is.\n\nOutlook (Windows):\n  • Tancrède drives the Outlook on your computer, with no server or online service.\n  • private and confidential items are skipped (emails) or reduced to their times and categories (appointments).\n  • nothing changes without your confirmation; sending, inviting, answering an invitation or deleting goes through a strong confirmation that shows exactly what leaves; a deletion goes to Deleted Items, never further."
 current = "Your installation:"
 mode_enclave = "Enclave mode: guardrails active."
 mode_open = "Open mode: your data may leave this machine."

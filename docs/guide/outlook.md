@@ -19,6 +19,17 @@ mail_folders = ["inbox", "sent"]   # or a path such as "Projects/Orion"
 - Meetings count in your load: the brief shows today's meeting time and free slots
   between 09:00 and 17:30 (`[workload]` in `config.toml`). A day with meetings on 75 % of
   it and a task due that day is an overload; the brief gives the reasons.
+- Not every event is a meeting. Give it an Outlook category, or start its subject, with
+  one of these names (case and accents ignored), listed under `[workload]`:
+  - `focus`, default "concentration", "focus", "travail": a block kept to work
+    undisturbed. It counts as free time; the morning plan suggests your first priority
+    for it.
+  - `away`, default "congés", "déplacement": leave or travel, all day or part of it. The
+    working day is shorter; a whole day away has no load.
+  - `personal`, default "perso": a personal appointment, sport… Same effect as `away`.
+
+  Events shown as **Free** take no time; **Out of office** counts as away. Private items
+  are recognised by their category only.
 - Read only by default. With `actions = ["read_state", "move", "draft", "appointment"]`
   (any subset), Tancrède may propose to mark an email read or unread, move it (never to
   Deleted Items), save a draft (never sent) or add a personal appointment without

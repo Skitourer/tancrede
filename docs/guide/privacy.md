@@ -49,7 +49,7 @@ for instance, is sent as is.
 ## Outlook (Windows)
 
 Tancrède drives the Outlook on your computer, with no server or online service. Private
-and confidential items are skipped (emails) or reduced to their times (appointments), unless
+and confidential items are skipped (emails) or reduced to their times and categories (appointments), unless
 `skip_private = false`. Nothing changes without your confirmation; sending, inviting,
 answering an invitation or deleting goes through a strong confirmation that shows exactly
 what leaves, and a deletion goes to Deleted Items, never further. See

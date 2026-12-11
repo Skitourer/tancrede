@@ -1,6 +1,7 @@
 """Meeting time against the working day, and the load level (SPEC §14), pure.
 
-A day's load is the share of its working hours taken by calendar events; free slots are
+A day's load is the share of its working hours taken by meetings; leave, travel and
+personal time shorten the working day, focus blocks stay free time; free slots are
 what remains. With the task counts of `Workload`, it gives a level: normal, high or
 overload, with the reasons that set it.
 """
@@ -11,6 +12,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from enum import IntEnum
+
+from tancrede.domain.calendar import TimeBlock, TimeKind
 
 MIN_SLOT_MINUTES = 30  # shorter gaps between meetings are not offered as free time
 WORK_DAYS_AHEAD = 5  # "the next 5 working days", today included
@@ -38,51 +41,116 @@ class WorkHours:
 @dataclass(frozen=True)
 class DayLoad:
     day: date
-    window_minutes: int
-    busy_minutes: int
-    free_minutes: int  # today: from now on only
+    window_minutes: int  # working hours minus leave, travel and personal time
+    busy_minutes: int  # meetings
+    free_minutes: int  # today: from now on only; focus blocks included
     free_slots: tuple[tuple[datetime, datetime], ...]
+    away_minutes: int = 0  # leave and travel
+    personal_minutes: int = 0
+    focus_slots: tuple[tuple[datetime, datetime], ...] = ()  # free time blocked to work
 
     @property
     def share(self) -> float:
         return self.busy_minutes / self.window_minutes if self.window_minutes else 0.0
+
+    @property
+    def off(self) -> bool:
+        """No working time left in the day (leave, travel or personal all day)."""
+        return self.window_minutes <= 0
+
+    @property
+    def focus_minutes(self) -> int:
+        return sum(_minutes(end - begin) for begin, end in self.focus_slots)
+
+
+type Interval = tuple[datetime, datetime]
 
 
 def _minutes(delta: timedelta) -> int:
     return int(delta.total_seconds() // 60)
 
 
-def day_load(
-    day: date,
-    busy: Iterable[tuple[datetime, datetime]],
-    hours: WorkHours,
-    now: datetime | None = None,
-) -> DayLoad:
-    """Meeting minutes inside the working hours of `day` (overlaps counted once) and the
-    free slots left; for today, free time starts at `now`."""
-    start = datetime.combine(day, hours.start)
-    end = datetime.combine(day, hours.end)
-    merged: list[tuple[datetime, datetime]] = []
-    for begin, finish in sorted((max(b, start), min(f, end)) for b, f in busy):
+def _merge(intervals: Iterable[Interval], start: datetime, end: datetime) -> list[Interval]:
+    """Clipped to [start, end], sorted, overlaps joined."""
+    merged: list[Interval] = []
+    for begin, finish in sorted((max(b, start), min(f, end)) for b, f in intervals):
         if finish <= begin:
             continue
         if merged and begin <= merged[-1][1]:
             merged[-1] = (merged[-1][0], max(merged[-1][1], finish))
         else:
             merged.append((begin, finish))
-    busy_minutes = sum(_minutes(f - b) for b, f in merged)
+    return merged
+
+
+def _total(intervals: Iterable[Interval]) -> int:
+    return sum(_minutes(finish - begin) for begin, finish in intervals)
+
+
+def _without(intervals: list[Interval], removed: list[Interval]) -> list[Interval]:
+    """The parts of `intervals` outside `removed` (both merged)."""
+    kept: list[Interval] = []
+    for begin, finish in intervals:
+        cursor = begin
+        for cut_begin, cut_end in removed:
+            if cut_end <= cursor or cut_begin >= finish:
+                continue
+            if cut_begin > cursor:
+                kept.append((cursor, cut_begin))
+            cursor = max(cursor, cut_end)
+        if cursor < finish:
+            kept.append((cursor, finish))
+    return kept
+
+
+def _within(intervals: list[Interval], slots: list[Interval]) -> list[Interval]:
+    """The parts of `intervals` inside `slots` (both merged)."""
+    return [
+        (max(begin, slot_begin), min(finish, slot_end))
+        for begin, finish in intervals
+        for slot_begin, slot_end in slots
+        if max(begin, slot_begin) < min(finish, slot_end)
+    ]
+
+
+def day_load(
+    day: date,
+    blocks: Iterable[TimeBlock],
+    hours: WorkHours,
+    now: datetime | None = None,
+) -> DayLoad:
+    """Meeting minutes inside the working hours of `day` (overlaps counted once) and the
+    free slots left; for today, free time starts at `now`.
+
+    Leave, travel and personal time leave the working day instead of counting as
+    meetings; focus blocks stay free time, kept apart to be shown (SPEC §14).
+    """
+    start = datetime.combine(day, hours.start)
+    end = datetime.combine(day, hours.end)
+    by_kind: dict[TimeKind, list[Interval]] = {}
+    for block in blocks:
+        by_kind.setdefault(block.kind, []).append((block.start, block.end))
+    away = _merge(by_kind.get(TimeKind.AWAY, []), start, end)
+    personal = _without(_merge(by_kind.get(TimeKind.PERSONAL, []), start, end), away)
+    absent = _merge([*away, *personal], start, end)
+    meetings = _without(_merge(by_kind.get(TimeKind.MEETING, []), start, end), absent)
+    taken = _merge([*meetings, *absent], start, end)
     cursor = start if now is None else min(max(start, now), end)
-    slots: list[tuple[datetime, datetime]] = []
-    for begin, finish in [*merged, (end, end)]:
+    slots: list[Interval] = []
+    for begin, finish in [*taken, (end, end)]:
         if _minutes(begin - cursor) >= MIN_SLOT_MINUTES:
             slots.append((cursor, begin))
         cursor = max(cursor, finish)
+    focus = _within(_merge(by_kind.get(TimeKind.FOCUS, []), start, end), slots)
     return DayLoad(
         day,
-        hours.minutes,
-        busy_minutes,
-        sum(_minutes(f - b) for b, f in slots),
+        hours.minutes - _total(absent),
+        _total(meetings),
+        _total(slots),
         tuple(slots),
+        away_minutes=_total(away),
+        personal_minutes=_total(personal),
+        focus_slots=tuple(focus),
     )
 
 

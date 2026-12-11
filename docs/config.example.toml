@@ -62,6 +62,11 @@ day_start = "09:00"
 day_end = "17:30"
 busy = 0.50                # meetings on this share of today: high load
 saturated = 0.75           # this share: saturated day (overload with a task due today)
+# What an event is for: an Outlook category or the start of its subject (case and accents
+# ignored). Focus blocks are free time; leave, travel and personal time are not working time.
+focus = ["concentration", "focus", "travail"]
+away = ["congés", "déplacement"]
+personal = ["perso"]
 
 [rituals]
 # Shown when the window opens; always available as /matin, /soir, /semaine.

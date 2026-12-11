@@ -21,6 +21,19 @@ mail_folders = ["inbox", "sent"]   # ou un chemin comme "Projets/Orion"
   les créneaux libres du jour entre 9 h et 17 h 30 (`[workload]` dans `config.toml`). Une
   journée occupée à 75 % par des réunions avec une tâche due ce jour-là est une surcharge ;
   le point du jour en donne les raisons.
+- Tous les rendez-vous ne sont pas des réunions. Donnez-lui une catégorie Outlook, ou
+  commencez son objet, par l'un de ces noms (casse et accents ignorés), listés sous
+  `[workload]` :
+  - `focus`, par défaut « concentration », « focus », « travail » : un créneau gardé pour
+    travailler sans être dérangé. Il compte comme du temps libre ; le plan du matin y
+    propose votre première priorité.
+  - `away`, par défaut « congés », « déplacement » : congés ou déplacement, toute la
+    journée ou une partie. La journée de travail est plus courte ; une journée entière
+    d'absence n'a pas de charge.
+  - `personal`, par défaut « perso » : rendez-vous personnel, sport… Même effet que `away`.
+
+  Les rendez-vous affichés **Disponible** ne prennent pas de temps ; **Absent du bureau**
+  compte comme une absence. Les éléments privés sont reconnus par leur catégorie seulement.
 - Lecture seule par défaut. Avec `actions = ["read_state", "move", "draft", "appointment"]`
   (n'importe quel sous-ensemble), Tancrède peut proposer de marquer un courriel lu ou non
   lu, de le déplacer (jamais vers Éléments supprimés), d'enregistrer un brouillon (jamais

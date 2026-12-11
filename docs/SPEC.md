@@ -182,6 +182,8 @@ Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`
 - T-LOAD-05 Load level (normal, high, overload) follows the rules of §14.
 - T-LOAD-06 Every level above normal comes with its reasons.
 - T-LOAD-07 The load indicator shows the level and its reasons, follows confirmed cards, opens the morning brief on click, and can be hidden.
+- T-LOAD-08 Focus blocks count as free time, not meetings, and the morning plan suggests a priority for the next one.
+- T-LOAD-09 Leave, travel and personal time shorten the working day; a whole day away has no load.
 - T-RITUAL-01 Opening ritual chosen by clock and history only: weekly review at the first opening of the ISO week (it counts as that day's morning plan), evening review at the first opening from 17:00, morning plan at the first opening of the day before 17:00; a disabled ritual is never offered; otherwise the daily brief.
 - T-RITUAL-02 Contents: morning = today's events, overload alert, first 3 priorities, stuck tasks; evening = tasks done today, tasks still open due today or overdue; weekly = tasks done in the last 7 days, open and overdue counts, tasks due within 7 days, stuck tasks.
 - T-RITUAL-03 `/matin`, `/soir`, `/semaine` show the ritual at any time, without model.
@@ -283,6 +285,7 @@ Fallback intents without model (French and English keywords, deterministic, chec
 Daily brief and priorities (deterministic; model only adds a short advice when available):
 - overdue = due date before today, task not done; priority order: overdue (oldest first), due today, in progress, due within 7 days (soonest first), others.
 - meeting load (with a calendar): for today and the next working days (5 days in all, Monday to Friday after today), the minutes of timed events inside the working hours (`[workload] day_start`/`day_end`, default 09:00–17:30; overlaps counted once; all-day events ignored; events with an excluded label count by their time only), their share of the working day, and the free slots of at least 30 min (today: from now on). The brief shows "Meetings today: 2 h; free time left: 6 h (09:30–10:00, …)"; `get_workload` gives each day's meeting time and free slots, never subjects.
+- event kinds: an event whose Outlook category, or the start of its subject (whole word), is one of the `[workload]` names (case and accents ignored) is a focus block (`focus`, default "concentration", "focus", "travail"), away (`away`, default "congés", "déplacement") or personal time (`personal`, default "perso"); otherwise "Show as" Free takes no time, Out of office is away, anything else is a meeting. Focus blocks stay free time, listed apart ("Focus: 2 h (14:00–16:00)"), and the morning plan suggests the first priority for the next one; away and personal time, all-day ones included, are removed from the working day (a whole day away has no load). The brief and `list_events` mark each event's kind.
 - load level, deterministic, the most serious rule wins (thresholds chosen for the MVP, to be tuned with use; shares in `[workload] busy` 0.50 and `saturated` 0.75):
   - overload: at least one overdue task; more than 5 open tasks due within the next 7 days; or a saturated day today (meetings on ≥ 75 % of it) with a task due today or overdue;
   - high: 4 or 5 open tasks due within 7 days; meetings on ≥ 50 % of today; a task due today with less than 2 h free left; 2 saturated days or more among the 5 working days;
@@ -358,7 +361,7 @@ Configuration (`config.toml`, section `[outlook]`):
 | `mail_days` | `90` | age window of the emails read |
 | `mail_max_items` | `2000` | cap on the emails read per refresh |
 | `calendar_days` | `7` | default span of the agent's `list_events` tool |
-| `skip_private` | `true` | Private and Confidential items: emails skipped, events reduced to their times |
+| `skip_private` | `true` | Private and Confidential items: emails skipped, events reduced to their times, categories and "Show as" (§14 event kinds) |
 | `actions` | `[]` | actions Tancrède may propose: reversible `read_state`, `move`, `draft`, `appointment`; strong `send`, `delete`, `invite`, `respond` |
 | `internal_domains` | `[]` | the person's own mail domains; any other address is marked external in the strong confirmation (none listed: every address is) |
 

@@ -49,6 +49,8 @@ class FakeAppointment:
     Class: int = CLASS_APPOINTMENT
     EntryID: str = ""
     MeetingStatus: int = 0
+    Categories: str = ""
+    BusyStatus: int = 2
 
 
 class BrokenMail:

@@ -9,6 +9,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, model_validator
 
+from tancrede.domain.calendar import TimeRules
 from tancrede.domain.errors import ConfigError
 from tancrede.domain.task_kind import TaskKind
 
@@ -71,6 +72,10 @@ class WorkloadConfig(_Strict):
     day_end: time = time(17, 30)
     busy: float = Field(default=0.50, gt=0, le=1)  # meetings on this share = high load
     saturated: float = Field(default=0.75, gt=0, le=1)  # this share = saturated day
+    # Outlook category, or start of the subject, marking what an event's time is for.
+    focus: list[str] = Field(default_factory=lambda: list(TimeRules().focus))
+    away: list[str] = Field(default_factory=lambda: list(TimeRules().away))
+    personal: list[str] = Field(default_factory=lambda: list(TimeRules().personal))
 
     @model_validator(mode="after")
     def _check_day(self) -> WorkloadConfig:
@@ -78,7 +83,14 @@ class WorkloadConfig(_Strict):
             raise ValueError("workload.day_end must be after workload.day_start")
         if self.saturated < self.busy:
             raise ValueError("workload.saturated must be at least workload.busy")
+        for key in ("focus", "away", "personal"):
+            if any(not name.strip() for name in getattr(self, key)):
+                raise ValueError(f"workload.{key} cannot contain an empty name")
         return self
+
+    @property
+    def rules(self) -> TimeRules:
+        return TimeRules(tuple(self.focus), tuple(self.away), tuple(self.personal))
 
 
 type OutlookAction = Literal[

@@ -58,7 +58,7 @@ class WorkloadService:
         days = work_days(workload.today)
         try:
             events = self.calendar.day(workload.today)
-            busy = self.calendar.busy(
+            blocks = self.calendar.blocks(
                 datetime.combine(days[0], time()),
                 datetime.combine(days[-1], time()) + timedelta(days=1),
             )
@@ -66,7 +66,7 @@ class WorkloadService:
             log.info("calendar.unavailable", extra={"code": exc.code})
             return replace(workload, calendar_unavailable=True)
         loads = tuple(
-            day_load(day, busy, self._hours, self._now() if day == workload.today else None)
+            day_load(day, blocks, self._hours, self._now() if day == workload.today else None)
             for day in days
         )
         return replace(workload, events=tuple(events), days=loads)
