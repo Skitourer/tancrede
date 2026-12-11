@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.2.0](https://github.com/Skitourer/tancrede/compare/v0.1.0...v0.2.0) (2026-12-11)
+
+
+### Features
+
+* **w4:** choose the folders and index from the app ([#78](https://github.com/Skitourer/tancrede/issues/78)) ([7221223](https://github.com/Skitourer/tancrede/commit/7221223a63e6e6eaeebe98ab59b41f519862b385))
+* **w4:** offer to index the folders at the end of config init ([#77](https://github.com/Skitourer/tancrede/issues/77)) ([2dd481b](https://github.com/Skitourer/tancrede/commit/2dd481b785deac3e21013f05247fbbe721da798f))
+* **w4:** read emails from Outlook when the agent lists them ([#72](https://github.com/Skitourer/tancrede/issues/72)) ([fd7d78a](https://github.com/Skitourer/tancrede/commit/fd7d78a77a16126cb02fdc343043e35e9f6b94a9))
+
+
+### Bug fixes
+
+* **w4:** make tancrede index fast and visible on large folders ([#74](https://github.com/Skitourer/tancrede/issues/74)) ([1374830](https://github.com/Skitourer/tancrede/commit/1374830081faf21fc76e1c1aa3eae096f2414c19))
+* **w4:** run tk without a console window ([#75](https://github.com/Skitourer/tancrede/issues/75)) ([ca0d5f7](https://github.com/Skitourer/tancrede/commit/ca0d5f7d22274bf4c2dcff5b3484fb17363a4248))
+* **w4:** show an email source by its subject, not its whole text ([#76](https://github.com/Skitourer/tancrede/issues/76)) ([669b022](https://github.com/Skitourer/tancrede/commit/669b0220d4725bdde48e076e0ea881ac3be3e51c))
+
+
+### Documentation
+
+* **w4:** point the 0.1.0 changelog link at the real tag ([#71](https://github.com/Skitourer/tancrede/issues/71)) ([62c1d9f](https://github.com/Skitourer/tancrede/commit/62c1d9f73a57559572d0f4b35160ae9a4bd10974))
+
 ## [0.1.0](https://github.com/Skitourer/tancrede/compare/v0.1.0.dev2...v0.1.0) (2026-12-10)
 
 
