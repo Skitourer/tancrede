@@ -53,6 +53,7 @@ class Appearance(BaseModel):
     outline: str = Field(default="#e2ded4", pattern=COLOUR)
     terminal: bool = False  # conversation shown as in a terminal, with any theme
     timestamps: bool = False  # time of each message, full date when older than today
+    load_indicator: bool = True  # cognitive load pill in the status bar (SPEC §14)
     language: Literal["auto", "fr", "en"] = "auto"  # "auto": as in config.toml
 
 

@@ -580,6 +580,7 @@ warmth_cordial = "Bonne journée !"
 warmth_warm = "Courage, le plus dur est fait !"
 
 [ui.menu]
+load_indicator = "Indicateur de charge"
 help = "Aide"
 folders = "Dossiers…"
 index_now = "Indexer maintenant"
@@ -940,3 +941,11 @@ saturated_today = "journée saturée : {busy} de réunions, {free} libres"
 busy_today = "aujourd'hui : {busy} de réunions, {free} libres"
 tight_today = "{count} tâche(s) due(s) aujourd'hui et seulement {free} libres"
 saturated_days = "{count} journées saturées sur les {days} prochains jours ouvrés"
+
+[ui.load]
+normal = "Charge : normale"
+high = "Charge : élevée"
+overload = "Surcharge"
+unknown = "Charge : …"
+calm = "Rien de particulier : pas de retard, peu d'échéances proches."
+click = "Cliquez pour voir le plan du matin."

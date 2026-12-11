@@ -27,6 +27,14 @@ Settings → Appearance: themes « Sauge douce », « Sauge nuit », « Lin et t
 sepia and blue, font and colours. The View menu adds a **terminal style** (Ctrl+T) and the
 **time of each message**; notes, projects and proposals are there too (Ctrl+1…4).
 
+## Load indicator
+
+The status bar shows the cognitive load: ● **Load: normal** (green), ◆ **Load: high**
+(orange) or ▲ **Overload** (red). Hover it to read the reasons (overdue tasks, deadlines,
+meetings); click it to see the morning plan. It follows your changes and refreshes every
+15 minutes; hide it from the View menu. Working hours and thresholds are set in the
+`[workload]` section of the configuration.
+
 ## Mode pill
 
 Always visible in the status bar. In `open` mode it is red; hover or click it to see what

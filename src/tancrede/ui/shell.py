@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import cast
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -23,7 +24,7 @@ from tancrede.app.bootstrap import AppContext
 from tancrede.app.connectors import ConnectorOffers
 from tancrede.app.folders import apply_folders
 from tancrede.config.profiles import Profile
-from tancrede.domain.errors import ConfigError
+from tancrede.domain.errors import ConfigError, TaskStoreError
 from tancrede.i18n import LOCALES, t
 from tancrede.services.index_service import IndexReport
 from tancrede.ui.appearance import (
@@ -46,6 +47,7 @@ from tancrede.ui.help import (
     version_text,
 )
 from tancrede.ui.identity import app_icon, load_house_fonts
+from tancrede.ui.load_indicator import LoadIndicator
 from tancrede.ui.mode_indicator import ModeIndicator
 from tancrede.ui.notes_view import NotesView
 from tancrede.ui.personality_dialog import PersonalityDialog
@@ -54,7 +56,10 @@ from tancrede.ui.projects_view import ProjectsView
 from tancrede.ui.proposal_view import ProposalView
 from tancrede.ui.worker import CancelToken, run_in_background
 
+log = logging.getLogger(__name__)
+
 NAVIGATION = ("conversation", "notes", "projects", "proposals")
+LOAD_REFRESH_MS = 15 * 60_000  # meetings start and end, the day changes
 INDEX_REPORT_MS = 15_000  # how long the end-of-indexing summary stays in the status bar
 
 
@@ -118,8 +123,20 @@ class DesktopShell(QMainWindow):
         self._build_menus()
         self._apply_chat_style()
 
+        self.load_indicator = LoadIndicator()
+        self.load_indicator.clicked.connect(partial(self.run_command, "/matin"))
+        self.load_indicator.setVisible(self.appearance.load_indicator)
+        self.statusBar().addPermanentWidget(self.load_indicator)
         self.mode_indicator = ModeIndicator(ctx.mode, ctx.mode_overridden, ctx.destinations)
         self.statusBar().addPermanentWidget(self.mode_indicator)
+        # Meetings start and end, the day changes: read the load again now and then.
+        self.load_timer = QTimer(self)
+        self.load_timer.setInterval(LOAD_REFRESH_MS)
+        self.load_timer.timeout.connect(self.refresh_load)
+        self.load_timer.start()
+        self.chat.changed.connect(self.refresh_load)
+        self.proposals.changed.connect(self.refresh_load)
+        self.refresh_load()
         self.index_status = QLabel()
         self.index_status.hide()
         self.statusBar().addPermanentWidget(self.index_status)
@@ -148,6 +165,11 @@ class DesktopShell(QMainWindow):
         self.timestamps_action.setChecked(self.appearance.timestamps)
         self.timestamps_action.toggled.connect(self.set_timestamps)
         views.addAction(self.timestamps_action)
+        self.load_action = QAction(t("ui.menu.load_indicator"), self)
+        self.load_action.setCheckable(True)
+        self.load_action.setChecked(self.appearance.load_indicator)
+        self.load_action.toggled.connect(self.set_load_indicator)
+        views.addAction(self.load_action)
         settings = self.menuBar().addMenu(t("ui.menu.settings"))
         appearance = QAction(t("ui.menu.appearance"), self)
         appearance.setShortcut(QKeySequence("Ctrl+,"))
@@ -358,6 +380,22 @@ class DesktopShell(QMainWindow):
             self.set_appearance(self.appearance.model_copy(update={"language": code}))
             QMessageBox.information(self, t("ui.menu.language"), t("ui.language.restart"))
 
+    def refresh_load(self) -> None:
+        """Read the load on the UI thread, like `/matin`: the SQLite connection is shared
+        and two threads reading it at once fail ("bad parameter or other API misuse")."""
+        try:
+            workload = self._ctx.workload.assess()
+        except TaskStoreError as exc:  # tk unavailable: the pill keeps its last level
+            log.warning("load.failed", extra={"code": exc.code})
+            return
+        self.load_indicator.show_load(workload)
+
+    def set_load_indicator(self, shown: bool) -> None:
+        """View menu: the load pill, kept with the appearance."""
+        self.load_indicator.setVisible(shown)
+        if shown != self.appearance.load_indicator:
+            self.set_appearance(self.appearance.model_copy(update={"load_indicator": shown}))
+
     def set_timestamps(self, timestamps: bool) -> None:
         """View menu: time of each message, kept with the appearance."""
         if timestamps != self.appearance.timestamps:
@@ -371,3 +409,4 @@ class DesktopShell(QMainWindow):
         self.chat.set_style(a.terminal, theme, a.timestamps)
         self.terminal_action.setChecked(a.terminal)
         self.timestamps_action.setChecked(a.timestamps)
+        self.load_action.setChecked(a.load_indicator)
