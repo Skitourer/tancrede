@@ -71,7 +71,9 @@ TOOLS: dict[str, Tool] = {
         Tool(
             "list_events",
             ToolKind.READ,
-            "calendar events from today on (days: 1 to 31, default 7), read from Outlook",
+            "calendar events from today on (days: 1 to 31, default 7), read from Outlook;"
+            " an invitation's #id is only for propose_meeting_response, never shown to the"
+            " person",
             optional={"days": int},
         ),
         Tool(
@@ -392,7 +394,11 @@ def event_line(event: CalendarEvent) -> str:
         when = f"{event.start:%Y-%m-%d %H:%M}-{event.end:%H:%M}"
     subject = "private event" if event.private else event.subject or "-"
     place = f" | {event.location}" if event.location else ""
-    invitation = f" | invitation #{event.ref}" if event.invitation and event.ref else ""
+    invitation = ""
+    if event.invitation:
+        sender = f" from {event.organizer}" if event.organizer else ""
+        reference = f" #{event.ref}" if event.ref else ""
+        invitation = f" | invitation{sender}{reference}"
     kind = "" if event.kind is TimeKind.MEETING else f" | {KIND_NOTES[event.kind]}"
     return f"event {when} | {subject}{place}{invitation}{kind}"
 

@@ -283,6 +283,7 @@ class OutlookConnector:
                 categories=categories,
                 show_as=show_as,
             )
+        invitation = int(item.MeetingStatus or 0) == MEETING_RECEIVED
         return CalendarEvent(
             subject=_text(item.Subject),
             start=start,
@@ -291,7 +292,8 @@ class OutlookConnector:
             all_day=all_day,
             detail=str(item.Body or "")[:MAX_EVENT_DETAIL_CHARS],
             ref=occurrence_ref(_text(item.EntryID), start),
-            invitation=int(item.MeetingStatus or 0) == MEETING_RECEIVED,
+            invitation=invitation,
+            organizer=_text(item.Organizer) if invitation else "",
             categories=categories,
             show_as=show_as,
         )

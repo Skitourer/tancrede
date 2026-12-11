@@ -43,7 +43,7 @@ dans votre charge ; son objet n'apparaît jamais.
 ## Pseudonymes
 
 Avant chaque envoi, les adresses électroniques et les noms lus dans les en-têtes des
-courriels (expéditeur, destinataires) sont remplacés par des jetons comme `[email-3]` ou
+courriels (expéditeur, destinataires) et les organisateurs des invitations sont remplacés par des jetons comme `[email-3]` ou
 `[person-7]` ; les vraies valeurs sont remises dans la réponse, sur votre machine. Limite :
 un nom jamais vu dans un en-tête de courriel, dans le corps d'un document par exemple, part
 tel quel.
