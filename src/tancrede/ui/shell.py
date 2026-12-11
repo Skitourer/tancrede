@@ -7,8 +7,17 @@ from functools import partial
 from pathlib import Path
 from typing import cast
 
-from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QFont, QKeySequence
-from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMessageBox, QStackedWidget
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import (
+    QAction,
+    QActionGroup,
+    QCloseEvent,
+    QDesktopServices,
+    QFont,
+    QGuiApplication,
+    QKeySequence,
+)
+from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMenu, QMessageBox, QStackedWidget
 
 from tancrede.app.bootstrap import AppContext
 from tancrede.app.connectors import ConnectorOffers
@@ -27,6 +36,15 @@ from tancrede.ui.appearance import (
 from tancrede.ui.appearance_dialog import AppearanceDialog
 from tancrede.ui.chat_view import ChatView
 from tancrede.ui.folders_dialog import FolderChooser, FoldersDialog, choose_folder
+from tancrede.ui.help import (
+    NEW_ISSUE_URL,
+    TextDialog,
+    about_lines,
+    current_guide_url,
+    log_folder,
+    shortcut_lines,
+    version_text,
+)
 from tancrede.ui.identity import app_icon, load_house_fonts
 from tancrede.ui.mode_indicator import ModeIndicator
 from tancrede.ui.notes_view import NotesView
@@ -67,10 +85,12 @@ class DesktopShell(QMainWindow):
         ctx: AppContext,
         connectors: ConnectorOffers | None = None,
         chooser: FolderChooser = choose_folder,
+        open_url: Callable[[QUrl], object] = QDesktopServices.openUrl,
     ) -> None:
         super().__init__()
         self._ctx = ctx
         self._chooser = chooser
+        self._open_url = open_url  # browser and file manager; replaced in tests
         self._index_token: CancelToken | None = None
         # Folders as last saved: `ctx.settings` keeps those read at startup.
         self._folders = (list(ctx.settings.allowed_folders), list(ctx.settings.excluded_paths))
@@ -170,6 +190,53 @@ class DesktopShell(QMainWindow):
             action = QAction(t(f"ui.menu.{key}"), self)
             action.triggered.connect(partial(self.run_command, command))
             conversation.addAction(action)
+        self._build_help_menu()
+
+    def _build_help_menu(self) -> None:
+        help_menu = self.menuBar().addMenu(t("ui.menu.help"))
+        self.help_actions: dict[str, QAction] = {}
+        entries = (
+            ("guide", self.open_guide, QKeySequence.StandardKey.HelpContents),
+            ("commands", partial(self.run_command, "/aide"), None),
+            ("shortcuts", self.show_shortcuts, None),
+            (None, None, None),
+            ("logs", self.open_logs, None),
+            ("report", self.report_problem, None),
+            (None, None, None),
+            ("about", self.show_about, None),
+        )
+        for key, slot, shortcut in entries:
+            if key is None or slot is None:
+                help_menu.addSeparator()
+                continue
+            action = QAction(t(f"ui.help.{key}"), self)
+            action.triggered.connect(slot)
+            if shortcut is not None:
+                action.setShortcut(QKeySequence(shortcut))
+                self.addAction(action)
+            help_menu.addAction(action)
+            self.help_actions[key] = action
+
+    def open_guide(self) -> None:
+        self._open_url(QUrl(current_guide_url()))
+
+    def show_shortcuts(self) -> None:
+        menus = self.menuBar().findChildren(QMenu)
+        actions = [action for menu in menus for action in menu.actions()]
+        lines = [t("ui.help.shortcuts"), *shortcut_lines(actions)]
+        TextDialog(t("ui.help.shortcuts"), lines, self).exec()
+
+    def open_logs(self) -> None:
+        self._open_url(QUrl.fromLocalFile(str(log_folder(self._ctx.paths.logs_dir))))
+
+    def report_problem(self) -> None:
+        """Versions copied for the report; the person writes it, nothing is sent by the app."""
+        QGuiApplication.clipboard().setText(version_text())
+        QMessageBox.information(self, t("ui.help.report"), t("ui.help.report_copied"))
+        self._open_url(QUrl(NEW_ISSUE_URL))
+
+    def show_about(self) -> None:
+        TextDialog(t("ui.help.about"), about_lines(), self).exec()
 
     def show_view(self, index: int) -> None:
         self.stack.setCurrentIndex(index)
