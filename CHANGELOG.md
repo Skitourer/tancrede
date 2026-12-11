@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/Skitourer/tancrede/compare/v0.6.0...v0.7.0) (2026-12-11)
+
+
+### Features
+
+* **w4:** show who sent an invitation instead of its id ([#92](https://github.com/Skitourer/tancrede/issues/92)) ([a788e60](https://github.com/Skitourer/tancrede/commit/a788e609f75829ddb4cb868cfeecce114ceece8b))
+
 ## [0.6.0](https://github.com/Skitourer/tancrede/compare/v0.5.0...v0.6.0) (2026-12-11)
 
 
