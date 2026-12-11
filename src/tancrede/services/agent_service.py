@@ -566,7 +566,7 @@ class AgentService:
         summary = (
             f"open tasks {workload.open_tasks}, overdue {workload.overdue}, due today"
             f" {workload.due_today}, due within 7 days {workload.due_soon},"
-            f" overloaded {'yes' if workload.overloaded else 'no'}"
+            f" load {workload.load.level.name.lower()}"
         )
         history = self._conversations.recent(self._conversation, HISTORY_MESSAGES + 1)[:-1]
         lines = [

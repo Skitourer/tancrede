@@ -8,6 +8,7 @@ from datetime import date
 from enum import IntEnum
 
 from tancrede.domain.calendar import CalendarEvent
+from tancrede.domain.day_load import DayLoad, LoadAssessment, LoadLevel, WorkHours, load_level
 from tancrede.domain.projects import Task, TaskStatus
 
 SOON_DAYS = 7  # "due within 7 days" (SPEC §14)
@@ -48,10 +49,23 @@ class Workload:
     pending_proposals: int
     events: tuple[CalendarEvent, ...] = ()  # today's events, when a calendar is connected
     calendar_unavailable: bool = False
+    days: tuple[DayLoad, ...] = ()  # meeting load of today and the next working days
+    hours: WorkHours = WorkHours()
+
+    @property
+    def load(self) -> LoadAssessment:
+        return load_level(
+            overdue=self.overdue,
+            due_today=self.due_today,
+            due_soon=self.due_soon,
+            weekly_limit=WEEKLY_LIMIT,
+            days=self.days,
+            hours=self.hours,
+        )
 
     @property
     def overloaded(self) -> bool:
-        return self.overdue > 0 or self.due_soon > WEEKLY_LIMIT
+        return self.load.level is LoadLevel.OVERLOAD
 
 
 def _due(task: Task) -> date | None:

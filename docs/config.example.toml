@@ -56,6 +56,13 @@ skip_private = true        # Private/Confidential: emails skipped, events show t
 actions = []
 internal_domains = []      # your own mail domains, e.g. ["example.org"]; others are external
 
+[workload]
+# Working day for the meeting load in the brief (with Outlook); shares of that day.
+day_start = "09:00"
+day_end = "17:30"
+busy = 0.50                # meetings on this share of today: high load
+saturated = 0.75           # this share: saturated day (overload with a task due today)
+
 [rituals]
 # Shown when the window opens; always available as /matin, /soir, /semaine.
 morning = true             # morning plan: first opening of the day before 17:00

@@ -176,6 +176,9 @@ Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`
 - T-LOAD-01 Daily brief without model: overdue, due today, due within 7 days, pending proposals.
 - T-LOAD-02 Brain dump → proposals only; model output asking to send, delete or confirm → ignored.
 - T-LOAD-03 Overload alert past the thresholds of §14.
+- T-LOAD-04 Meeting time: overlaps counted once, time outside the working hours not counted, events with an excluded label count by their time only; today's free time starts now; slots under 30 min are not free.
+- T-LOAD-05 Load level (normal, high, overload) follows the rules of §14.
+- T-LOAD-06 Every level above normal comes with its reasons.
 - T-RITUAL-01 Opening ritual chosen by clock and history only: weekly review at the first opening of the ISO week (it counts as that day's morning plan), evening review at the first opening from 17:00, morning plan at the first opening of the day before 17:00; a disabled ritual is never offered; otherwise the daily brief.
 - T-RITUAL-02 Contents: morning = today's events, overload alert, first 3 priorities, stuck tasks; evening = tasks done today, tasks still open due today or overdue; weekly = tasks done in the last 7 days, open and overdue counts, tasks due within 7 days, stuck tasks.
 - T-RITUAL-03 `/matin`, `/soir`, `/semaine` show the ritual at any time, without model.
@@ -276,7 +279,11 @@ Fallback intents without model (French and English keywords, deterministic, chec
 
 Daily brief and priorities (deterministic; model only adds a short advice when available):
 - overdue = due date before today, task not done; priority order: overdue (oldest first), due today, in progress, due within 7 days (soonest first), others.
-- overload alert: at least one overdue task, or more than 5 open tasks due within the next 7 days (threshold chosen for the MVP, to be tuned with use).
+- meeting load (with a calendar): for today and the next working days (5 days in all, Monday to Friday after today), the minutes of timed events inside the working hours (`[workload] day_start`/`day_end`, default 09:00–17:30; overlaps counted once; all-day events ignored; events with an excluded label count by their time only), their share of the working day, and the free slots of at least 30 min (today: from now on). The brief shows "Meetings today: 2 h; free time left: 6 h (09:30–10:00, …)"; `get_workload` gives each day's meeting time and free slots, never subjects.
+- load level, deterministic, the most serious rule wins (thresholds chosen for the MVP, to be tuned with use; shares in `[workload] busy` 0.50 and `saturated` 0.75):
+  - overload: at least one overdue task; more than 5 open tasks due within the next 7 days; or a saturated day today (meetings on ≥ 75 % of it) with a task due today or overdue;
+  - high: 4 or 5 open tasks due within 7 days; meetings on ≥ 50 % of today; a task due today with less than 2 h free left; 2 saturated days or more among the 5 working days;
+  - normal otherwise; without a calendar only the task rules apply. The brief and rituals show high load and overload in bold with their reasons.
 - shown at opening as the first assistant message, and on request.
 
 Rituals (deterministic, no model needed; `[rituals]` in `config.toml`, all on by default):

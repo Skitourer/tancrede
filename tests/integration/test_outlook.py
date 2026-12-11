@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import datetime, timedelta
+from html import unescape
 from pathlib import Path
 from typing import Any
 
@@ -168,6 +169,38 @@ def test_t_outlook_03_brief_shows_todays_events(memory_db: sqlite3.Connection) -
 
     closed = _workload(memory_db, None).assess()
     assert closed.calendar_unavailable and "Outlook" in brief_html(closed)
+
+
+def test_t_load_04_meetings_count_in_the_brief_and_for_the_agent(
+    memory_db: sqlite3.Connection,
+) -> None:
+    # Asked by the maintainer: a day full of meetings is load too, not only tasks.
+    calendar = CalendarService(connector(_calendar()), FILTER)
+    service = WorkloadService(
+        ProjectRepository(memory_db),
+        ProposalRepository(memory_db),
+        lambda: TODAY,
+        calendar=calendar,
+        now=lambda: NOW,  # 9:30
+    )
+    workload = service.assess()
+    today, _, workshop_day, *_ = workload.days
+    assert today.busy_minutes == 120  # labelled board counts (its time only), 8:00 is early
+    assert today.free_minutes == 30 + 180 + 150
+    assert workshop_day.busy_minutes == 180
+    html = unescape(brief_html(workload))
+    assert "Réunions aujourd'hui : 2 h ; temps libre restant : 6 h" in html
+    assert "09:30–10:00, 11:00–14:00, 15:00–17:30" in html
+    assert "FICTIVE" not in html
+    tools = ReadTools(
+        SearchService(IndexRepository(memory_db)),
+        ProjectService(ProjectRepository(memory_db)),
+        service.assess,
+        lambda text: "FICTIVE-SECRET" not in text,
+    )
+    answer = tools.run(ToolCall("get_workload", {}))
+    assert "load normal" in answer and "meetings 3 h (35% of the working day)" in answer
+    assert "FICTIVE" not in answer and "board" not in answer
 
 
 def test_agent_lists_coming_events(memory_db: sqlite3.Connection) -> None:

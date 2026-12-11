@@ -17,6 +17,10 @@ mail_folders = ["inbox", "sent"]   # ou un chemin comme "Projets/Orion"
   `tancrede index` les lit aussi.
 - Le point du jour commence par les événements du jour ; l'assistant peut lister les
   suivants.
+- Les réunions comptent dans votre charge : le point du jour indique le temps de réunion et
+  les créneaux libres du jour entre 9 h et 17 h 30 (`[workload]` dans `config.toml`). Une
+  journée occupée à 75 % par des réunions avec une tâche due ce jour-là est une surcharge ;
+  le point du jour en donne les raisons.
 - Lecture seule par défaut. Avec `actions = ["read_state", "move", "draft", "appointment"]`
   (n'importe quel sous-ensemble), Tancrède peut proposer de marquer un courriel lu ou non
   lu, de le déplacer (jamais vers Éléments supprimés), d'enregistrer un brouillon (jamais

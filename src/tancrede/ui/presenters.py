@@ -10,6 +10,7 @@ from html import escape
 from typing import Any
 
 from tancrede.domain.calendar import CalendarEvent
+from tancrede.domain.day_load import DayLoad, LoadLevel, Reason, duration
 from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
 from tancrede.domain.personality import Dimension, PersonalityProfile
 from tancrede.domain.projects import Project, Task
@@ -23,6 +24,7 @@ from tancrede.services.assistant_service import Reply, ReplyKind
 from tancrede.services.tame_shell import TkResult
 
 BRIEF_TASKS = 7
+FREE_SLOTS_SHOWN = 4  # longer lists do not help to plan the day
 
 
 def status_label(value: str | None) -> str:
@@ -241,10 +243,37 @@ def event_line(event: CalendarEvent) -> str:
 def _events_html(workload: Workload) -> str:
     if workload.calendar_unavailable:
         return _paragraph(t("ui.brief.calendar_unavailable"))
+    meetings = _paragraph(meetings_line(workload.days[0])) if workload.days else ""
     if not workload.events:
-        return ""
+        return meetings
     items = "".join(f"<li>{escape(event_line(e))}</li>" for e in workload.events)
-    return f"<p>{escape(t('ui.brief.events', count=len(workload.events)))}</p><ul>{items}</ul>"
+    title = escape(t("ui.brief.events", count=len(workload.events)))
+    return f"<p>{title}</p><ul>{items}</ul>{meetings}"
+
+
+def meetings_line(load: DayLoad) -> str:
+    """Today's meeting time and the free slots left (SPEC §14)."""
+    slots = ", ".join(f"{b:%H:%M}–{e:%H:%M}" for b, e in load.free_slots[:FREE_SLOTS_SHOWN])
+    return t(
+        "ui.brief.meetings",
+        busy=duration(load.busy_minutes),
+        free=duration(load.free_minutes),
+        slots=f" ({slots})" if slots else "",
+    )
+
+
+def reason_text(reason: Reason) -> str:
+    return t(reason.key, None, **reason.params)
+
+
+def load_html(workload: Workload) -> str:
+    """High load or overload, in bold, with the reasons; nothing when the load is normal."""
+    load = workload.load
+    if load.level is LoadLevel.NORMAL:
+        return ""
+    key = "ui.brief.overloaded" if load.level is LoadLevel.OVERLOAD else "ui.brief.high"
+    reasons = "".join(f"<li>{escape(reason_text(r))}</li>" for r in load.reasons)
+    return f"<p><b>{escape(t(key))}</b></p><ul>{reasons}</ul>"
 
 
 def priority_line(priority: Priority) -> str:
@@ -287,8 +316,7 @@ def ritual_html(ritual: Ritual, advice: str = "") -> str:
             parts.append(_events_html(workload))
             if not workload.open_tasks:
                 parts.append(_paragraph(t("ui.brief.empty")))
-            if workload.overloaded:
-                parts.append(f"<p><b>{escape(t('ui.brief.overloaded'))}</b></p>")
+            parts.append(load_html(workload))
             if ritual.energy is not None:
                 parts.append(_paragraph(t(f"ui.ritual.energy_{ritual.energy.value}")))
             focus = [priority_line(p) for p in ritual.focus]
@@ -308,8 +336,7 @@ def ritual_html(ritual: Ritual, advice: str = "") -> str:
                 overdue=workload.overdue,
             )
             parts.append(_paragraph(counts))
-            if workload.overloaded:
-                parts.append(f"<p><b>{escape(t('ui.brief.overloaded'))}</b></p>")
+            parts.append(load_html(workload))
             coming = [priority_line(p) for p in ritual.coming]
             parts.append(_section(t("ui.ritual.coming"), coming))
     parts.append(_section(t("ui.ritual.stuck"), [_stuck_line(i) for i in ritual.stuck]))
@@ -336,8 +363,7 @@ def brief_html(workload: Workload, advice: str = "") -> str:
             soon=workload.due_soon,
         )
         parts.append(_paragraph(counts))
-        if workload.overloaded:
-            parts.append(f"<p><b>{escape(t('ui.brief.overloaded'))}</b></p>")
+        parts.append(load_html(workload))
         parts.append(f"<p>{escape(t('ui.brief.priorities'))}</p><ol>")
         parts += [f"<li>{escape(priority_line(p))}</li>" for p in workload.priorities[:BRIEF_TASKS]]
         parts.append("</ol>")

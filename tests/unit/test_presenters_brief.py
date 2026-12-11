@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, timedelta
 
+from tancrede.domain.day_load import DayLoad
 from tancrede.domain.evidence import Answer, AnswerStatus
 from tancrede.domain.projects import Task, TaskStatus
 from tancrede.domain.workload import TaskItem, assess
@@ -57,3 +59,21 @@ def test_local_texts_keep_their_lines() -> None:
 def test_brief_reply_without_tasks_uses_brief() -> None:
     workload = assess([], TODAY + timedelta(days=1))
     assert "11/03/2027" in reply_html(Reply(ReplyKind.BRIEF, workload=workload))
+
+
+def test_brief_explains_a_saturated_day() -> None:
+    # A task due today on a day of meetings: overload, with the reasons in plain words.
+    items = [_items()[1]]
+    saturated = DayLoad(TODAY, 510, 400, 60, ())
+    html = unescape_quotes(brief_html(replace(assess(items, TODAY), days=(saturated,))))
+    assert t("ui.brief.overloaded") in html
+    assert "journée saturée : 6 h 40 de réunions, 1 h libres" in html
+    assert "1 tâche(s) due(s) aujourd'hui et seulement 1 h libres" in html
+    assert "Réunions aujourd'hui : 6 h 40 ; temps libre restant : 1 h." in html
+
+
+def test_high_load_is_shown_with_its_reason() -> None:
+    busy = DayLoad(TODAY, 510, 300, 210, ())
+    html = unescape_quotes(brief_html(replace(assess([_items()[2]], TODAY), days=(busy,))))
+    assert t("ui.brief.high") in html and "aujourd'hui : 5 h de réunions, 3 h 30 libres" in html
+    assert t("ui.brief.overloaded") not in html
