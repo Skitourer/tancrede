@@ -276,7 +276,12 @@ def _wire(
     proposals = ProposalService(database, proposal_repository, project_repository, mail)
     projects = ProjectService(project_repository)
     calendar = (
-        CalendarService(outlook, classifier, rules=settings.workload.rules)
+        CalendarService(
+            outlook,
+            classifier,
+            rules=settings.workload.rules,
+            people=pseudonyms.register_headers,
+        )
         if outlook is not None
         else None
     )

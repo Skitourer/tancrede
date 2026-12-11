@@ -24,7 +24,13 @@ from tancrede.policy.allowed_folders import AllowedFolders
 from tancrede.policy.classification import ClassificationFilter
 from tancrede.policy.pseudonyms import Pseudonymizer
 from tancrede.services.agent_service import mail_target
-from tancrede.services.agent_tools import ReadTools, ToolCall, available_tools, check_call
+from tancrede.services.agent_tools import (
+    ReadTools,
+    ToolCall,
+    available_tools,
+    check_call,
+    event_line,
+)
 from tancrede.services.calendar_service import CalendarService
 from tancrede.services.index_service import MAIL_REFRESH_SECONDS, IndexService
 from tancrede.services.project_service import ProjectService
@@ -393,3 +399,37 @@ def test_t_load_08_09_focus_leave_and_personal_time_are_not_meetings(
     assert "focus blocks 14:00-16:00; not working 1 h" in answer
     assert "not working (leave, travel or personal time)" in answer
     assert "Rapport Helios | focus block: free time to work, not a meeting" in answer
+
+
+def test_invitations_name_their_organiser_and_hide_it_from_the_model(
+    memory_db: sqlite3.Connection,
+) -> None:
+    # Asked by the maintainer: "invitation #id" weighs the reply down; who invited helps.
+    invitation = FakeAppointment(
+        "Orion review",
+        MIDNIGHT + timedelta(hours=14),
+        MIDNIGHT + timedelta(hours=15),
+        EntryID="meeting-1",
+        MeetingStatus=3,
+        Organizer="Sam Durand",
+    )
+    pseudonyms = Pseudonymizer(PseudonymRepository(memory_db))
+    calendar = CalendarService(
+        connector(FakeNamespace(calendar=[invitation])), FILTER, people=pseudonyms.register_headers
+    )
+    [event] = calendar.day(TODAY)
+    assert event.organizer == "Sam Durand"
+    assert "14:00–15:00 Orion review — invitation de Sam Durand" in unescape(
+        brief_html(_workload_with(memory_db, calendar).assess())
+    )
+    line = event_line(event)
+    assert line.startswith(
+        "event 2027-03-10 14:00-15:00 | Orion review | invitation from Sam Durand #"
+    )
+    assert "Sam Durand" not in pseudonyms.mask(line)  # registered before any model call
+
+
+def _workload_with(db: sqlite3.Connection, calendar: CalendarService) -> WorkloadService:
+    return WorkloadService(
+        ProjectRepository(db), ProposalRepository(db), lambda: TODAY, calendar=calendar
+    )

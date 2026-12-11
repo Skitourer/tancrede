@@ -51,6 +51,7 @@ class FakeAppointment:
     MeetingStatus: int = 0
     Categories: str = ""
     BusyStatus: int = 2
+    Organizer: str = ""
 
 
 class BrokenMail:

@@ -41,6 +41,7 @@ class CalendarEvent:
     detail: str = ""  # body excerpt, only for the classification filter
     ref: str = ""  # short id of this occurrence, to answer an invitation (#38)
     invitation: bool = False  # a meeting received from someone else
+    organizer: str = ""  # who sent the invitation (display name), for invitations only
     categories: tuple[str, ...] = ()
     show_as: ShowAs = ShowAs.BUSY
     kind: TimeKind = TimeKind.MEETING  # set by `CalendarService` from `TimeRules`

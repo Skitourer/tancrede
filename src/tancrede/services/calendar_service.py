@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -36,10 +36,12 @@ class CalendarService:
         classifier: ClassificationFilter,
         monotonic: Callable[[], float] = time.monotonic,
         rules: TimeRules | None = None,
+        people: Callable[[Iterable[str]], None] | None = None,
     ) -> None:
         self._source = source
         self._classifier = classifier
         self._rules = rules or TimeRules()
+        self._people = people  # organisers to pseudonymise before any model call
         self._monotonic = monotonic
         self._cache: dict[tuple[datetime, datetime], tuple[float, list[CalendarEvent]]] = {}
 
@@ -67,6 +69,8 @@ class CalendarService:
             (replace(e, kind=time_kind(e, self._rules)) for e in self._source.events(start, end)),
             key=lambda e: (e.start, e.end),
         )
+        if self._people is not None:
+            self._people([e.organizer for e in events if e.organizer])
         now = self._monotonic()
         self._cache = {k: v for k, v in self._cache.items() if now - v[0] < CACHE_SECONDS}
         self._cache[key] = (now, events)

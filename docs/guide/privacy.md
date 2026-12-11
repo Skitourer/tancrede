@@ -41,7 +41,7 @@ load; its subject never appears.
 
 ## Pseudonyms
 
-Before each call, email addresses and the names read in email headers (sender, recipients)
+Before each call, email addresses and the names read in email headers (sender, recipients) and invitation organisers
 are replaced by tokens such as `[email-3]` or `[person-7]`; the real values are put back in
 the answer, on your machine. Limit: a name never seen in an email header, in a document body
 for instance, is sent as is.

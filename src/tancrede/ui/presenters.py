@@ -238,7 +238,8 @@ def event_line(event: CalendarEvent) -> str:
     subject = t("ui.brief.private_event") if event.private else event.subject or "-"
     place = f" ({event.location})" if event.location else ""
     kind = "" if event.kind is TimeKind.MEETING else t(f"ui.brief.kind_{event.kind.value}")
-    return f"{when} {subject}{place}{kind}"
+    sender = t("ui.brief.invited_by", name=event.organizer) if event.organizer else ""
+    return f"{when} {subject}{place}{sender}{kind}"
 
 
 def _events_html(workload: Workload) -> str:
