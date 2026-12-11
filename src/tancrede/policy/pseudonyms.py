@@ -20,7 +20,8 @@ Kind = Literal["email", "person"]
 
 # Pragmatic address pattern: local part, @, dotted domain with a letter TLD.
 EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
-TOKEN_PATTERN = re.compile(r"\[(email|person)-(\d+)\]", re.IGNORECASE)
+# Brackets optional: models often drop them ("**person-9**"); a token never shows.
+TOKEN_PATTERN = re.compile(r"(?<![\w-])\[?(email|person)-(\d+)\]?(?![\w-])", re.IGNORECASE)
 MIN_NAME_CHARS = 4  # shorter display names ("Al", "IT") would hide ordinary words
 NAME_SEPARATORS = re.compile(r"[;\n]")
 

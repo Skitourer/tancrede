@@ -87,3 +87,14 @@ def test_known_address_only_after_it_was_seen(pseudonyms: Pseudonymizer) -> None
     assert pseudonyms.known_address("sam.durand@orion.example")  # case does not matter
     assert not pseudonyms.known_address("other@orion.example")  # asking registers nothing
     assert not pseudonyms.known_address("other@orion.example")
+
+
+def test_tokens_written_without_brackets_come_back(pseudonyms: Pseudonymizer) -> None:
+    # Bug: the model wrote "**person-1**" (no brackets) and the person saw the token.
+    pseudonyms.register_headers(["Alex Martin"])
+    masked = pseudonyms.mask("Alex Martin, alex.martin@orion.example")
+    person, email = (token.strip("[]") for token in masked.split(", "))
+    answer = f"From **{person}** ({email}), not {person}2 nor my-{person}."
+    assert pseudonyms.unmask(answer) == (
+        f"From **Alex Martin** (alex.martin@orion.example), not {person}2 nor my-{person}."
+    )
