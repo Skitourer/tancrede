@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/Skitourer/tancrede/compare/v0.5.0...v0.6.0) (2026-12-11)
+
+
+### Features
+
+* **w4:** explain privacy in the Help menu ([#90](https://github.com/Skitourer/tancrede/issues/90)) ([f5c9d8a](https://github.com/Skitourer/tancrede/commit/f5c9d8ad40c4ab0b04f9e9e63aa0db989dce3a57))
+* **w4:** tell focus blocks, leave and personal time from meetings ([#91](https://github.com/Skitourer/tancrede/issues/91)) ([b88db5b](https://github.com/Skitourer/tancrede/commit/b88db5b0549ad6b57c970864676673fd610f1a36))
+
+
+### Bug fixes
+
+* **w4:** keep the mode details open after a click on the pill ([#88](https://github.com/Skitourer/tancrede/issues/88)) ([680879c](https://github.com/Skitourer/tancrede/commit/680879cafb3ef588958612b4f45715bedcb21278))
+
 ## [0.5.0](https://github.com/Skitourer/tancrede/compare/v0.4.0...v0.5.0) (2026-12-11)
 
 
