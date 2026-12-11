@@ -69,3 +69,29 @@ def test_symlink_escaping_allowed_folder_is_ignored(tree: dict[str, Path]) -> No
     assert tree["out"].resolve() not in listed
     with pytest.raises(SourceUnavailable):
         _repo(tree).read(tree["allowed"] / "link.md")
+
+
+def test_plain_files_are_listed_without_resolving_each_one(
+    tree: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Bug: on Windows each resolve() opens the file, so a few thousand files made
+    # `tancrede index` look stuck before reading anything.
+    repo = _repo(tree)  # allowed and excluded folders are resolved once, here
+    expected = {tree["a"].resolve(), tree["b"].resolve()}
+    resolved: list[str] = []
+    realpath = os.path.realpath
+
+    def counting(path: str, *args: object, **kwargs: object) -> str:
+        resolved.append(path)
+        return realpath(path, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(os.path, "realpath", counting)
+    assert set(repo.list_sources()) == expected
+    assert resolved == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks need extra rights on Windows")
+def test_symlink_inside_allowed_folder_is_listed_once(tree: dict[str, Path]) -> None:
+    (tree["allowed"] / "again.md").symlink_to(tree["a"])
+    (tree["allowed"] / "secret.md").symlink_to(tree["private"])  # excluded through a link
+    assert set(_repo(tree).list_sources()) == {tree["a"].resolve(), tree["b"].resolve()}

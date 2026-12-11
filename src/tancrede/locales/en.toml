@@ -130,6 +130,7 @@ unknown_proposal = "unknown proposal: {id}."
 proposal_closed = "proposal {id} is already {state}."
 
 [index]
+progress = "Files read: {count} — {name}"
 report = "Profile {profile} — indexed: {indexed}, unchanged: {unchanged}, excluded by label: {excluded}, unreadable: {non_extractable}, removed: {removed}."
 emails = "Outlook emails in the index: {count}."
 mail_unavailable = "Outlook does not answer: emails not updated (those already indexed are kept)."

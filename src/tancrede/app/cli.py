@@ -60,7 +60,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _index(ctx: AppContext, term: Terminal) -> int:
-    report = ctx.index.refresh()
+    def progress(count: int, path: Path) -> None:
+        # Every file, so a slow one stays named while it is read.
+        term.progress(t("index.progress", count=count, name=path.name))
+
+    report = ctx.index.refresh(progress)
+    term.end_progress()
     term.say(
         t(
             "index.report",

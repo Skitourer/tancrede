@@ -90,3 +90,24 @@ def test_ask_names_sources_by_file_name(repo: Path, capsys: pytest.CaptureFixtur
     out = capsys.readouterr().out
     assert "orion_kickoff.md  para:1-3 · version 1" in out
     assert str(repo) not in out and "\x1b[" not in out  # plain text when redirected
+
+
+def test_progress_rewrites_one_line_in_an_interactive_terminal() -> None:
+    # Bug: `tancrede index` showed nothing for minutes, so it looked stuck.
+    stream = io.StringIO()
+    term = Terminal(width=40, stream=stream, interactive=True)
+    term.progress("12 files read — a_rather_long_file_name_for_a_report.pdf")
+    term.progress("13 files read — b.md")
+    term.end_progress()
+    lines = stream.getvalue().split("\r")
+    assert lines[1] == "12 files read — a_rather_long_file_nam…"  # 39 columns
+    assert lines[2] == "13 files read — b.md".ljust(39)  # covers the longer line
+    assert lines[-1] == ""  # the next message starts on a clean line
+
+
+def test_progress_is_silent_when_redirected() -> None:
+    stream = io.StringIO()
+    term = Terminal(stream=stream)
+    term.progress("12 files read")
+    term.end_progress()
+    assert stream.getvalue() == ""

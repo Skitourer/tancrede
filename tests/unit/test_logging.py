@@ -49,3 +49,17 @@ def test_dev_logs_are_not_redacted(repo: Path, capsys: pytest.CaptureFixture[str
     configure_logging(Profile.DEV, paths)
     logging.getLogger("tancrede.test").warning("visible %s", "text")
     assert "visible text" in capsys.readouterr().err
+
+
+def test_pdf_library_warnings_stay_off_the_terminal(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Bug: `tancrede index` filled the terminal with pypdf warnings about damaged PDFs.
+    paths = resolve_paths(Profile.REAL, {"TANCREDE_HOME": str(tmp_path)}, None)
+    configure_logging(Profile.REAL, paths)
+    logging.getLogger("pypdf._reader").warning("Ignoring wrong pointing object 27 0 (offset 0)")
+    assert "wrong pointing" not in capsys.readouterr().err
+    for handler in logging.getLogger("tancrede").handlers:
+        handler.flush()
+    content = (paths.logs_dir / "tancrede.log").read_text(encoding="utf-8")
+    assert "pypdf._reader event=redacted" in content  # kept, without the PDF's details

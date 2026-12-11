@@ -60,6 +60,14 @@ def folder(tmp_path: Path) -> Path:
     return root
 
 
+def test_refresh_reports_each_file_before_reading_it(folder: Path, repo: IndexRepository) -> None:
+    # Bug: `tancrede index` showed nothing for minutes on a few thousand files.
+    seen: list[tuple[int, str]] = []
+    _service(repo, [folder]).refresh(progress=lambda count, path: seen.append((count, path.name)))
+    assert [count for count, _ in seen] == [1, 2]
+    assert {name for _, name in seen} == {"a.md", "b.md"}
+
+
 def test_file_changes_bump_version(folder: Path, repo: IndexRepository) -> None:
     service = _service(repo, [folder])
     service.refresh()
