@@ -24,8 +24,7 @@ from tancrede.app.bootstrap import AppContext
 from tancrede.app.connectors import ConnectorOffers
 from tancrede.app.folders import apply_folders
 from tancrede.config.profiles import Profile
-from tancrede.domain.errors import ConfigError
-from tancrede.domain.workload import Workload
+from tancrede.domain.errors import ConfigError, TaskStoreError
 from tancrede.i18n import LOCALES, t
 from tancrede.services.index_service import IndexReport
 from tancrede.ui.appearance import (
@@ -130,7 +129,6 @@ class DesktopShell(QMainWindow):
         self.statusBar().addPermanentWidget(self.load_indicator)
         self.mode_indicator = ModeIndicator(ctx.mode, ctx.mode_overridden, ctx.destinations)
         self.statusBar().addPermanentWidget(self.mode_indicator)
-        self._load_token: CancelToken | None = None
         # Meetings start and end, the day changes: read the load again now and then.
         self.load_timer = QTimer(self)
         self.load_timer.setInterval(LOAD_REFRESH_MS)
@@ -383,22 +381,14 @@ class DesktopShell(QMainWindow):
             QMessageBox.information(self, t("ui.menu.language"), t("ui.language.restart"))
 
     def refresh_load(self) -> None:
-        """Read the load off the UI thread (tasks may come from tk, meetings from Outlook)."""
-        if self._load_token is not None:
+        """Read the load on the UI thread, like `/matin`: the SQLite connection is shared
+        and two threads reading it at once fail ("bad parameter or other API misuse")."""
+        try:
+            workload = self._ctx.workload.assess()
+        except TaskStoreError as exc:  # tk unavailable: the pill keeps its last level
+            log.warning("load.failed", extra={"code": exc.code})
             return
-        token = CancelToken()
-        self._load_token = token
-
-        def done(result: object) -> None:
-            self._load_token = None
-            if isinstance(result, Workload):
-                self.load_indicator.show_load(result)
-
-        def failed(error: Exception) -> None:  # the pill keeps its last level
-            self._load_token = None
-            log.warning("load.failed", extra={"code": type(error).__name__})
-
-        run_in_background(lambda _report: self._ctx.workload.assess(), done, failed, token)
+        self.load_indicator.show_load(workload)
 
     def set_load_indicator(self, shown: bool) -> None:
         """View menu: the load pill, kept with the appearance."""

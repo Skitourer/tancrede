@@ -61,7 +61,7 @@ def test_pill_shows_level_with_symbol_words_and_reasons(
 def test_t_load_07_pill_follows_confirmed_cards(ctx: AppContext, qtbot: QtBot) -> None:
     shell = DesktopShell(ctx)
     qtbot.addWidget(shell)
-    qtbot.waitUntil(lambda: shell.load_indicator.level is not None, timeout=5000)
+    assert shell.load_indicator.level is not None  # read at start
     assert shell.load_indicator.level is not LoadLevel.OVERLOAD  # nothing overdue yet
     target, extra = ctx.projects.target_for(None)
     card = ctx.proposals.propose(
