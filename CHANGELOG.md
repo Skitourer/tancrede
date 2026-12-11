@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Skitourer/tancrede/compare/v0.3.0...v0.4.0) (2026-12-11)
+
+
+### Features
+
+* **w4:** run the person's own tk commands from the chat with /tk ([#83](https://github.com/Skitourer/tancrede/issues/83)) ([793b934](https://github.com/Skitourer/tancrede/commit/793b934eb53f6b01aa2ff07fb7ae48cd76feb28c))
+
 ## [0.3.0](https://github.com/Skitourer/tancrede/compare/v0.2.0...v0.3.0) (2026-12-11)
 
 
