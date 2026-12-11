@@ -19,6 +19,7 @@ from tancrede.app.about import credits_lines, version_lines
 from tancrede.app.bootstrap import AppContext, bootstrap
 from tancrede.app.config_commands import YES_ANSWERS, TerminalConsole, add_config_parser, run_config
 from tancrede.app.gateway_check import check_gateways
+from tancrede.app.index_command import run_index
 from tancrede.app.terminal import Terminal, Tone, display_names, terminal_for
 from tancrede.app.uninstall import run_uninstall
 from tancrede.config.profiles import Profile, default_profile, repo_root
@@ -57,35 +58,6 @@ def build_parser() -> argparse.ArgumentParser:
     add_config_parser(sub)
     sub.metavar = "{" + ",".join(sub.choices) + "}"  # named in errors instead of `command`
     return parser
-
-
-def _index(ctx: AppContext, term: Terminal) -> int:
-    def progress(count: int, path: Path) -> None:
-        # Every file, so a slow one stays named while it is read.
-        term.progress(t("index.progress", count=count, name=path.name))
-
-    report = ctx.index.refresh(progress)
-    term.end_progress()
-    term.say(
-        t(
-            "index.report",
-            profile=ctx.profile.value,
-            indexed=report.indexed,
-            unchanged=report.unchanged,
-            excluded=report.excluded,
-            non_extractable=report.non_extractable,
-            removed=report.removed,
-        ),
-        Tone.OK,
-    )
-    for notice in ctx.notices:
-        term.say(t(notice), Tone.WARN)
-    if ctx.settings.outlook.enabled and not ctx.notices:
-        term.say(t("index.emails", count=report.emails))
-    if report.mail_unavailable:
-        term.say(t("index.mail_unavailable"), Tone.ERROR)
-        return 1
-    return 0
 
 
 def _search(ctx: AppContext, query: str, term: Terminal) -> int:
@@ -236,7 +208,7 @@ def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = 
             if args.command == "check-gateway":
                 return check_gateways(ctx, args.gateway, term.say)
             if args.command == "index":
-                return _index(ctx, term)
+                return run_index(ctx, term)
             if args.command == "search":
                 return _search(ctx, args.query, term)
             if args.command == "ask":

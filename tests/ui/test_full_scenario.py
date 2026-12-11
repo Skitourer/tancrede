@@ -158,7 +158,7 @@ def test_t_e2e_01_full_scenario(
 
     # 1. Install: `config init` (enclave, one folder, the local model, one excluded label),
     #    which also tests the model.
-    console = ScriptedConsole(["", documents, "", model.url, "", LABEL])
+    console = ScriptedConsole(["", documents, "", model.url, "", LABEL, "non"])
     init = build_parser().parse_args(["config", "init"])
     status = run_config(
         init,

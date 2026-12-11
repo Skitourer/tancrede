@@ -773,6 +773,8 @@ ask = "Activer {name} ? (oui/non)"
 activated = "{name} activé. Sauvegarde : {backup}. Redémarrez Tancrède pour l'utiliser."
 
 [config.init]
+index_now = "Indexer maintenant vos dossiers ? Chaque fichier est lu une fois, cela peut prendre quelques minutes"
+yes = "oui"
 intro = "Création de {path}. Appuyez sur Entrée pour garder la valeur proposée entre crochets, Ctrl+C pour annuler."
 mode = "Mode : enclave (garde-fous actifs, recommandé) ou ouvert"
 use_tame = "TAME est installé ({path}). Garder les tâches et projets dans votre liste TAME plutôt que dans Tancrède ? Tapez « oui »"
