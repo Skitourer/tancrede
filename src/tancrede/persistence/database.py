@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -190,15 +191,21 @@ def migrate(conn: sqlite3.Connection) -> None:
         conn.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {number};\nCOMMIT;")
 
 
+# One transaction at a time per process: the UI thread, the agent and the background
+# indexing share one connection, and a second BEGIN on it fails.
+_transaction_lock = threading.RLock()
+
+
 @contextmanager
 def transaction(conn: sqlite3.Connection) -> Generator[sqlite3.Connection]:
-    conn.execute("BEGIN")
-    try:
-        yield conn
-    except BaseException:
-        conn.execute("ROLLBACK")
-        raise
-    conn.execute("COMMIT")
+    with _transaction_lock:
+        conn.execute("BEGIN")
+        try:
+            yield conn
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        conn.execute("COMMIT")
 
 
 def open_database(path: Path | str) -> sqlite3.Connection:

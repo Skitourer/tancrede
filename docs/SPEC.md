@@ -69,6 +69,7 @@ Set at install in `config.toml` (`mode = "enclave" | "open"`); default `enclave`
 - Local pattern detection (metadata, header, footer, body) before indexing; an exclusion label always wins over an included one.
 - Unknown or missing label = no label (indexed).
 - Manual exclusion of a file or folder possible (`excluded_paths`); no automatic reinstatement.
+- Allowed and excluded folders are edited in `config.toml` or in the app (Settings › Folders, `real` profile only): saving writes `config.toml` (copy kept as `config.toml.bak`), applies the folders at once and indexes in the background with progress in the status bar; Settings › Index now reads them again. Closing the window stops indexing between two files.
 - Excluded content: no trace in the index, nothing revealed in answers.
 - A conversation message carrying an excluded label is refused before any processing: not stored, not searched, not sent to a model.
 - Agent context (§14): tasks, projects, notes, workload and recent conversation are sent to the model at each turn; every tool result goes through the classification filter first.

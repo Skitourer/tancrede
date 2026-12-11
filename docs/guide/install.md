@@ -37,6 +37,10 @@ tancrede shortcut         # optional: Start menu (Windows) or applications menu 
 
 ## Configuration
 
+To choose the folders Tancrède reads, use Settings → Folders in the app: add or remove
+folders and excluded paths, then "Save and index"; indexing runs in the background and the
+chat stays usable. Settings → Index now reads them again after many changes.
+
 Every option is in the commented template
 [`config.example.toml`](../config.example.toml). HTTPS certificates are checked against the
 system trust store, so a company certificate authority trusted by your browser is trusted

@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from PySide6.QtCore import QThreadPool
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from tancrede.app.bootstrap import AppContext, bootstrap
@@ -16,6 +17,8 @@ from tancrede.policy.mode_switch import ModePrompt
 from tancrede.ui.appearance import load_appearance
 from tancrede.ui.identity import app_icon, set_windows_app_id
 from tancrede.ui.shell import DesktopShell
+
+EXIT_WAIT_MS = 10_000  # a running model call or file read; the app then closes anyway
 
 
 def confirm_in_dialog(prompt: ModePrompt, destinations: str) -> bool:
@@ -65,4 +68,6 @@ def run_ui(profile: Profile, config_path: Path | None = None) -> int:
         shell.show()
         return app.exec()
     finally:
+        # Background work (indexing stops between two files) must not use a closed database.
+        QThreadPool.globalInstance().waitForDone(EXIT_WAIT_MS)
         ctx.close()

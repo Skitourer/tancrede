@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
+from typing import cast
 
-from PySide6.QtGui import QAction, QActionGroup, QFont, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QFont, QKeySequence
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMessageBox, QStackedWidget
 
 from tancrede.app.bootstrap import AppContext
 from tancrede.app.connectors import ConnectorOffers
+from tancrede.app.folders import apply_folders
+from tancrede.config.profiles import Profile
+from tancrede.domain.errors import ConfigError
 from tancrede.i18n import LOCALES, t
+from tancrede.services.index_service import IndexReport
 from tancrede.ui.appearance import (
     Appearance,
     load_appearance,
@@ -20,6 +26,7 @@ from tancrede.ui.appearance import (
 )
 from tancrede.ui.appearance_dialog import AppearanceDialog
 from tancrede.ui.chat_view import ChatView
+from tancrede.ui.folders_dialog import FolderChooser, FoldersDialog, choose_folder
 from tancrede.ui.identity import app_icon, load_house_fonts
 from tancrede.ui.mode_indicator import ModeIndicator
 from tancrede.ui.notes_view import NotesView
@@ -27,8 +34,14 @@ from tancrede.ui.personality_dialog import PersonalityDialog
 from tancrede.ui.presenters import Theme
 from tancrede.ui.projects_view import ProjectsView
 from tancrede.ui.proposal_view import ProposalView
+from tancrede.ui.worker import CancelToken, run_in_background
 
 NAVIGATION = ("conversation", "notes", "projects", "proposals")
+INDEX_REPORT_MS = 15_000  # how long the end-of-indexing summary stays in the status bar
+
+
+class IndexCancelled(Exception):
+    """The window closed while indexing: stop between two files."""
 
 
 def app_font(appearance: Appearance, base: QFont) -> QFont:
@@ -49,8 +62,18 @@ def apply_appearance(appearance: Appearance) -> None:
 
 
 class DesktopShell(QMainWindow):
-    def __init__(self, ctx: AppContext, connectors: ConnectorOffers | None = None) -> None:
+    def __init__(
+        self,
+        ctx: AppContext,
+        connectors: ConnectorOffers | None = None,
+        chooser: FolderChooser = choose_folder,
+    ) -> None:
         super().__init__()
+        self._ctx = ctx
+        self._chooser = chooser
+        self._index_token: CancelToken | None = None
+        # Folders as last saved: `ctx.settings` keeps those read at startup.
+        self._folders = (list(ctx.settings.allowed_folders), list(ctx.settings.excluded_paths))
         self.setWindowTitle(t("ui.title"))
         self.setWindowIcon(app_icon())
         self.resize(1000, 780)
@@ -77,6 +100,9 @@ class DesktopShell(QMainWindow):
 
         self.mode_indicator = ModeIndicator(ctx.mode, ctx.mode_overridden, ctx.destinations)
         self.statusBar().addPermanentWidget(self.mode_indicator)
+        self.index_status = QLabel()
+        self.index_status.hide()
+        self.statusBar().addPermanentWidget(self.index_status)
         if not ctx.router.available:
             self.statusBar().addWidget(QLabel(t("mode.no_model")))
         self.show_view(0)
@@ -111,6 +137,15 @@ class DesktopShell(QMainWindow):
         personality = QAction(t("ui.menu.personality"), self)
         personality.triggered.connect(self.edit_personality)
         settings.addAction(personality)
+        self.folders_action = QAction(t("ui.menu.folders"), self)
+        self.folders_action.triggered.connect(self.edit_folders)
+        # `dev` reads the fixtures only; its folders are not edited from the app.
+        editable = self._ctx.profile is Profile.REAL and self._ctx.paths.config_file.is_file()
+        self.folders_action.setEnabled(editable)
+        settings.addAction(self.folders_action)
+        self.index_action = QAction(t("ui.menu.index_now"), self)
+        self.index_action.triggered.connect(self.start_indexing)
+        settings.addAction(self.index_action)
         languages = settings.addMenu(t("ui.menu.language"))
         group = QActionGroup(self)
         self.language_actions: dict[str, QAction] = {}
@@ -161,6 +196,81 @@ class DesktopShell(QMainWindow):
         dialog = PersonalityDialog(self._agent.profile(), self)
         if dialog.exec():
             self._agent.save_profile(dialog.value)
+
+    def edit_folders(self) -> None:
+        dialog = FoldersDialog(*self._folders, self, self._chooser)
+        if not dialog.exec():
+            return
+        self.save_folders(dialog.allowed, dialog.excluded)
+
+    def save_folders(self, allowed: list[Path], excluded: list[Path]) -> bool:
+        """Write the folders, then index them in the background; False if refused."""
+        try:
+            apply_folders(self._ctx.paths.config_file, self._ctx.sources, allowed, excluded)
+        except ConfigError as exc:
+            QMessageBox.warning(self, t("ui.folders.title"), str(exc))
+            return False
+        self._folders = (list(allowed), list(excluded))
+        self.start_indexing()
+        return True
+
+    @property
+    def indexing(self) -> bool:
+        return self._index_token is not None
+
+    def start_indexing(self) -> None:
+        """Read the allowed folders (and emails) again, off the UI thread, with progress."""
+        if self._index_token is not None:
+            return
+        token = CancelToken()
+        self._index_token = token
+        self.index_action.setEnabled(False)
+        self.index_status.setText(t("ui.index.starting"))
+        self.index_status.show()
+
+        def work(report: Callable[[object], None]) -> object:
+            def progress(count: int, path: Path) -> None:
+                if token.cancelled:
+                    raise IndexCancelled
+                report((count, path.name))
+
+            return self._ctx.index.refresh(progress)
+
+        run_in_background(
+            work, self._indexed, self._index_failed, token, on_partial=self._index_progress
+        )
+
+    def _index_progress(self, value: object) -> None:
+        if isinstance(value, tuple):
+            count, name = cast(tuple[int, str], value)
+            self.index_status.setText(t("ui.index.progress", count=count, name=name))
+
+    def _indexed(self, result: object) -> None:
+        self._end_indexing()
+        assert isinstance(result, IndexReport)
+        summary = t(
+            "ui.index.done",
+            indexed=result.indexed,
+            unchanged=result.unchanged,
+            excluded=result.excluded + result.non_extractable,
+            removed=result.removed,
+        )
+        self.statusBar().showMessage(summary, INDEX_REPORT_MS)
+        self.chat.changed.emit()  # views showing sources refresh
+
+    def _index_failed(self, error: Exception) -> None:
+        self._end_indexing()
+        QMessageBox.warning(self, t("ui.menu.index_now"), t("ui.index.failed", message=error))
+
+    def _end_indexing(self) -> None:
+        self._index_token = None
+        self.index_action.setEnabled(True)
+        self.index_status.hide()
+
+    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 - Qt override
+        if self._index_token is not None:
+            self._index_token.cancel()  # stops between two files; run_ui waits for it
+        super().closeEvent(event)
 
     def set_appearance(self, appearance: Appearance) -> None:
         """Apply and keep for the next start (T-UI-01)."""

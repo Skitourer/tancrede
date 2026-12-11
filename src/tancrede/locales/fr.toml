@@ -75,6 +75,7 @@ config_init_needs_terminal = "« tancrede config init » pose des questions : la
 config_init_real_only = "« tancrede config init » crée la configuration du profil real (le profil dev utilise dev.toml ou sa configuration fictive)."
 config_connectors_real_only = "« tancrede config connectors » concerne le profil real (le profil dev n'utilise que des données fictives)."
 connector_activation_invalid = "l'activation du connecteur {connector} rendrait config.toml invalide : rien n'a été modifié."
+folders_invalid = "ces dossiers rendraient config.toml invalide : rien n'a été modifié."
 config_bad_toml = "le fichier de configuration n'est pas un TOML valide : {path} ({details})"
 config_invalid = "configuration invalide ({details})"
 default_required = "default_gateway est obligatoire dès qu'une passerelle est déclarée."
@@ -566,6 +567,8 @@ warmth_cordial = "Bonne journée !"
 warmth_warm = "Courage, le plus dur est fait !"
 
 [ui.menu]
+folders = "Dossiers…"
+index_now = "Indexer maintenant"
 views = "Affichage"
 settings = "Réglages"
 appearance = "Apparence…"
@@ -885,3 +888,19 @@ libraries = "Bibliothèques :"
 uv_tool = "uv tool (mise à jour : uv tool upgrade tancrede)"
 pip = "pip (mise à jour : pip install --upgrade tancrede)"
 source = "copie du dépôt source"
+
+[ui.folders]
+title = "Dossiers"
+intro = "Tancrède lit les fichiers de ces dossiers, en lecture seule, et n'ouvre jamais les chemins exclus. L'enregistrement relit les dossiers ; la discussion reste utilisable pendant ce temps."
+allowed = "Dossiers que Tancrède peut lire"
+excluded = "Dossiers exclus"
+add = "Ajouter…"
+remove = "Retirer"
+choose = "Choisir un dossier"
+save = "Enregistrer et indexer"
+
+[ui.index]
+starting = "Indexation…"
+progress = "Indexation : {count} fichiers lus — {name}"
+done = "Indexation terminée : {indexed} nouveaux ou modifiés, {unchanged} inchangés, {excluded} ignorés, {removed} retirés."
+failed = "Indexation interrompue : {message}"

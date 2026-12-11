@@ -31,7 +31,7 @@ def _string(value: str) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def _array(values: list[str]) -> str:
+def toml_array(values: list[str]) -> str:
     if not values:
         return "[]"
     return "[\n" + "".join(f"    {_string(v)},\n" for v in values) + "]"
@@ -50,7 +50,7 @@ def render_config(answers: ConfigAnswers) -> str:
         f"mode = {_string(answers.mode)}",
         "",
         _comment("folders"),
-        f"allowed_folders = {_array([str(p) for p in answers.allowed_folders])}",
+        f"allowed_folders = {toml_array([str(p) for p in answers.allowed_folders])}",
         "excluded_paths = []",
         "",
         f"default_gateway = {_string(GATEWAY_NAME)}",
@@ -70,7 +70,7 @@ def render_config(answers: ConfigAnswers) -> str:
         "",
         "[enclave]",
         _comment("hosts"),
-        f"allowed_hosts = {_array(answers.allowed_hosts)}",
+        f"allowed_hosts = {toml_array(answers.allowed_hosts)}",
         "allowed_plugins = []",
     ]
     if answers.tame_command:
@@ -88,6 +88,6 @@ def render_config(answers: ConfigAnswers) -> str:
             "",
             "[[classification.excluded_labels]]",
             f"name = {_string(label)}",
-            f"patterns = {_array([label])}",
+            f"patterns = {toml_array([label])}",
         ]
     return "\n".join(lines) + "\n"

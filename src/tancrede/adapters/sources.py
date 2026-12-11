@@ -26,6 +26,10 @@ class LocalFolderRepository:
     def __init__(self, allowed: AllowedFolders) -> None:
         self._allowed = allowed
 
+    def change_folders(self, allowed: AllowedFolders) -> None:
+        """New folders chosen in the app; the next index refresh drops the others (R7)."""
+        self._allowed = allowed
+
     def list_sources(self) -> Iterator[Path]:
         return (p for p in self._allowed.iter_files() if is_supported(p))
 

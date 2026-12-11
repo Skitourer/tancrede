@@ -75,6 +75,7 @@ config_init_needs_terminal = "“tancrede config init” asks questions: run it 
 config_init_real_only = "“tancrede config init” creates the configuration of the real profile (the dev profile uses dev.toml or its fictitious configuration)."
 config_connectors_real_only = "\"tancrede config connectors\" is for the real profile (the dev profile only uses fictitious data)."
 connector_activation_invalid = "activating the {connector} connector would make config.toml invalid: nothing was changed."
+folders_invalid = "these folders would make config.toml invalid: nothing was changed."
 config_bad_toml = "the configuration file is not valid TOML: {path} ({details})"
 config_invalid = "invalid configuration ({details})"
 default_required = "default_gateway is required as soon as a gateway is declared."
@@ -566,6 +567,8 @@ warmth_cordial = "Have a good day!"
 warmth_warm = "Keep going, the hardest part is done!"
 
 [ui.menu]
+folders = "Folders…"
+index_now = "Index now"
 views = "View"
 settings = "Settings"
 appearance = "Appearance…"
@@ -885,3 +888,19 @@ libraries = "Libraries:"
 uv_tool = "uv tool (upgrade: uv tool upgrade tancrede)"
 pip = "pip (upgrade: pip install --upgrade tancrede)"
 source = "source checkout"
+
+[ui.folders]
+title = "Folders"
+intro = "Tancrède reads the files of these folders, read only, and never opens the excluded paths. Saving reads the folders again; the chat stays usable meanwhile."
+allowed = "Folders Tancrède may read"
+excluded = "Excluded folders"
+add = "Add…"
+remove = "Remove"
+choose = "Choose a folder"
+save = "Save and index"
+
+[ui.index]
+starting = "Indexing…"
+progress = "Indexing: {count} files read — {name}"
+done = "Indexing done: {indexed} new or changed, {unchanged} unchanged, {excluded} skipped, {removed} removed."
+failed = "Indexing stopped: {message}"
