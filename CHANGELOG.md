@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/Skitourer/tancrede/compare/v0.2.0...v0.3.0) (2026-12-11)
+
+
+### Features
+
+* **w4:** help menu with guide, shortcuts, logs, bug report and About ([#80](https://github.com/Skitourer/tancrede/issues/80)) ([07c7055](https://github.com/Skitourer/tancrede/commit/07c7055b6873e5f7b001ca683d52b3de3062df14))
+
+
+### Bug fixes
+
+* **w4:** put back pseudonyms the model writes without brackets ([#79](https://github.com/Skitourer/tancrede/issues/79)) ([53f380d](https://github.com/Skitourer/tancrede/commit/53f380df3d1750a2898b34cea4dfbe7f244252fc))
+* **w4:** translate Qt's own buttons into the interface language ([#81](https://github.com/Skitourer/tancrede/issues/81)) ([30168ff](https://github.com/Skitourer/tancrede/commit/30168ff591d50173870f25e78ac23bbbcf3ba16a))
+
 ## [0.2.0](https://github.com/Skitourer/tancrede/compare/v0.1.0...v0.2.0) (2026-12-11)
 
 
