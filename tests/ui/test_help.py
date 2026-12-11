@@ -8,14 +8,16 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QMessageBox, QPushButton
 from pytestqt.qtbot import QtBot
 
 from tancrede import __version__
 from tancrede.app.bootstrap import AppContext
+from tancrede.app.destinations import Destination
 from tancrede.i18n import t
 from tancrede.ui import help as help_module
 from tancrede.ui.help import TextDialog, about_lines, guide_url, lines_html
+from tancrede.ui.privacy import privacy_lines
 from tancrede.ui.shell import DesktopShell
 from tests.helpers_app import open_app, write_config
 
@@ -104,3 +106,51 @@ def test_chat_commands_entry_runs_the_help_command(shell: DesktopShell) -> None:
 def test_lines_html_escapes_and_bolds_headings() -> None:
     html = lines_html(["Tancrède 1.0", "Fonts:", "  <Inter>"])
     assert html == "<b>Tancrède 1.0</b><br><b>Fonts:</b><br>&nbsp;&nbsp;&nbsp;&nbsp;&lt;Inter&gt;"
+
+
+def test_privacy_explains_the_modes_and_shows_this_installation(
+    ctx: AppContext, shell: DesktopShell, shown: list[TextDialog], opened: list[QUrl]
+) -> None:
+    shell.help_actions["privacy"].trigger()
+    dialog = shown[0]
+    text = "\n".join(dialog.lines)
+    for part in ("Mode enclave (par défaut) :", "Mode ouvert :", "Pseudonymes :", "[email-3]"):
+        assert part in text
+    assert t("ui.privacy.mode_enclave") in text and t("ui.privacy.outlook_off") in text
+    labels = len(ctx.settings.classification.excluded_labels)
+    assert labels > 0 and t("ui.privacy.labels", count=labels) in text
+    guide = next(
+        b for b in dialog.findChildren(QPushButton) if b.text() == t("ui.help.privacy_guide")
+    )
+    guide.click()
+    assert opened[-1].toString() == "https://skitourer.github.io/tancrede/fr/guide/privacy/"
+
+
+def test_mode_panel_leads_to_the_privacy_help(shell: DesktopShell, shown: list[TextDialog]) -> None:
+    shell.mode_indicator.show_details()
+    shell.mode_indicator.panel.label.linkActivated.emit("privacy")
+    assert not shell.mode_indicator.panel.isVisible()
+    assert shown and shown[0].windowTitle() == t("ui.help.privacy")
+
+
+def test_privacy_lines_follow_the_settings() -> None:
+    open_lines = privacy_lines(
+        mode="open",
+        overridden=False,
+        destinations=(Destination("gpt-x", "api.example.com"),),
+        excluded_labels=2,
+        outlook=True,
+        skip_private=False,
+    )
+    assert t("ui.privacy.mode_open") in "\n".join(open_lines)
+    assert any("gpt-x" in line and "api.example.com" in line for line in open_lines)
+    assert "  • " + t("ui.privacy.outlook_private_read") in open_lines
+    overridden = privacy_lines(
+        mode="enclave",
+        overridden=True,
+        destinations=(),
+        excluded_labels=0,
+        outlook=False,
+        skip_private=True,
+    )
+    assert "  • " + t("ui.privacy.mode_overridden") in overridden

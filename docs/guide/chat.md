@@ -38,4 +38,5 @@ meetings); click it to see the morning plan. It follows your changes and refresh
 ## Mode pill
 
 Always visible in the status bar. In `open` mode it is red; hover or click it to see what
-is sent and to which model and address.
+is sent and to which model and address. The panel opened by a click stays until Escape or
+a click elsewhere, and leads to **Help › Privacy** ([Privacy](privacy.md)).

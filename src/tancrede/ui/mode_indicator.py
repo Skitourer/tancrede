@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from html import escape
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtGui import QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
 
@@ -18,6 +18,8 @@ from tancrede.i18n import t
 
 
 class ModeIndicator(QLabel):
+    privacy_requested = Signal()  # "More about privacy" in the details panel
+
     def __init__(
         self,
         mode: str,
@@ -36,11 +38,12 @@ class ModeIndicator(QLabel):
         else:
             key = "mode.indicator_overridden" if overridden else "mode.indicator_enclave"
             self.setText(t(key))
-            self.details = t("mode.details_enclave")
+            self.details = t("mode.details_enclave", destinations=destinations_text(destinations))
         self.setToolTip(_tooltip_html(self.details))
         self.setAccessibleDescription(self.details)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.panel = DetailsPanel(self.toolTip(), self)
+        self.panel.label.linkActivated.connect(self._more)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
         """A click shows the same details as hovering, in a panel that stays open."""
@@ -52,6 +55,10 @@ class ModeIndicator(QLabel):
             self.show_details()
             return
         super().keyPressEvent(event)
+
+    def _more(self, _link: str) -> None:
+        self.panel.hide()
+        self.privacy_requested.emit()
 
     def show_details(self) -> None:
         """Open the panel just above the pill (the status bar sits at the window bottom)."""
@@ -68,7 +75,8 @@ class DetailsPanel(QFrame):
         super().__init__(parent, Qt.WindowType.Popup)
         self.setObjectName("modeDetails")
         self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.label = QLabel(html)
+        more = f'<p><a href="privacy">{escape(t("ui.privacy.more"))}</a></p>'
+        self.label = QLabel(html + more)
         self.label.setWordWrap(True)
         self.label.setTextFormat(Qt.TextFormat.RichText)
         self.label.setOpenExternalLinks(False)

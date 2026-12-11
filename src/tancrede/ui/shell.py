@@ -52,6 +52,7 @@ from tancrede.ui.mode_indicator import ModeIndicator
 from tancrede.ui.notes_view import NotesView
 from tancrede.ui.personality_dialog import PersonalityDialog
 from tancrede.ui.presenters import Theme
+from tancrede.ui.privacy import PRIVACY_GUIDE_PAGE, privacy_lines
 from tancrede.ui.projects_view import ProjectsView
 from tancrede.ui.proposal_view import ProposalView
 from tancrede.ui.worker import CancelToken, run_in_background
@@ -128,6 +129,7 @@ class DesktopShell(QMainWindow):
         self.load_indicator.setVisible(self.appearance.load_indicator)
         self.statusBar().addPermanentWidget(self.load_indicator)
         self.mode_indicator = ModeIndicator(ctx.mode, ctx.mode_overridden, ctx.destinations)
+        self.mode_indicator.privacy_requested.connect(self.show_privacy)
         self.statusBar().addPermanentWidget(self.mode_indicator)
         # Meetings start and end, the day changes: read the load again now and then.
         self.load_timer = QTimer(self)
@@ -221,6 +223,7 @@ class DesktopShell(QMainWindow):
             ("guide", self.open_guide, QKeySequence.StandardKey.HelpContents),
             ("commands", partial(self.run_command, "/aide"), None),
             ("shortcuts", self.show_shortcuts, None),
+            ("privacy", self.show_privacy, None),
             (None, None, None),
             ("logs", self.open_logs, None),
             ("report", self.report_problem, None),
@@ -247,6 +250,21 @@ class DesktopShell(QMainWindow):
         actions = [action for menu in menus for action in menu.actions()]
         lines = [t("ui.help.shortcuts"), *shortcut_lines(actions)]
         TextDialog(t("ui.help.shortcuts"), lines, self).exec()
+
+    def show_privacy(self) -> None:
+        """Help › Privacy: how data is protected, then this installation's settings."""
+        settings = self._ctx.settings
+        lines = privacy_lines(
+            mode=self._ctx.mode,
+            overridden=self._ctx.mode_overridden,
+            destinations=self._ctx.destinations,
+            excluded_labels=len(settings.classification.excluded_labels),
+            outlook=settings.outlook.enabled,
+            skip_private=settings.outlook.skip_private,
+        )
+        guide = QUrl(current_guide_url() + PRIVACY_GUIDE_PAGE)
+        link = (t("ui.help.privacy_guide"), partial(self._open_url, guide))
+        TextDialog(t("ui.help.privacy"), lines, self, link).exec()
 
     def open_logs(self) -> None:
         self._open_url(QUrl.fromLocalFile(str(log_folder(self._ctx.paths.logs_dir))))

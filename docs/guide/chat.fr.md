@@ -40,4 +40,6 @@ le menu Affichage. Les heures de travail et les seuils se règlent dans la secti
 ## Pastille de mode
 
 Toujours visible dans la barre d'état. En mode `open`, elle est rouge ; survolez-la ou
-cliquez dessus pour voir ce qui est envoyé, à quel modèle et à quelle adresse.
+cliquez dessus pour voir ce qui est envoyé, à quel modèle et à quelle adresse. Le panneau
+ouvert par un clic reste affiché jusqu'à Échap ou un clic ailleurs, et mène à
+**Aide › Confidentialité** ([Confidentialité](privacy.md)).
