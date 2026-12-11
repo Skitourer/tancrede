@@ -35,7 +35,9 @@ mail_folders = ["inbox", "sent"]   # or a path such as "Projects/Orion"
   Deleted Items), save a draft (never sent) or add a personal appointment without
   attendees; each one is a card you confirm.
 - Sending, deleting (to Deleted Items only), inviting and answering invitations need
-  `"send"`, `"delete"`, `"invite"`, `"respond"` in `actions`. The card only prepares: a
+  `"send"`, `"delete"`, `"invite"`, `"respond"` in `actions`. Tick them in
+  **Settings → Outlook**, with your mail domains, rather than editing the file; restart to
+  apply. The card only prepares: a
   dialog then shows exactly what Outlook would send (recipients, with external and
   never-seen addresses marked, full text, attachments), and its button only works after a
   few seconds. List your own domains in `internal_domains` so other addresses stand out.

@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
+from tancrede.config.folder_settings import value_end
 from tancrede.config.profiles import Profile
 from tancrede.config.settings import Settings
 
@@ -72,12 +73,21 @@ def activation(offer: Offer) -> tuple[str, dict[str, str]]:
 HEADER = re.compile(r"^\s*\[\s*([^\[\]]+?)\s*\]\s*(#.*)?$")
 
 
-def set_section_values(text: str, section: str, values: Mapping[str, str]) -> str:
-    """`text` with `key = value` set in `[section]` (added if missing); nothing else changes."""
+def set_section_values(
+    text: str, section: str, values: Mapping[str, str], comments: Sequence[str] = ()
+) -> str:
+    """`text` with `key = value` set in `[section]` (added if missing, with `comments`
+    after its values); a key commented out (`# key = …`) is replaced where it stands;
+    nothing else changes."""
     lines = text.splitlines()
     start = next((i for i, line in enumerate(lines) if _header(line) == section), None)
     if start is None:
-        block = ["", f"[{section}]", *(f"{key} = {value}" for key, value in values.items())]
+        block = [
+            "",
+            f"[{section}]",
+            *(f"{key} = {value}" for key, value in values.items()),
+            *comments,
+        ]
         while lines and not lines[-1].strip():
             lines.pop()
         return "\n".join(lines + block) + "\n"
@@ -85,9 +95,16 @@ def set_section_values(text: str, section: str, values: Mapping[str, str]) -> st
     missing: list[str] = []
     for key, value in values.items():
         pattern = re.compile(rf"^\s*{re.escape(key)}\s*=")
+        commented = re.compile(rf"^\s*#\s*{re.escape(key)}\s*=")
         index = next((i for i in range(start + 1, end) if pattern.match(lines[i])), None)
         if index is None:
+            index = next((i for i in range(start + 1, end) if commented.match(lines[i])), None)
+        if index is None:
             missing.append(f"{key} = {value}")
+        elif pattern.match(lines[index]):
+            stop = value_end(lines, index, end)  # an array may span several lines
+            lines[index:stop] = [f"{key} = {value}"]
+            end -= stop - index - 1
         else:
             lines[index] = f"{key} = {value}"
     last = end

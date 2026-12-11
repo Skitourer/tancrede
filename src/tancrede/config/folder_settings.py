@@ -34,11 +34,11 @@ def set_root_value(text: str, key: str, value: str) -> str:
             insert -= 1
         lines[insert:insert] = new
     else:
-        lines[start : _value_end(lines, start, root_end)] = new
+        lines[start : value_end(lines, start, root_end)] = new
     return "\n".join(lines) + "\n"
 
 
-def _value_end(lines: list[str], start: int, limit: int) -> int:
+def value_end(lines: list[str], start: int, limit: int) -> int:
     """Index after the last line of the value starting at `start` (arrays span lines)."""
     for end in range(start + 1, limit + 1):
         try:

@@ -42,8 +42,11 @@ l'application : ajoutez ou retirez des dossiers et des chemins exclus, puis « E
 indexer » ; l'indexation tourne en arrière-plan et la discussion reste utilisable.
 Réglages → Indexer maintenant les relit après de nombreux changements.
 
-Toutes les options sont dans le modèle commenté
-[`config.example.toml`](../config.example.toml). Les certificats HTTPS sont vérifiés avec
+Les actions Outlook et vos domaines de messagerie se règlent dans Réglages → Outlook
+(Outlook connecté) ; ils s'appliquent au prochain démarrage. `config init` écrit les clés
+facultatives de `[outlook]` et `[workload]` en commentaire avec leur valeur par défaut :
+retirez le `#` pour en changer une (`tancrede config edit`). Toutes les options sont dans le
+modèle commenté [`config.example.toml`](../config.example.toml). Les certificats HTTPS sont vérifiés avec
 le magasin de certificats du système : une autorité de certification d'entreprise reconnue
 par votre navigateur l'est aussi.
 

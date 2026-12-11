@@ -41,7 +41,10 @@ To choose the folders Tancrède reads, use Settings → Folders in the app: add 
 folders and excluded paths, then "Save and index"; indexing runs in the background and the
 chat stays usable. Settings → Index now reads them again after many changes.
 
-Every option is in the commented template
+The Outlook actions and your mail domains are set in Settings → Outlook (with Outlook
+connected); they apply at the next start. `config init` writes the optional `[outlook]` and
+`[workload]` keys commented out with their default value: remove the `#` to change one
+(`tancrede config edit`). Every option is in the commented template
 [`config.example.toml`](../config.example.toml). HTTPS certificates are checked against the
 system trust store, so a company certificate authority trusted by your browser is trusted
 too.
