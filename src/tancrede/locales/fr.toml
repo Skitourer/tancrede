@@ -130,6 +130,7 @@ unknown_proposal = "proposition inconnue : {id}."
 proposal_closed = "la proposition {id} est déjà {state}."
 
 [index]
+progress = "Fichiers lus : {count} — {name}"
 report = "Profil {profile} — indexés : {indexed}, inchangés : {unchanged}, exclus par marquage : {excluded}, illisibles : {non_extractable}, retirés : {removed}."
 emails = "Courriels Outlook dans l'index : {count}."
 mail_unavailable = "Outlook ne répond pas : courriels non mis à jour (ceux déjà indexés sont gardés)."

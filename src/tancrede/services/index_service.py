@@ -7,6 +7,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 from tancrede.adapters.outlook import (
@@ -84,10 +85,13 @@ class IndexService:
         self._mail_lock = threading.Lock()  # agent turns run on pool threads
         self._mail_read_at: float | None = None
 
-    def refresh(self) -> IndexReport:
+    def refresh(self, progress: Callable[[int, Path], None] | None = None) -> IndexReport:
+        """Read the allowed folders and the emails; `progress` hears of each file first."""
         report = IndexReport()
         seen: set[str] = set()
-        for path in self._sources.list_sources():
+        for count, path in enumerate(self._sources.list_sources(), start=1):
+            if progress is not None:
+                progress(count, path)
             key = str(path)
             seen.add(key)
             # Classified on every refresh: label configuration may have changed.

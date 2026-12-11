@@ -28,19 +28,35 @@ class AllowedFolders:
         return any(_within(resolved, f) for f in self._folders)
 
     def iter_files(self) -> Iterator[Path]:
-        """Walk allowed folders without following symlinks out of them."""
+        """Walk allowed folders without following symlinks out of them.
+
+        Only links and junctions are resolved: on Windows, resolving a path opens it, and
+        doing so for every file made a walk of a few thousand files take minutes.
+        """
         seen: set[Path] = set()
         for folder in self._folders:
-            if not folder.is_dir():
-                continue
-            for root, dirs, files in os.walk(folder, followlinks=False):
-                root_path = Path(root)
-                dirs[:] = [d for d in dirs if self.contains(root_path / d)]
-                for name in files:
-                    candidate = root_path / name
-                    if not self.contains(candidate):
+            if folder.is_dir():
+                yield from self._walk(folder, seen)
+
+    def _walk(self, folder: Path, seen: set[Path]) -> Iterator[Path]:
+        pending = [folder]  # resolved, allowed and not excluded
+        while pending:
+            with os.scandir(pending.pop()) as entries:
+                for entry in sorted(entries, key=lambda e: e.name):
+                    path = Path(entry.path)
+                    if entry.is_symlink() or entry.is_junction():
+                        target = self._linked_file(path)  # linked folders are not walked
+                        if target is not None and target not in seen:
+                            seen.add(target)
+                            yield target
+                    elif any(_within(path, excluded) for excluded in self._excluded):
                         continue
-                    resolved = candidate.resolve()
-                    if resolved not in seen and resolved.is_file():
-                        seen.add(resolved)
-                        yield resolved
+                    elif entry.is_dir(follow_symlinks=False):
+                        pending.append(path)
+                    elif entry.is_file(follow_symlinks=False) and path not in seen:
+                        seen.add(path)
+                        yield path
+
+    def _linked_file(self, link: Path) -> Path | None:
+        target = link.resolve()
+        return target if self.contains(target) and target.is_file() else None

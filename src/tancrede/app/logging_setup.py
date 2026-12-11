@@ -57,6 +57,12 @@ def configure_logging(profile: Profile, paths: ProfilePaths) -> None:
         handler.close()
     root.propagate = False
     root.setLevel(logging.INFO)
+    pdf = logging.getLogger("pypdf")
+    for handler in list(pdf.handlers):
+        pdf.removeHandler(handler)
+    # pypdf warns about every damaged PDF it still reads; on the terminal these warnings
+    # drowned `tancrede index`. They go to the log file only (redacted in `real`).
+    pdf.propagate = False
 
     if profile is Profile.REAL:
         paths.logs_dir.mkdir(parents=True, exist_ok=True)
@@ -66,8 +72,12 @@ def configure_logging(profile: Profile, paths: ProfilePaths) -> None:
         )
         file_handler.setFormatter(formatter)
         root.addHandler(file_handler)
+        pdf.addHandler(file_handler)
     else:
         formatter = logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s")
+
+    if not pdf.handlers:
+        pdf.addHandler(logging.NullHandler())
 
     stream = logging.StreamHandler(sys.stderr)
     stream.setFormatter(formatter)

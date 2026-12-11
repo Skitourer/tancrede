@@ -57,6 +57,7 @@ class Terminal:
     width: int = MAX_WIDTH
     symbols: bool = False  # ✓ ⚠ ✗ only when the stream's encoding can write them
     stream: TextIO | None = None  # None: sys.stdout at the time of writing
+    interactive: bool = False  # a person watches: progress lines are worth writing
 
     def paint(self, text: str, tone: Tone | None) -> str:
         if not self.color or tone is None or not text:
@@ -84,6 +85,23 @@ class Terminal:
     def say(self, text: str, tone: Tone | None = None) -> None:
         print(self.line(text, tone), file=self.stream or sys.stdout)
 
+    def progress(self, text: str) -> None:
+        """Rewrite the current line with `text` (cut to the width); nothing when redirected."""
+        if not self.interactive:
+            return
+        width = self.width - 1  # the last column would wrap on some consoles
+        shown = text if len(text) <= width else text[: width - 1] + "…"
+        stream = self.stream or sys.stdout
+        stream.write("\r" + shown.ljust(width))  # spaces, not ANSI: plain Windows consoles
+        stream.flush()
+
+    def end_progress(self) -> None:
+        """Clear the progress line so the next message starts on a clean line."""
+        if self.interactive:
+            stream = self.stream or sys.stdout
+            stream.write("\r" + " " * (self.width - 1) + "\r")
+            stream.flush()
+
 
 def wants_color(stream: TextIO, environ: Mapping[str, str]) -> bool:
     if environ.get("NO_COLOR"):
@@ -102,7 +120,8 @@ def terminal_for(
         # A console that refuses ANSI would show raw codes; FORCE_COLOR is the person's call.
         color = _enable_windows_ansi() or bool(environ.get("FORCE_COLOR"))
     width = min(MAX_WIDTH, shutil.get_terminal_size((MAX_WIDTH, 24)).columns)
-    return Terminal(color, width, color and _can_write(stream, "".join(SYMBOLS.values())), stream)
+    symbols = color and _can_write(stream, "".join(SYMBOLS.values()))
+    return Terminal(color, width, symbols, stream, stream.isatty())
 
 
 def display_names(path_refs: Iterable[str]) -> dict[str, str]:
