@@ -194,6 +194,8 @@ QListWidget#commandList::item:selected {{ background: {a.user_bubble}; color: {a
 QLabel#modeIndicator {{ border-radius: 9px; padding: 2px 10px; }}
 QLabel#modeIndicator[mode="local"] {{ background: {a.user_bubble}; color: {a.text}; }}
 QLabel#modeIndicator[mode="open"] {{ background: {OPEN_MODE_RED}; color: #ffffff; }}
+QFrame#modeDetails {{ background: {a.surface}; border: 1px solid {a.outline}; }}
+QFrame#modeDetails QLabel {{ background: {a.surface}; padding: 4px; }}
 {_terminal_rules(a) if a.terminal else ""}"""
 
 
