@@ -28,6 +28,15 @@ sépia et bleu, police et couleurs. Le menu Affichage ajoute un **style terminal
 et l'**heure de chaque message** ; les notes, les projets et les propositions y sont aussi
 (Ctrl+1…4).
 
+## Indicateur de charge
+
+La barre d'état affiche la charge mentale : ● **Charge : normale** (vert),
+◆ **Charge : élevée** (orange) ou ▲ **Surcharge** (rouge). Survolez-le pour lire les
+raisons (tâches en retard, échéances, réunions) ; cliquez dessus pour voir le plan du
+matin. Il suit vos modifications et se met à jour toutes les 15 minutes ; masquez-le depuis
+le menu Affichage. Les heures de travail et les seuils se règlent dans la section
+`[workload]` de la configuration.
+
 ## Pastille de mode
 
 Toujours visible dans la barre d'état. En mode `open`, elle est rouge ; survolez-la ou

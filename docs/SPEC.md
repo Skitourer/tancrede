@@ -179,6 +179,7 @@ Invented identities, paths and labels (e.g. `FICTIVE-SECRET`, `FICTIVE-INTERNAL`
 - T-LOAD-04 Meeting time: overlaps counted once, time outside the working hours not counted, events with an excluded label count by their time only; today's free time starts now; slots under 30 min are not free.
 - T-LOAD-05 Load level (normal, high, overload) follows the rules of §14.
 - T-LOAD-06 Every level above normal comes with its reasons.
+- T-LOAD-07 The load indicator shows the level and its reasons, follows confirmed cards, opens the morning brief on click, and can be hidden.
 - T-RITUAL-01 Opening ritual chosen by clock and history only: weekly review at the first opening of the ISO week (it counts as that day's morning plan), evening review at the first opening from 17:00, morning plan at the first opening of the day before 17:00; a disabled ritual is never offered; otherwise the daily brief.
 - T-RITUAL-02 Contents: morning = today's events, overload alert, first 3 priorities, stuck tasks; evening = tasks done today, tasks still open due today or overdue; weekly = tasks done in the last 7 days, open and overdue counts, tasks due within 7 days, stuck tasks.
 - T-RITUAL-03 `/matin`, `/soir`, `/semaine` show the ritual at any time, without model.
@@ -284,6 +285,7 @@ Daily brief and priorities (deterministic; model only adds a short advice when a
   - overload: at least one overdue task; more than 5 open tasks due within the next 7 days; or a saturated day today (meetings on ≥ 75 % of it) with a task due today or overdue;
   - high: 4 or 5 open tasks due within 7 days; meetings on ≥ 50 % of today; a task due today with less than 2 h free left; 2 saturated days or more among the 5 working days;
   - normal otherwise; without a calendar only the task rules apply. The brief and rituals show high load and overload in bold with their reasons.
+- load indicator: a pill in the status bar, left of the mode pill, shows the level with a symbol and words, never colour alone (green ● "Load: normal", orange ◆ "Load: high", red ▲ "Overload"); its tooltip lists the reasons; a click shows the morning brief (`/matin`). Refreshed at start, after a confirmed card or a `/tk` command, and every 15 min; can be hidden from the View menu (saved with the appearance).
 - shown at opening as the first assistant message, and on request.
 
 Rituals (deterministic, no model needed; `[rituals]` in `config.toml`, all on by default):

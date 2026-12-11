@@ -580,6 +580,7 @@ warmth_cordial = "Have a good day!"
 warmth_warm = "Keep going, the hardest part is done!"
 
 [ui.menu]
+load_indicator = "Load indicator"
 help = "Help"
 folders = "Folders…"
 index_now = "Index now"
@@ -940,3 +941,11 @@ saturated_today = "saturated day: {busy} of meetings, {free} free"
 busy_today = "today: {busy} of meetings, {free} free"
 tight_today = "{count} task(s) due today and only {free} free"
 saturated_days = "{count} saturated days in the next {days} working days"
+
+[ui.load]
+normal = "Load: normal"
+high = "Load: high"
+overload = "Overload"
+unknown = "Load: …"
+calm = "Nothing special: nothing overdue, few deadlines ahead."
+click = "Click to see the morning plan."
