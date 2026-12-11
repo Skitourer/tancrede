@@ -71,6 +71,7 @@ def activation(offer: Offer) -> tuple[str, dict[str, str]]:
 
 
 HEADER = re.compile(r"^\s*\[\s*([^\[\]]+?)\s*\]\s*(#.*)?$")
+ARRAY_HEADER = re.compile(r"^\s*\[\[\s*([^\[\]]+?)\s*\]\]\s*(#.*)?$")
 
 
 def set_section_values(
@@ -115,5 +116,10 @@ def set_section_values(
 
 
 def _header(line: str) -> str | None:
+    """Table name of a `[table]` line; `[[array]]` lines end a table too, so they are
+    returned in brackets, never equal to a table name."""
     match = HEADER.match(line)
-    return match.group(1) if match else None
+    if match:
+        return match.group(1)
+    array = ARRAY_HEADER.match(line)
+    return f"[{array.group(1)}]" if array else None

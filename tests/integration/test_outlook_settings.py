@@ -76,3 +76,16 @@ def test_activating_outlook_writes_its_options_commented(tmp_path: Path) -> None
     text = config.read_text(encoding="utf-8")
     assert "enabled = true\n" in text and "# actions = []" in text
     assert tomllib.loads(text)["outlook"] == {"enabled": True}
+
+
+def test_a_config_whose_outlook_section_is_followed_by_labels(tmp_path: Path) -> None:
+    # Bug found by the maintainer: no commented keys, then `[[classification…]]`.
+    config = tmp_path / "config.toml"
+    text = CONFIG.replace(
+        "# Actions Tancrède may propose.\n# actions = []\n# internal_domains = []\n", ""
+    )
+    config.write_text(text, encoding="utf-8")
+    settings = save_outlook(config, ["send"], ["orion.example"])
+    assert settings.outlook.actions == ["send"]
+    assert settings.outlook.internal_domains == ["orion.example"]
+    assert [r.name for r in settings.classification.excluded_labels] == ["FICTIVE-SECRET"]

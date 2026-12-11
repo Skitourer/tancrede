@@ -86,3 +86,14 @@ def test_a_value_on_several_lines_is_replaced_whole() -> None:
 def test_a_new_section_gets_its_comments() -> None:
     edited = set_section_values('mode = "enclave"\n', "outlook", {"enabled": "true"}, ["# x"])
     assert edited.endswith("[outlook]\nenabled = true\n# x\n")
+
+
+def test_keys_stay_in_the_section_before_an_array_of_tables() -> None:
+    # Bug found by the maintainer: Settings › Outlook wrote `actions` under the
+    # `[[classification.excluded_labels]]` that followed `[outlook]`.
+    text = '[outlook]\nenabled = true\n\n[[classification.excluded_labels]]\nname = "X"\n'
+    edited = set_section_values(text, "outlook", {"actions": '["send"]'})
+    assert edited == (
+        '[outlook]\nenabled = true\nactions = ["send"]\n\n'
+        '[[classification.excluded_labels]]\nname = "X"\n'
+    )
