@@ -57,9 +57,19 @@ def answer_html(answer: Answer) -> str:
     return "".join(parts)
 
 
+# `outlook: <date> <sender> — <subject> #<short id>` (SPEC §17): the id is for the model.
+EMAIL_REFERENCE = re.compile(r"^outlook:\s*(?P<title>.*?)\s*#[0-9a-f]+$")
+
+
 def sources_html(evidence: tuple[Evidence, ...]) -> str:
+    """Files show where and an excerpt; an email shows its date, sender and subject only."""
     parts = [f"<h3>{escape(t('ui.conversation.sources'))}</h3><ol>"]
     for e in evidence:
+        email = EMAIL_REFERENCE.match(e.path_ref)
+        if email:
+            title = t("ui.conversation.email_source", title=email["title"])
+            parts.append(f"<li><b>[{e.id}]</b> {escape(title)}</li>")
+            continue
         where = t(
             "ui.conversation.source", path=e.path_ref, locator=e.locator, version=e.source_version
         )
