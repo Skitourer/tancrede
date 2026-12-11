@@ -138,3 +138,17 @@ def test_conversation_menu_runs_the_chat_commands(shell: DesktopShell) -> None:
     assert "Nouvelle conversation" in shell.chat.transcript()
     shell.run_command("/oublier")
     assert len(shell.chat.cards()) == 1
+
+
+def test_mode_details_stay_open_after_the_click(shell: DesktopShell, qtbot: QtBot) -> None:
+    shell.show()
+    QTest.mouseClick(shell.mode_indicator, Qt.MouseButton.LeftButton)
+    panel = shell.mode_indicator.panel
+    qtbot.waitUntil(panel.isVisible)
+    qtbot.wait(300)  # the tooltip used to vanish once the button was released
+    assert panel.isVisible() and t("mode.details_enclave").split("\n")[0] in panel.label.text()
+    QTest.keyClick(panel, Qt.Key.Key_Escape)
+    assert not panel.isVisible()
+    shell.mode_indicator.setFocus()
+    QTest.keyClick(shell.mode_indicator, Qt.Key.Key_Return)
+    assert panel.isVisible()

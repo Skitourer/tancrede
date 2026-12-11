@@ -1,16 +1,17 @@
 """Mode indicator, always visible in the status bar (SPEC §4, T-MODE-05).
 
 Open mode shows a short red "Mode ouvert" pill; what leaves the machine and where it
-goes is shown on hover and on click (keyboard and touch users too).
+goes is shown on hover, and on click or Enter in a panel that stays open until Escape or
+a click elsewhere (a tooltip opened by a click closes as soon as the button is released).
 """
 
 from __future__ import annotations
 
 from html import escape
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QMouseEvent
-from PySide6.QtWidgets import QLabel, QToolTip, QWidget
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QKeyEvent, QMouseEvent
+from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
 
 from tancrede.app.destinations import Destination, destinations_text
 from tancrede.i18n import t
@@ -38,11 +39,43 @@ class ModeIndicator(QLabel):
             self.details = t("mode.details_enclave")
         self.setToolTip(_tooltip_html(self.details))
         self.setAccessibleDescription(self.details)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.panel = DetailsPanel(self.toolTip(), self)
 
-    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
-        """A click shows the same details as hovering."""
-        QToolTip.showText(self.mapToGlobal(self.rect().topLeft()), self.toolTip(), self)
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
+        """A click shows the same details as hovering, in a panel that stays open."""
+        self.show_details()
         event.accept()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt override
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.show_details()
+            return
+        super().keyPressEvent(event)
+
+    def show_details(self) -> None:
+        """Open the panel just above the pill (the status bar sits at the window bottom)."""
+        self.panel.adjustSize()
+        corner = self.mapToGlobal(QPoint(self.width(), 0))
+        self.panel.move(corner - QPoint(self.panel.width(), self.panel.height()))
+        self.panel.show()
+
+
+class DetailsPanel(QFrame):
+    """Popup with the mode details; Qt closes it on Escape or a click outside."""
+
+    def __init__(self, html: str, parent: QWidget) -> None:
+        super().__init__(parent, Qt.WindowType.Popup)
+        self.setObjectName("modeDetails")
+        self.setFrameShape(QFrame.Shape.StyledPanel)
+        self.label = QLabel(html)
+        self.label.setWordWrap(True)
+        self.label.setTextFormat(Qt.TextFormat.RichText)
+        self.label.setOpenExternalLinks(False)
+        self.label.setMinimumWidth(360)
+        self.label.setMaximumWidth(520)
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.label)
 
 
 def _tooltip_html(details: str) -> str:
