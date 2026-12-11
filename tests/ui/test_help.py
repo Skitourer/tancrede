@@ -143,7 +143,8 @@ def test_privacy_lines_follow_the_settings() -> None:
         skip_private=False,
     )
     assert t("ui.privacy.mode_open") in "\n".join(open_lines)
-    assert any("gpt-x" in line and "api.example.com" in line for line in open_lines)
+    destination = t("mode.destination", model="gpt-x", address="api.example.com")
+    assert "    " + destination in open_lines
     assert "  • " + t("ui.privacy.outlook_private_read") in open_lines
     overridden = privacy_lines(
         mode="enclave",
