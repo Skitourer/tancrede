@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/Skitourer/tancrede/compare/v0.8.0...v0.8.1) (2026-12-11)
+
+
+### Bug fixes
+
+* **w4:** keep Outlook settings inside [outlook] when labels follow it ([#96](https://github.com/Skitourer/tancrede/issues/96)) ([a12a8b7](https://github.com/Skitourer/tancrede/commit/a12a8b7816989829c86dfbdbe653a2841459c7c3))
+
 ## [0.8.0](https://github.com/Skitourer/tancrede/compare/v0.7.0...v0.8.0) (2026-12-11)
 
 
