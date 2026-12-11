@@ -568,6 +568,7 @@ warmth_cordial = "Bonne journée !"
 warmth_warm = "Courage, le plus dur est fait !"
 
 [ui.menu]
+help = "Aide"
 folders = "Dossiers…"
 index_now = "Indexer maintenant"
 views = "Affichage"
@@ -905,3 +906,13 @@ starting = "Indexation…"
 progress = "Indexation : {count} fichiers lus — {name}"
 done = "Indexation terminée : {indexed} nouveaux ou modifiés, {unchanged} inchangés, {excluded} ignorés, {removed} retirés."
 failed = "Indexation interrompue : {message}"
+
+[ui.help]
+guide = "Guide d'utilisation"
+commands = "Commandes de la discussion"
+shortcuts = "Raccourcis clavier"
+logs = "Ouvrir le dossier des journaux"
+report = "Signaler un problème…"
+report_copied = "Les versions de Tancrède, Python et Qt sont copiées : collez-les dans le signalement qui s'ouvre dans votre navigateur. Décrivez le problème avec des exemples inventés, jamais vos propres courriels ou documents."
+about = "À propos de Tancrède"
+copy = "Copier"

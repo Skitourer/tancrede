@@ -568,6 +568,7 @@ warmth_cordial = "Have a good day!"
 warmth_warm = "Keep going, the hardest part is done!"
 
 [ui.menu]
+help = "Help"
 folders = "Folders…"
 index_now = "Index now"
 views = "View"
@@ -905,3 +906,13 @@ starting = "Indexing…"
 progress = "Indexing: {count} files read — {name}"
 done = "Indexing done: {indexed} new or changed, {unchanged} unchanged, {excluded} skipped, {removed} removed."
 failed = "Indexing stopped: {message}"
+
+[ui.help]
+guide = "User guide"
+commands = "Chat commands"
+shortcuts = "Keyboard shortcuts"
+logs = "Open the log folder"
+report = "Report a problem…"
+report_copied = "The versions of Tancrède, Python and Qt are copied: paste them into the report that opens in your browser. Describe the problem with made-up examples, never your own emails or documents."
+about = "About Tancrède"
+copy = "Copy"
