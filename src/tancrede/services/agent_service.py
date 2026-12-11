@@ -82,6 +82,7 @@ from tancrede.services.personality_prompt import personality_instructions
 from tancrede.services.project_service import ProjectService
 from tancrede.services.proposal_service import ProposalService
 from tancrede.services.search_service import SearchService
+from tancrede.services.tame_shell import TameShell, TkResult, split_arguments
 from tancrede.services.workload_service import WorkloadService
 
 log = logging.getLogger(__name__)
@@ -163,6 +164,7 @@ class CardKind(StrEnum):
     MEMORY = "memory"  # a fact about the person to remember (T-MEM-01)
     PERSONALITY = "personality"
     FORGET = "forget"
+    TAME = "tame"  # tk asked a yes/no question about a `/tk` command: answer it
 
 
 @dataclass(frozen=True)
@@ -173,6 +175,7 @@ class Card:
     dimension: Dimension | None = None
     value: str | int | None = None
     source: str = "card"  # personality version source: "card", or "style" (T-STYLE-01)
+    arguments: tuple[str, ...] = ()  # `/tk` command to run again with the answer yes
 
 
 @dataclass(frozen=True)
@@ -181,6 +184,7 @@ class Decision:
     replacement: Card | None = None
     params: Mapping[str, object] = field(default_factory=dict[str, object])
     reset: bool = False  # the conversation was forgotten: clear the thread
+    then: AgentPlan | None = None  # work to run next on the worker (tk answered yes)
 
 
 @dataclass(frozen=True)
@@ -197,6 +201,13 @@ class AgentReply:
     history: tuple[PersonalityVersion, ...] = ()
     reset: bool = False
     facts: tuple[MemoryFact, ...] = ()  # `/memoire`: what Tancrède remembers
+    tame: TkResult | None = None  # `/tk`: what tk printed, shown only (never to a model)
+
+
+@dataclass(frozen=True)
+class TameRun:
+    arguments: tuple[str, ...]
+    confirmed: bool = False  # answer yes to tk's question
 
 
 @dataclass(frozen=True)
@@ -204,10 +215,13 @@ class AgentPlan:
     message: str
     reply: AgentReply | None = None  # already final
     legacy: TurnPlan | None = None  # keyword fallback, may need one model call
+    tame: TameRun | None = None  # `/tk`: run tk on the worker, no model
 
     @property
     def needs_worker(self) -> bool:
         """False when `finish` can run at once (local reply, fallback without model call)."""
+        if self.tame is not None:
+            return True
         if self.reply is not None:
             return False
         return self.legacy is None or self.legacy.request is not None
@@ -313,8 +327,10 @@ class AgentService:
         memory: MemoryRepository,
         style: StyleConsentRepository,
         emails: Callable[[], set[str]] | None = None,
+        tame: TameShell | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now().astimezone(),
     ) -> None:
+        self._tame = tame  # `/tk` commands; None: tasks are not kept in TAME
         self._router = router
         self._clock = clock
         self._fallback = fallback
@@ -369,6 +385,12 @@ class AgentService:
             log.info("agent.refused", extra={"code": "excluded_label"})
             return AgentPlan(text, AgentReply(local="assistant.refused"))
         command = parse_command(text)
+        if command is not None and command.kind is CommandKind.TAME and self._tame is not None:
+            # Run as typed, not stored: neither the command nor tk's output reach a model.
+            try:
+                return AgentPlan(text, tame=TameRun(split_arguments(str(command.value))))
+            except InvalidInput:
+                return AgentPlan(text, AgentReply(local="commands.tk_quotes"))
         if command is not None:
             return AgentPlan(text, self._command(command))
         self._conversations.add(self._conversation, "user", text)
@@ -383,8 +405,14 @@ class AgentService:
         plan: AgentPlan,
         cancelled: Callable[[], bool] = lambda: False,
         partial: Callable[[str], None] | None = None,
-    ) -> AgentRun | ModelResponse | None:
+    ) -> AgentRun | ModelResponse | TkResult | TaskStoreError | None:
         """Worker thread. `partial` receives the reply text while it is written."""
+        if plan.tame is not None:
+            assert self._tame is not None
+            try:
+                return self._tame.run(plan.tame.arguments, plan.tame.confirmed, cancelled)
+            except TaskStoreError as error:  # tk missing: said in the chat
+                return error
         if plan.legacy is not None:
             return self._fallback.call_model(plan.legacy)
         tools = ReadTools(
@@ -461,7 +489,11 @@ class AgentService:
 
     # --- finish (UI thread) ------------------------------------------------------------
 
-    def finish(self, plan: AgentPlan, result: AgentRun | ModelResponse | None) -> AgentReply:
+    def finish(
+        self, plan: AgentPlan, result: AgentRun | ModelResponse | TkResult | TaskStoreError | None
+    ) -> AgentReply:
+        if plan.tame is not None:
+            return _tame_reply(result)
         if plan.reply is not None:
             return plan.reply
         if plan.legacy is not None:
@@ -716,6 +748,9 @@ class AgentService:
                 self._conversations.forget(self._conversation)
                 self._conversation = self._conversations.start()
                 return Decision("commands.forgotten", reset=True)
+            case CardKind.TAME:  # the same command again, answering yes to tk's question
+                run = TameRun(card.arguments, confirmed=True)
+                return Decision("commands.tk_yes", then=AgentPlan(card.text, tame=run))
 
     def _decide_proposal(self, proposal: Proposal, accept: bool) -> Decision:
         try:
@@ -816,6 +851,8 @@ class AgentService:
             case CommandKind.ENERGY:
                 assert command.energy is not None
                 return AgentReply(legacy=self._fallback.check_in(command.energy))
+            case CommandKind.TAME:  # `prepare` runs it when TAME holds the tasks
+                return AgentReply(local="commands.tk_unavailable")
             case CommandKind.STYLE:
                 if command.value is None:
                     granted = self._style.granted()
@@ -824,6 +861,17 @@ class AgentService:
                 return AgentReply(local=f"commands.style_{'on' if command.value else 'off'}")
             case CommandKind.INVALID:
                 return AgentReply(local=command.error, params=dict(command.params))
+
+
+def _tame_reply(result: object) -> AgentReply:
+    if isinstance(result, TaskStoreError):
+        return AgentReply(local="tasks.failed", params={"message": str(result)})
+    if not isinstance(result, TkResult):  # cancelled: the view already said so
+        return AgentReply(local="ui.conversation.cancelled")
+    if not result.asked:
+        return AgentReply(tame=result)
+    card = Card(CardKind.TAME, text=result.command, arguments=result.arguments)
+    return AgentReply(tame=result, cards=(card,))
 
 
 def legacy_reply(reply: Reply, notice: str) -> AgentReply:

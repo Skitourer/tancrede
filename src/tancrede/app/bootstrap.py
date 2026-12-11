@@ -77,6 +77,7 @@ from tancrede.services.project_service import ProjectService
 from tancrede.services.proposal_service import ProposalService
 from tancrede.services.ritual_service import RitualService
 from tancrede.services.search_service import SearchService
+from tancrede.services.tame_shell import TameShell
 from tancrede.services.workload_service import WorkloadService
 
 log = logging.getLogger(__name__)
@@ -160,10 +161,22 @@ def task_store(settings: Settings, database: sqlite3.Connection) -> TaskStore:
     """
     if settings.tasks.store != "tame":
         return ProjectRepository(database)
-    cli = TameCli(settings.tasks.tame_command, settings.tasks.tame_home)
-    store = TameTaskStore(cli, TameLinkRepository(database), t("assistant.inbox_project"))
+    store = TameTaskStore(
+        tame_cli(settings), TameLinkRepository(database), t("assistant.inbox_project")
+    )
     store.list_projects()
     return store
+
+
+def tame_cli(settings: Settings) -> TameCli:
+    return TameCli(settings.tasks.tame_command, settings.tasks.tame_home)
+
+
+def tame_shell(settings: Settings, store: TaskStore) -> TameShell | None:
+    """`/tk` in the chat, only when TAME keeps the tasks (SPEC §16)."""
+    if not isinstance(store, TameTaskStore):
+        return None
+    return TameShell(tame_cli(settings), store.refresh)
 
 
 @dataclass(frozen=True)
@@ -290,6 +303,7 @@ def _wire(
         memory=MemoryRepository(database),
         style=StyleConsentRepository(database),
         emails=index.current_emails if outlook is not None else None,
+        tame=tame_shell(settings, project_repository),
     )
 
     if resolution.change is not None:  # recorded once startup succeeded (T-MODE-06)

@@ -33,6 +33,7 @@ class CommandKind(StrEnum):
     ENERGY = "energy"  # energy check-in (T-ENERGY-01)
     MEMORY = "memory"  # list what Tancrède remembers (T-MEM-01)
     MEMORY_FORGET = "memory_forget"  # forget one fact, by number
+    TAME = "tame"  # `/tk …`: the person's own tk command, run as typed (`value` = the rest)
     STYLE = "style"  # consent to style learning: `value` True/False, None to show (T-STYLE-01)
     INVALID = "invalid"  # message key in `error`, details in `params`
 
@@ -144,6 +145,8 @@ def parse_command(message: str) -> Command | None:
         return Command(CommandKind.HELP)
     if _is(name, "commands.names.personality"):
         return _personality(rest)
+    if _is(name, "commands.names.tame"):
+        return Command(CommandKind.TAME, value=rest.strip())
     if _is(name, "commands.names.new"):
         return Command(CommandKind.NEW)
     if _is(name, "commands.names.clear"):
@@ -237,6 +240,7 @@ def command_catalogue() -> tuple[Suggestion, ...]:
         if word:
             usage = f"{perso}{_name(f'personality.words.{word}')}"
         entries.append(Suggestion(usage + (" " if word == "preset" else ""), t(key)))
+    entries.append(Suggestion(f"/{_name('commands.names.tame')} ", t("commands.suggest.tame")))
     energy = f"/{_name('commands.names.energy')} "
     for level in Energy:
         usage = energy + _name(f"commands.energy.{level.value}")

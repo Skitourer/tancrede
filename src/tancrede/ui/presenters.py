@@ -20,6 +20,7 @@ from tancrede.i18n import t
 from tancrede.persistence.personality_repository import PersonalityVersion
 from tancrede.services.agent_service import AgentReply, Card, CardKind
 from tancrede.services.assistant_service import Reply, ReplyKind
+from tancrede.services.tame_shell import TkResult
 
 BRIEF_TASKS = 7
 
@@ -531,6 +532,28 @@ def agent_reply_html(reply: AgentReply) -> str:
         parts.append(f"<ul>{items}</ul>")
     elif reply.local == "commands.memory":
         parts.append(_paragraph(t("commands.memory_empty")))
+    if reply.tame is not None:
+        parts.append(tk_html(reply.tame))
+    return "".join(parts)
+
+
+def tk_html(result: TkResult) -> str:
+    """The typed command, then what tk printed as is (monospace), then how it ended."""
+    parts = [f"<p><code>{escape(result.command)}</code></p>"]
+    if result.output.text:
+        parts.append(
+            f"<pre style=\"font-family: '{CODE_FONT}'\">{escape(result.output.text)}</pre>"
+        )
+    if result.output.timed_out:
+        parts.append(_paragraph(t("commands.tk_timeout")))
+    elif result.output.exit_code is None:
+        parts.append(_paragraph(t("ui.conversation.cancelled")))
+    elif result.asked:
+        parts.append(_paragraph(t("commands.tk_asked")))
+    elif result.output.exit_code != 0:
+        parts.append(_paragraph(t("commands.tk_exit", code=result.output.exit_code)))
+    elif not result.output.text:
+        parts.append(_paragraph(t("commands.tk_silent")))
     return "".join(parts)
 
 
@@ -558,3 +581,5 @@ def describe_card(
             return t("agent.card.style", change=text, reason=card.text) if card.text else text
         case CardKind.FORGET:
             return t("agent.card.forget")
+        case CardKind.TAME:
+            return t("agent.card.tame", command=card.text)
