@@ -33,6 +33,7 @@ from tancrede.app.connectors import (
 )
 from tancrede.app.destinations import ConfirmOpen, destination, destinations_text
 from tancrede.app.gateway_check import check_gateways
+from tancrede.app.index_command import run_index
 from tancrede.app.terminal import Terminal, Tone
 from tancrede.config.connector_offers import Offer, configured
 from tancrede.config.profiles import (
@@ -67,6 +68,8 @@ class Console(Protocol):
     def ask(self, question: str, default: str = "") -> str: ...
     def secret(self, question: str) -> str: ...
     def interactive(self) -> bool: ...
+    def progress(self, text: str) -> None: ...
+    def end_progress(self) -> None: ...
 
 
 class TerminalConsole:
@@ -86,6 +89,12 @@ class TerminalConsole:
 
     def interactive(self) -> bool:
         return sys.stdin.isatty()
+
+    def progress(self, text: str) -> None:
+        self._terminal.progress(text)
+
+    def end_progress(self) -> None:
+        self._terminal.end_progress()
 
 
 def add_config_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:  # pyright: ignore[reportPrivateUsage]
@@ -149,7 +158,13 @@ def run_config(
                 outlook_finder=outlook_finder,
             )
         return _check(
-            profile, environ, config_path, getattr(args, "gateway", None), console, confirm_mode
+            profile,
+            environ,
+            config_path,
+            getattr(args, "gateway", None),
+            console,
+            confirm_mode,
+            offer_index=command == "init",
         )
     except (EOFError, KeyboardInterrupt):
         console.say(t("config.cancelled"), Tone.WARN)
@@ -166,6 +181,8 @@ def _check(
     gateway: str | None,
     console: Console,
     confirm_mode: ConfirmOpen,
+    *,
+    offer_index: bool = False,
 ) -> int:
     ctx = bootstrap(profile, environ=environ, config_path=config_path, confirm_mode=confirm_mode)
     try:
@@ -175,7 +192,15 @@ def _check(
                 console.say(t("config.check.missing_folder", path=folder), Tone.WARN)
         if ctx.mode_overridden:
             console.say(t("mode.stays_enclave"), Tone.WARN)
-        return check_gateways(ctx, gateway, console.say)
+        status = check_gateways(ctx, gateway, console.say)
+        # Right after `init`, so the person does not need a second command (maintainer ask).
+        if (
+            offer_index
+            and ctx.settings.allowed_folders
+            and _yes(console, t("config.init.index_now"), default=t("config.init.yes"))
+        ):
+            status = max(status, run_index(ctx, console))
+        return status
     finally:
         ctx.close()
 
@@ -387,8 +412,8 @@ def _write(target: Path, text: str, console: Console) -> None:
     console.say(t("config.init.written", path=target), Tone.OK)
 
 
-def _yes(console: Console, question: str) -> bool:
-    return console.ask(question, "non").lower() in YES_ANSWERS
+def _yes(console: Console, question: str, default: str = "non") -> bool:
+    return console.ask(question, default).lower() in YES_ANSWERS
 
 
 def _ask_mode(console: Console) -> Mode:

@@ -27,6 +27,7 @@ class ScriptedConsole:
         self._answers = list(answers)
         self._interactive = interactive
         self.lines: list[str] = []
+        self.progress_lines: list[str] = []
 
     def say(self, text: str, tone: Tone | None = None) -> None:
         self.lines.append(text)
@@ -42,6 +43,12 @@ class ScriptedConsole:
 
     def interactive(self) -> bool:
         return self._interactive
+
+    def progress(self, text: str) -> None:
+        self.progress_lines.append(text)
+
+    def end_progress(self) -> None:
+        pass
 
     @property
     def output(self) -> str:
@@ -80,7 +87,8 @@ def test_init_writes_config_then_checks_the_model(
 ) -> None:
     notes = tmp_path / "Notes"
     notes.mkdir()
-    console = ScriptedConsole(["", str(notes), "", fake_server, "2", f"{LABEL}, {LABEL}"])
+    answers = ["", str(notes), "", fake_server, "2", f"{LABEL}, {LABEL}", "non"]
+    console = ScriptedConsole(answers)
     assert _run(["config", "init"], clean_env, console) == 0, console.output
     assert console.unused == []
     data = tomllib.loads(_config_file(clean_env).read_text(encoding="utf-8"))
@@ -91,6 +99,22 @@ def test_init_writes_config_then_checks_the_model(
     assert [r.name for r in settings.classification.excluded_labels] == [LABEL]
     assert "1. base" in console.output
     assert "Passerelle local (127.0.0.1) : OK" in console.output and "pong" in console.output
+
+
+def test_init_indexes_the_folders_when_asked(
+    clean_env: dict[str, str], tmp_path: Path, fake_server: str
+) -> None:
+    # Asked by the maintainer: no separate `tancrede index` after the installation.
+    notes = tmp_path / "Notes"
+    notes.mkdir()
+    (notes / "orion.md").write_text("Orion bench booked on Thursday.", encoding="utf-8")
+    answers = ["", str(notes), "", fake_server, "2", LABEL, ""]  # Enter: index now
+    console = ScriptedConsole(answers)
+    assert _run(["config", "init"], clean_env, console) == 0, console.output
+    assert console.unused == []
+    assert "Indexer maintenant" in console.output
+    assert "indexés : 1" in console.output
+    assert console.progress_lines == ["Fichiers lus : 1 — orion.md"]
 
 
 def test_init_refuses_to_overwrite_without_force(clean_env: dict[str, str]) -> None:

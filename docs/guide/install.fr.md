@@ -7,8 +7,7 @@ Ollama), puis dans un terminal ordinaire (pas VS Code) :
 
 ```
 uv tool install tancrede
-tancrede config init      # quelques questions, écrit config.toml et teste le modèle
-tancrede index            # indexe les dossiers autorisés (en lecture seule)
+tancrede config init      # quelques questions, teste le modèle, puis indexe vos dossiers
 tancrede ui               # l'application de bureau
 tancrede shortcut         # facultatif : menu Démarrer (Windows) ou menu des applications (Linux)
 ```

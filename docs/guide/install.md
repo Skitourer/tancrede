@@ -7,8 +7,7 @@ then from a plain terminal (not VS Code):
 
 ```
 uv tool install tancrede
-tancrede config init      # a few questions, writes config.toml and tests the model
-tancrede index            # index the folders you allowed (read-only)
+tancrede config init      # a few questions, tests the model, then indexes your folders
 tancrede ui               # the desktop app
 tancrede shortcut         # optional: Start menu (Windows) or applications menu (Linux)
 ```

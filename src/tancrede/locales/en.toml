@@ -772,6 +772,8 @@ ask = "Activate {name}? (yes/no)"
 activated = "{name} activated. Backup: {backup}. Restart Tancrède to use it."
 
 [config.init]
+index_now = "Index your folders now? This reads every file once, it may take a few minutes"
+yes = "yes"
 intro = "Creating {path}. Press Enter to keep the value suggested in brackets, Ctrl+C to cancel."
 mode = "Mode: enclave (guardrails active, recommended) or open"
 use_tame = "TAME is installed ({path}). Keep tasks and projects in your TAME list rather than in Tancrède? Type “yes”"
