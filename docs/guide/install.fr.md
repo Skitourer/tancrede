@@ -37,6 +37,11 @@ tancrede shortcut         # facultatif : menu Démarrer (Windows) ou menu des ap
 
 ## Configuration
 
+Pour choisir les dossiers que Tancrède lit, utilisez Réglages → Dossiers dans
+l'application : ajoutez ou retirez des dossiers et des chemins exclus, puis « Enregistrer et
+indexer » ; l'indexation tourne en arrière-plan et la discussion reste utilisable.
+Réglages → Indexer maintenant les relit après de nombreux changements.
+
 Toutes les options sont dans le modèle commenté
 [`config.example.toml`](../config.example.toml). Les certificats HTTPS sont vérifiés avec
 le magasin de certificats du système : une autorité de certification d'entreprise reconnue

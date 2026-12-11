@@ -90,6 +90,7 @@ class AppContext:
     router: ModelRouter
     database: sqlite3.Connection
     index: IndexService
+    sources: LocalFolderRepository  # its folders change from the app (Settings › Folders)
     search: SearchService
     conversation: ConversationService
     notes: NoteService
@@ -303,6 +304,7 @@ def _wire(
         router=router,
         database=database,
         index=index,
+        sources=sources,
         search=search,
         conversation=conversation,
         notes=notes,

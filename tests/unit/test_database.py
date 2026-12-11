@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
+import time
 from pathlib import Path
 
-from tancrede.persistence.database import MIGRATIONS, open_database, schema_version
+from tancrede.persistence.database import MIGRATIONS, open_database, schema_version, transaction
 from tancrede.persistence.eval_repository import EvalRepository
 from tancrede.persistence.index_repository import Chunk, IndexRepository
 
@@ -58,3 +60,34 @@ def test_eval_journal_storage(memory_db: sqlite3.Connection) -> None:
     journal.add("answer", "mock", "mock", "fictitious prompt", "pong", 3)
     [record] = journal.list()
     assert (record.task_kind, record.latency_ms, record.rating) == ("answer", 3, None)
+
+
+def test_transactions_from_two_threads_wait_for_each_other(tmp_path: Path) -> None:
+    # The app indexes in the background while the chat writes: one shared connection.
+    conn = open_database(tmp_path / "shared.db")
+    inside, release = threading.Event(), threading.Event()
+    errors: list[Exception] = []
+
+    def first() -> None:
+        with transaction(conn):
+            inside.set()
+            release.wait(5)
+
+    def second() -> None:
+        inside.wait(5)
+        try:
+            with transaction(conn):
+                pass
+        except sqlite3.OperationalError as exc:  # "cannot start a transaction within…"
+            errors.append(exc)
+
+    threads = [threading.Thread(target=first), threading.Thread(target=second)]
+    for thread in threads:
+        thread.start()
+    inside.wait(5)
+    time.sleep(0.1)  # let the second thread try while the first is inside
+    release.set()
+    for thread in threads:
+        thread.join(5)
+    conn.close()
+    assert errors == []
