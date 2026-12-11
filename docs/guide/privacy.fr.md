@@ -51,7 +51,7 @@ tel quel.
 ## Outlook (Windows)
 
 Tancrède pilote l'Outlook de votre poste, sans serveur ni service en ligne. Les éléments
-privés et confidentiels sont ignorés (courriels) ou réduits à leurs horaires (rendez-vous),
+privés et confidentiels sont ignorés (courriels) ou réduits à leurs horaires et catégories (rendez-vous),
 sauf si `skip_private = false`. Rien n'est modifié sans votre confirmation ; envoyer,
 inviter, répondre à une invitation ou supprimer passe par une confirmation renforcée qui
 montre exactement ce qui part, et une suppression va dans Éléments supprimés, jamais

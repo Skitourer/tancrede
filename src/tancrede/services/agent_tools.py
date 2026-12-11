@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Any
 
-from tancrede.domain.calendar import CalendarEvent
+from tancrede.domain.calendar import CalendarEvent, TimeKind
 from tancrede.domain.day_load import DayLoad, duration
 from tancrede.domain.errors import SourceUnavailable, TaskStoreError
 from tancrede.domain.evidence import Evidence
@@ -393,7 +393,16 @@ def event_line(event: CalendarEvent) -> str:
     subject = "private event" if event.private else event.subject or "-"
     place = f" | {event.location}" if event.location else ""
     invitation = f" | invitation #{event.ref}" if event.invitation and event.ref else ""
-    return f"event {when} | {subject}{place}{invitation}"
+    kind = "" if event.kind is TimeKind.MEETING else f" | {KIND_NOTES[event.kind]}"
+    return f"event {when} | {subject}{place}{invitation}{kind}"
+
+
+KIND_NOTES = {
+    TimeKind.FOCUS: "focus block: free time to work, not a meeting",
+    TimeKind.AWAY: "leave or travel: not working",
+    TimeKind.PERSONAL: "personal time: not working",
+    TimeKind.FREE: "shown as free",
+}
 
 
 PROJECT_STATUSES = frozenset(s.value for s in ProjectStatus)
@@ -401,8 +410,17 @@ PROJECT_STATUSES = frozenset(s.value for s in ProjectStatus)
 
 def day_line(load: DayLoad) -> str:
     """Meeting time of one working day for the model: times only, never subjects."""
+    head = f"{load.day.isoformat()} {load.day:%a}:"
+    if load.off:
+        return f"{head} not working (leave, travel or personal time)"
     slots = ", ".join(f"{b:%H:%M}-{e:%H:%M}" for b, e in load.free_slots) or "none"
-    return (
-        f"{load.day.isoformat()} {load.day:%a}: meetings {duration(load.busy_minutes)}"
+    line = (
+        f"{head} meetings {duration(load.busy_minutes)}"
         f" ({load.share:.0%} of the working day), free {duration(load.free_minutes)}: {slots}"
     )
+    if load.focus_slots:
+        focus = ", ".join(f"{b:%H:%M}-{e:%H:%M}" for b, e in load.focus_slots)
+        line += f"; focus blocks {focus}"
+    if load.away_minutes or load.personal_minutes:
+        line += f"; not working {duration(load.away_minutes + load.personal_minutes)}"
+    return line

@@ -342,3 +342,54 @@ def test_mail_target_from_what_the_model_gives(reference: str, expected: str) ->
 def test_mail_target_needs_an_id() -> None:
     with pytest.raises(InvalidInput):
         mail_target("the email from Alex")
+
+
+def _blocked_calendar() -> FakeNamespace:
+    def at(hour: int, days: int = 0) -> datetime:
+        return MIDNIGHT + timedelta(days=days, hours=hour)
+
+    return FakeNamespace(
+        calendar=[
+            FakeAppointment("Point Orion", at(11), at(12)),
+            FakeAppointment("Webinaire", at(10), at(11), BusyStatus=0),  # shown as free
+            FakeAppointment("Rapport Helios", at(14), at(16), Categories="Rouge, Concentration"),
+            FakeAppointment("Dentiste", at(12), at(13), Sensitivity=2, Categories="Perso"),
+            FakeAppointment("Congés", at(0, 1), at(0, 2), AllDayEvent=True),
+            FakeAppointment("Atelier", at(9, 1), at(12, 1)),  # during the leave
+        ]
+    )
+
+
+def test_t_load_08_09_focus_leave_and_personal_time_are_not_meetings(
+    memory_db: sqlite3.Connection,
+) -> None:
+    # Asked by the maintainer: blocks kept to work, leave, travel and personal time
+    # must not count as meetings.
+    calendar = CalendarService(connector(_blocked_calendar()), FILTER)
+    service = WorkloadService(
+        ProjectRepository(memory_db),
+        ProposalRepository(memory_db),
+        lambda: TODAY,
+        calendar=calendar,
+        now=lambda: NOW,  # 9:30
+    )
+    workload = service.assess()
+    today, leave_day, *_ = workload.days
+    assert today.busy_minutes == 60  # only Point Orion; the webinar is shown as free
+    assert today.personal_minutes == 60  # private item, recognised by its category
+    assert today.focus_slots == ((MIDNIGHT + timedelta(hours=14), MIDNIGHT + timedelta(hours=16)),)
+    assert leave_day.off and leave_day.busy_minutes == 0
+    html = unescape(brief_html(workload))
+    assert "Concentration : 2 h (14:00–16:00)." in html and "Perso : 1 h." in html
+    assert "14:00–16:00 Rapport Helios — concentration" in html
+    assert "12:00–13:00 (privé) — perso" in html and "Dentiste" not in html
+    tools = ReadTools(
+        SearchService(IndexRepository(memory_db)),
+        ProjectService(ProjectRepository(memory_db)),
+        service.assess,
+        lambda text: "FICTIVE-SECRET" not in text,
+    )
+    answer = tools.run(ToolCall("get_workload", {}))
+    assert "focus blocks 14:00-16:00; not working 1 h" in answer
+    assert "not working (leave, travel or personal time)" in answer
+    assert "Rapport Helios | focus block: free time to work, not a meeting" in answer

@@ -275,7 +275,11 @@ def _wire(
     )  # Outlook actions, each one confirmed (issues #37, #38)
     proposals = ProposalService(database, proposal_repository, project_repository, mail)
     projects = ProjectService(project_repository)
-    calendar = CalendarService(outlook, classifier) if outlook is not None else None
+    calendar = (
+        CalendarService(outlook, classifier, rules=settings.workload.rules)
+        if outlook is not None
+        else None
+    )
     hours = WorkHours(
         settings.workload.day_start,
         settings.workload.day_end,

@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
+from html import unescape
 
 from tancrede.domain.day_load import DayLoad
 from tancrede.domain.evidence import Answer, AnswerStatus
 from tancrede.domain.projects import Task, TaskStatus
+from tancrede.domain.rituals import Ritual, RitualKind
 from tancrede.domain.workload import TaskItem, assess
 from tancrede.i18n import t
 from tancrede.services.assistant_service import Reply, ReplyKind
-from tancrede.ui.presenters import brief_html, reply_html
+from tancrede.ui.presenters import brief_html, meetings_line, reply_html, ritual_html
 
 TODAY = date(2027, 3, 10)
 
@@ -77,3 +79,22 @@ def test_high_load_is_shown_with_its_reason() -> None:
     html = unescape_quotes(brief_html(replace(assess([_items()[2]], TODAY), days=(busy,))))
     assert t("ui.brief.high") in html and "aujourd'hui : 5 h de réunions, 3 h 30 libres" in html
     assert t("ui.brief.overloaded") not in html
+
+
+def test_t_load_08_morning_plan_suggests_the_next_focus_block() -> None:
+    workload = assess(_items(), TODAY, 0)
+    noon = datetime.combine(TODAY, time(12))
+    focus = ((noon + timedelta(hours=2), noon + timedelta(hours=4)),)
+    day = DayLoad(TODAY, 510, 60, 300, ((noon, noon + timedelta(hours=5)),), focus_slots=focus)
+    ritual = Ritual(RitualKind.MORNING, replace(workload, days=(day,)), focus=workload.priorities)
+    title = workload.priorities[0].item.task.title
+    html = unescape(ritual_html(ritual))
+    assert f"Créneau de concentration 14:00–16:00 : idéal pour « {title} »." in html
+    assert "Concentration : 2 h (14:00–16:00)." in html
+    no_focus = Ritual(RitualKind.MORNING, workload, focus=workload.priorities)
+    assert "Créneau de concentration" not in unescape(ritual_html(no_focus))
+
+
+def test_t_load_09_a_day_off_says_so() -> None:
+    day = DayLoad(TODAY, 0, 0, 0, (), away_minutes=510)
+    assert meetings_line(day) == t("ui.brief.day_off")

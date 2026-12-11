@@ -9,7 +9,7 @@ from datetime import date, datetime
 from html import escape
 from typing import Any
 
-from tancrede.domain.calendar import CalendarEvent
+from tancrede.domain.calendar import CalendarEvent, TimeKind
 from tancrede.domain.day_load import DayLoad, LoadLevel, Reason, duration
 from tancrede.domain.evidence import Answer, AnswerStatus, Evidence
 from tancrede.domain.personality import Dimension, PersonalityProfile
@@ -237,7 +237,8 @@ def event_line(event: CalendarEvent) -> str:
     when = t("ui.brief.all_day") if event.all_day else hours
     subject = t("ui.brief.private_event") if event.private else event.subject or "-"
     place = f" ({event.location})" if event.location else ""
-    return f"{when} {subject}{place}"
+    kind = "" if event.kind is TimeKind.MEETING else t(f"ui.brief.kind_{event.kind.value}")
+    return f"{when} {subject}{place}{kind}"
 
 
 def _events_html(workload: Workload) -> str:
@@ -251,15 +252,41 @@ def _events_html(workload: Workload) -> str:
     return f"<p>{title}</p><ul>{items}</ul>{meetings}"
 
 
+def _slots(slots: tuple[tuple[datetime, datetime], ...]) -> str:
+    return ", ".join(f"{b:%H:%M}–{e:%H:%M}" for b, e in slots[:FREE_SLOTS_SHOWN])
+
+
 def meetings_line(load: DayLoad) -> str:
-    """Today's meeting time and the free slots left (SPEC §14)."""
-    slots = ", ".join(f"{b:%H:%M}–{e:%H:%M}" for b, e in load.free_slots[:FREE_SLOTS_SHOWN])
-    return t(
-        "ui.brief.meetings",
-        busy=duration(load.busy_minutes),
-        free=duration(load.free_minutes),
-        slots=f" ({slots})" if slots else "",
-    )
+    """Today's meeting time, the free slots left, focus blocks and time away (SPEC §14)."""
+    if load.off:
+        return t("ui.brief.day_off")
+    slots = _slots(load.free_slots)
+    parts = [
+        t(
+            "ui.brief.meetings",
+            busy=duration(load.busy_minutes),
+            free=duration(load.free_minutes),
+            slots=f" ({slots})" if slots else "",
+        )
+    ]
+    if load.focus_slots:
+        focus = duration(load.focus_minutes)
+        parts.append(t("ui.brief.focus", focus=focus, slots=_slots(load.focus_slots)))
+    if load.away_minutes:
+        parts.append(t("ui.brief.away", time=duration(load.away_minutes)))
+    if load.personal_minutes:
+        parts.append(t("ui.brief.personal", time=duration(load.personal_minutes)))
+    return " ".join(parts)
+
+
+def focus_suggestion(ritual: Ritual) -> str:
+    """Morning plan: the next focus block suits the first priority."""
+    days = ritual.workload.days
+    if not ritual.focus or not days or not days[0].focus_slots:
+        return ""
+    begin, end = days[0].focus_slots[0]
+    title = ritual.focus[0].item.task.title
+    return t("ui.ritual.focus_slot", slot=f"{begin:%H:%M}–{end:%H:%M}", title=title)
 
 
 def reason_text(reason: Reason) -> str:
@@ -321,6 +348,9 @@ def ritual_html(ritual: Ritual, advice: str = "") -> str:
                 parts.append(_paragraph(t(f"ui.ritual.energy_{ritual.energy.value}")))
             focus = [priority_line(p) for p in ritual.focus]
             parts.append(_section(t("ui.ritual.focus"), focus, ordered=True))
+            suggestion = focus_suggestion(ritual)
+            if suggestion:
+                parts.append(_paragraph(suggestion))
         case RitualKind.EVENING:
             parts.append(_paragraph(t("ui.ritual.done_today", count=len(ritual.done))))
             parts.append(_section(t("ui.ritual.done_list"), [_task_line(i) for i in ritual.done]))

@@ -4,12 +4,20 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Protocol
 
 from tancrede.adapters.extraction import ExtractedDocument
-from tancrede.domain.calendar import CalendarEvent, day_bounds
+from tancrede.domain.calendar import (
+    CalendarEvent,
+    TimeBlock,
+    TimeKind,
+    TimeRules,
+    day_bounds,
+    time_kind,
+)
 from tancrede.policy.classification import ClassificationFilter
 
 CACHE_SECONDS = 60.0  # the agent asks at every turn; Outlook is slow to query
@@ -27,9 +35,11 @@ class CalendarService:
         source: CalendarSource,
         classifier: ClassificationFilter,
         monotonic: Callable[[], float] = time.monotonic,
+        rules: TimeRules | None = None,
     ) -> None:
         self._source = source
         self._classifier = classifier
+        self._rules = rules or TimeRules()
         self._monotonic = monotonic
         self._cache: dict[tuple[datetime, datetime], tuple[float, list[CalendarEvent]]] = {}
 
@@ -37,17 +47,26 @@ class CalendarService:
         """Raises `SourceUnavailable` when the calendar cannot be read."""
         return [e for e in self._read(start, end) if self._allowed(e)]
 
-    def busy(self, start: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
-        """Times of the events that take time (not all-day ones), labelled ones included:
-        their time counts, nothing else about them is kept."""
-        return [(e.start, e.end) for e in self._read(start, end) if not e.all_day]
+    def blocks(self, start: datetime, end: datetime) -> list[TimeBlock]:
+        """Time and kind of every event, labelled ones included: their time counts, nothing
+        else about them is kept. All-day events count only as leave, travel or personal
+        time (a day off); "free" events take no time."""
+        return [
+            TimeBlock(e.start, e.end, e.kind)
+            for e in self._read(start, end)
+            if e.kind is not TimeKind.FREE
+            and (not e.all_day or e.kind in (TimeKind.AWAY, TimeKind.PERSONAL))
+        ]
 
     def _read(self, start: datetime, end: datetime) -> list[CalendarEvent]:
         key = (start, end)
         cached = self._cache.get(key)
         if cached is not None and self._monotonic() - cached[0] < CACHE_SECONDS:
             return cached[1]
-        events = sorted(self._source.events(start, end), key=lambda e: (e.start, e.end))
+        events = sorted(
+            (replace(e, kind=time_kind(e, self._rules)) for e in self._source.events(start, end)),
+            key=lambda e: (e.start, e.end),
+        )
         now = self._monotonic()
         self._cache = {k: v for k, v in self._cache.items() if now - v[0] < CACHE_SECONDS}
         self._cache[key] = (now, events)

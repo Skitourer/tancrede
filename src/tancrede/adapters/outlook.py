@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import logging
+import re
 import sys
 import unicodedata
 from collections.abc import Callable, Iterable
@@ -23,7 +24,7 @@ from typing import Any
 
 from tancrede.adapters.extraction import ExtractedDocument
 from tancrede.config.settings import OutlookConfig
-from tancrede.domain.calendar import CalendarEvent
+from tancrede.domain.calendar import CalendarEvent, ShowAs
 from tancrede.domain.errors import SourceUnavailable
 
 log = logging.getLogger(__name__)
@@ -36,6 +37,13 @@ CLASS_APPOINTMENT = 26
 CLASS_MAIL = 43
 PRIVATE_SENSITIVITIES = frozenset({2, 3})  # olPrivate, olConfidential
 MEETING_RECEIVED = 3  # OlMeetingStatus.olMeetingReceived
+SHOW_AS = {  # OlBusyStatus
+    0: ShowAs.FREE,
+    1: ShowAs.TENTATIVE,
+    2: ShowAs.BUSY,
+    3: ShowAs.OUT_OF_OFFICE,
+    4: ShowAs.ELSEWHERE,
+}
 
 MAIL_KIND = "email"
 MAIL_PREFIX = "outlook:"
@@ -261,8 +269,20 @@ class OutlookConnector:
     def _event(self, item: Any) -> CalendarEvent:
         start, end = local_time(item.Start), local_time(item.End)
         all_day = bool(item.AllDayEvent)
+        # Category names and "Show as" only say what the time is for (focus, leave…); they
+        # are read for private items too, whose subject and body stay unread.
+        categories = _categories(item.Categories)
+        show_as = SHOW_AS.get(int(item.BusyStatus or 0), ShowAs.BUSY)
         if self._config.skip_private and item.Sensitivity in PRIVATE_SENSITIVITIES:
-            return CalendarEvent("", start, end, all_day=all_day, private=True)
+            return CalendarEvent(
+                "",
+                start,
+                end,
+                all_day=all_day,
+                private=True,
+                categories=categories,
+                show_as=show_as,
+            )
         return CalendarEvent(
             subject=_text(item.Subject),
             start=start,
@@ -272,7 +292,14 @@ class OutlookConnector:
             detail=str(item.Body or "")[:MAX_EVENT_DETAIL_CHARS],
             ref=occurrence_ref(_text(item.EntryID), start),
             invitation=int(item.MeetingStatus or 0) == MEETING_RECEIVED,
+            categories=categories,
+            show_as=show_as,
         )
+
+
+def _categories(value: object) -> tuple[str, ...]:
+    """Outlook joins categories with the system list separator ("," or ";")."""
+    return tuple(part.strip() for part in re.split(r"[,;]", _text(value)) if part.strip())
 
 
 def windows_date_format(moment: datetime) -> str:
