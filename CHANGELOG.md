@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/Skitourer/tancrede/compare/v0.7.0...v0.8.0) (2026-12-11)
+
+
+### Features
+
+* **w4:** set the Outlook actions from Settings and show every option in config.toml ([#94](https://github.com/Skitourer/tancrede/issues/94)) ([d0fb654](https://github.com/Skitourer/tancrede/commit/d0fb654516626fe1b78f40d6d00629252970b342))
+
 ## [0.7.0](https://github.com/Skitourer/tancrede/compare/v0.6.0...v0.7.0) (2026-12-11)
 
 
