@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.0](https://github.com/Skitourer/tancrede/compare/v0.1.0-dev.2...v0.1.0) (2026-12-10)
+## [0.1.0](https://github.com/Skitourer/tancrede/compare/v0.1.0.dev2...v0.1.0) (2026-12-10)
 
 
 ### ⚠ BREAKING CHANGES
