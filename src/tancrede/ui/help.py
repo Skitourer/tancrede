@@ -1,9 +1,9 @@
-"""Help menu: user guide, chat commands, shortcuts, logs, bug report and About."""
+"""Help menu: user guide, chat commands, shortcuts, privacy, logs, bug report and About."""
 
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from html import escape
 from pathlib import Path
 
@@ -57,7 +57,14 @@ def lines_html(lines: Iterable[str]) -> str:
 class TextDialog(QDialog):
     """A read-only text with Copy and Close (About, keyboard shortcuts)."""
 
-    def __init__(self, title: str, lines: list[str], parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        title: str,
+        lines: list[str],
+        parent: QWidget | None = None,
+        link: tuple[str, Callable[[], object]] | None = None,
+    ) -> None:
+        """`link` (label, action) adds a button, for example to open a guide page."""
         super().__init__(parent)
         self.setWindowTitle(title)
         self.resize(620, 480)
@@ -68,6 +75,10 @@ class TextDialog(QDialog):
         box = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         copy = box.addButton(t("ui.help.copy"), QDialogButtonBox.ButtonRole.ActionRole)
         copy.clicked.connect(self.copy)
+        if link is not None:
+            label, action = link
+            button = box.addButton(label, QDialogButtonBox.ButtonRole.HelpRole)
+            button.clicked.connect(action)
         box.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
         layout.addWidget(self.text)

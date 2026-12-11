@@ -62,6 +62,8 @@ Set at install in `config.toml` (`mode = "enclave" | "open"`); default `enclave`
 - Blocking warning at first launch (data may leave the machine; no confidentiality guarantee), naming each configured model and its address; persistent mode indicator in the UI (red "Mode ouvert" pill) whose hover and click show what is sent, to which models and addresses. `config init` confirms open mode only once the server and model are chosen, with the same details.
 - Classification filter optional (applied if labels are configured).
 
+Help › Privacy explains both modes, what is sent to models, excluded labels, pseudonyms and Outlook, then shows the installation's settings (mode, models and addresses, number of excluded labels, Outlook and private items); the mode pill's click panel links to it, and the user guide has the same page.
+
 ## 5. Classification
 - Labels are configuration, not code: `classification.excluded_labels` (list of label names + detection patterns) and `classification.included_labels`. The repo ships no real label, only fictitious ones in `fixtures/`.
 - Pattern = plain string, matched case-insensitively as a whole token (not inside a longer word or label).

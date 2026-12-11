@@ -50,6 +50,7 @@ plugins:
             The chat: La conversation
             Tasks in TAME: Tâches dans TAME
             Outlook (Windows): Outlook (Windows)
+            Privacy: Confidentialité
             Try without your data: Essayer sans vos données
             Operations: Exploitation
             Contributing: Contribuer
@@ -78,6 +79,7 @@ nav:
       - The chat: guide/chat.md
       - Tasks in TAME: guide/tame.md
       - Outlook (Windows): guide/outlook.md
+      - Privacy: guide/privacy.md
       - Try without your data: guide/try.md
   - Operations: operations.md
   - Contributing: contributing.md
