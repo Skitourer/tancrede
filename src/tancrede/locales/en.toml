@@ -114,6 +114,7 @@ invalid_status = "invalid status: “{value}”."
 nothing_to_change = "nothing to change."
 action_target = "the {action} action cannot target {target}."
 unknown_target = "unknown target: {target}."
+tk_quotes = "unclosed quote."
 strong_confirmation_required = "this action leaves the mailbox or cannot be undone: it goes through the strong confirmation."
 strong_changed = "the item changed in Outlook since the preview: nothing was done, check the preview and confirm again."
 unknown_not_accepted = "addresses never seen before were not accepted: nothing was done."
@@ -302,6 +303,7 @@ legacy_summary = "(answer in simple mode)"
 cards_suffix = " [{count} card(s) proposed]"
 
 [agent.card]
+tame = "tk asks for confirmation of “{command}”. Yes runs this command again, answering yes."
 memory = "Remember about you: “{text}” (visible and erasable with /memory)"
 memory_saved = "Remembered. /memory to see what I know about you."
 note = "Save the note: “{text}”"
@@ -314,6 +316,13 @@ note_saved = "Note saved."
 failed = "Nothing was applied: {message}"
 
 [commands]
+tk_quotes = "Unclosed quote: the tk command was not run."
+tk_unavailable = "/tk works when your tasks are in TAME ([tasks] store = \"tame\" in config.toml, or tancrede config connectors)."
+tk_yes = "Answer yes sent to tk."
+tk_timeout = "tk did not answer within 60 s: command stopped."
+tk_asked = "tk is waiting for an answer: choose Yes or No below."
+tk_exit = "tk ended with code {code}."
+tk_silent = "tk printed nothing."
 memory = "What I remember about you (you confirmed it):"
 memory_item = "{id}. {text}"
 memory_empty = "Nothing yet. Say for example “remember that I prefer meetings in the morning”."
@@ -340,6 +349,7 @@ help = """## Direct commands (without the model)
 • `/clear`: clear the screen; the conversation goes on and I remember it
 • `/new`: start a new conversation (I start from scratch, the previous one stays stored)
 • `/forget`: delete the current conversation (after confirmation)
+• `/tk <command>`: a TAME command, run as typed (e.g. `/tk next`, `/tk 3 done`); its questions show Yes / No, its output is never sent to the model
 Type `/` in the input box to see the commands: ↑ ↓ to choose, Tab or Enter to complete.
 You can also simply ask: “be more brief”, “be more formal”… I will propose the change."""
 show = "Current personality (change it with /style <dimension> <value>):"
@@ -360,6 +370,7 @@ bad_preset = "Unknown preset. Possible presets: {names}."
 off_state = "Style off"
 
 [commands.suggest]
+tame = "a tk command, run as typed (e.g. /tk next, /tk 3 done)"
 memory = "what I remember about you; /memory forget <n> to erase one"
 style = "style learning: status, /learn on or /learn off"
 energy_low = "low energy today: one priority"
@@ -384,6 +395,7 @@ apply_preset = "apply this preset"
 set_dimension = "set: {dimension}"
 
 [commands.names]
+tame = "tk"
 memory = "memory memoire mémoire"
 style = "learn learning"
 energy = "energy energie énergie"
@@ -591,6 +603,8 @@ en = "English"
 restart = "The new language will be used at the next start of Tancrède."
 
 [ui.chat]
+yes = "Yes"
+no = "No"
 dump_notes = "{count} note(s) or idea(s) to keep: confirm the ones you want to save."
 worries = "What is on your mind (nothing is saved; naming it often helps to see more clearly):"
 trimmed = "Older messages hidden to keep the window light: they stay stored."

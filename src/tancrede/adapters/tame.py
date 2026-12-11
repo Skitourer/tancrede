@@ -39,6 +39,18 @@ INBOX_KEY = ""  # tasks without a project
 TW_DATE = "%Y%m%dT%H%M%SZ"
 
 Runner = Callable[[Sequence[str]], str]
+TYPED_COLUMNS = 90  # characters per line of the chat column in a monospace font
+TYPED_TIMEOUT_S = 60  # a command typed by the person (`/tk`): large reports, slow disks
+POLL_S = 0.2  # how often a typed command checks for Cancel
+
+
+@dataclass(frozen=True)
+class TkOutput:
+    """What a typed `tk` command printed (stdout then stderr) and its exit code."""
+
+    text: str
+    exit_code: int | None  # None: stopped (Cancel or timeout)
+    timed_out: bool = False
 
 
 class TameCli:
@@ -49,6 +61,8 @@ class TameCli:
         self._env = dict(os.environ, NO_COLOR="1")
         if home is not None:
             self._env["TAME_HOME"] = str(home)
+        # Typed commands are shown in the chat column: UTF-8 text, tables at its width.
+        self._typed_env = dict(self._env, PYTHONIOENCODING="utf-8", COLUMNS=str(TYPED_COLUMNS))
 
     def __call__(self, args: Sequence[str]) -> str:
         action = args[1] if args and args[0] != "add" and len(args) > 1 else args[0]
@@ -72,6 +86,48 @@ class TameCli:
             log.warning("tame.failed", extra={"code": done.returncode})
             raise TaskStoreError("tame_failed", action=action, exit_code=done.returncode)
         return done.stdout
+
+    def typed(
+        self,
+        args: Sequence[str],
+        answer: str = "",
+        cancelled: Callable[[], bool] = lambda: False,
+        timeout: float = TYPED_TIMEOUT_S,
+    ) -> TkOutput:
+        """Run what the person typed after `/tk`, exactly; `answer` goes to tk's questions.
+
+        Still an argument list, never a shell line: only `tk` can run. Without `answer`,
+        tk reads end of input at its confirmation question and does nothing.
+        """
+        try:
+            process = subprocess.Popen(  # noqa: S603 - argument list, no shell
+                [self._command, *args],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=self._typed_env,
+                creationflags=NO_WINDOW if sys.platform == "win32" else 0,
+            )
+        except FileNotFoundError:
+            raise TaskStoreError("tame_missing", command=self._command) from None
+        pending: str | None = answer
+        waited = 0.0
+        while True:
+            try:
+                out, err = process.communicate(pending, timeout=POLL_S)
+                break
+            except subprocess.TimeoutExpired:
+                pending = None  # the answer is written once
+                waited += POLL_S
+                if cancelled() or waited >= timeout:
+                    process.kill()
+                    out, err = process.communicate()
+                    return TkOutput(_joined(out, err), None, timed_out=waited >= timeout)
+        log.info("tame.typed", extra={"code": process.returncode})
+        return TkOutput(_joined(out, err), process.returncode)
 
 
 @dataclass(frozen=True)
@@ -301,3 +357,7 @@ class TameTaskStore:
                 self._run([task.uuid, "stop"])
             case _:
                 pass
+
+
+def _joined(out: str | None, err: str | None) -> str:
+    return "\n".join(part.rstrip() for part in (out or "", err or "") if part.strip())

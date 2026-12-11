@@ -20,8 +20,22 @@ flowchart LR
   recurrence keep working.
 - If you change a task in `tk` while a card is waiting, the card is not applied and a new
   one is proposed.
-- Tancrède never deletes, purges or undoes anything in TAME; reopening a completed task is
-  refused (TAME cannot reopen tasks). Project names cannot contain spaces in TAME, so
+- On its own, Tancrède never deletes, purges or undoes anything in TAME; reopening a
+  completed task is refused (TAME cannot reopen tasks). Project names cannot contain spaces in TAME, so
   « Projet Helios » becomes `Projet-Helios`.
 - If `tk` cannot be found, Tancrède stops with a clear message rather than silently using
   its own database.
+
+## `tk` commands in the chat
+
+Type `/tk` followed by any `tk` command, as in a terminal: `/tk next`, `/tk 3 done`,
+`/tk add project:Orion due:friday -- Book the bench`. Tancrède runs `tk` with exactly
+these words and shows what it prints.
+
+- Every command works, deletions included: you type it knowingly. Only `tk` runs; `;`, `|`
+  or `>` are passed to `tk` as words, never to a shell.
+- When `tk` asks a question (« Delete task 3? »), the chat shows Yes and No; Yes runs the
+  same command again, answering yes.
+- What `tk` prints is never sent to the model, nor kept in the conversation.
+- A command stops after 60 s, or when you press Cancel. Commands that open an editor
+  (`tk config edit`) work on Windows; on Linux, use a terminal.

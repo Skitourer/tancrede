@@ -114,6 +114,7 @@ invalid_status = "statut invalide : « {value} »."
 nothing_to_change = "rien à modifier."
 action_target = "l'action {action} ne peut pas viser {target}."
 unknown_target = "cible inconnue : {target}."
+tk_quotes = "guillemet non fermé."
 strong_confirmation_required = "cette action quitte la boîte aux lettres ou ne s'annule pas : elle passe par la confirmation renforcée."
 strong_changed = "l'élément a changé dans Outlook depuis l'aperçu : rien n'a été fait, revoyez l'aperçu et confirmez à nouveau."
 unknown_not_accepted = "des adresses jamais vues n'ont pas été acceptées : rien n'a été fait."
@@ -302,6 +303,7 @@ legacy_summary = "(réponse en mode simple)"
 cards_suffix = " [{count} carte(s) proposée(s)]"
 
 [agent.card]
+tame = "tk demande une confirmation pour « {command} ». Répondre oui exécute à nouveau cette commande en répondant oui."
 memory = "Retenir sur vous : « {text} » (visible et effaçable avec /memoire)"
 memory_saved = "C'est retenu. /memoire pour voir ce que je sais de vous."
 note = "Enregistrer la note : « {text} »"
@@ -314,6 +316,13 @@ note_saved = "Note enregistrée."
 failed = "Rien n'a été appliqué : {message}"
 
 [commands]
+tk_quotes = "Guillemet non fermé : la commande tk n'a pas été lancée."
+tk_unavailable = "/tk fonctionne quand vos tâches sont dans TAME ([tasks] store = \"tame\" dans config.toml, ou tancrede config connectors)."
+tk_yes = "Réponse oui envoyée à tk."
+tk_timeout = "tk n'a pas répondu en 60 s : commande arrêtée."
+tk_asked = "tk attend une réponse : choisissez Oui ou Non ci-dessous."
+tk_exit = "tk a terminé avec le code {code}."
+tk_silent = "tk n'a rien affiché."
 memory = "Ce que je retiens de vous (vous l'avez confirmé) :"
 memory_item = "{id}. {text}"
 memory_empty = "Rien pour l'instant. Dites par exemple « retiens que je préfère les réunions le matin »."
@@ -340,6 +349,7 @@ help = """## Commandes directes (sans passer par le modèle)
 • `/effacer` : vider l'écran ; la conversation continue et je m'en souviens
 • `/nouvelle` : commencer une nouvelle conversation (je repars de zéro, l'ancienne reste enregistrée)
 • `/oublier` : supprimer la conversation en cours (après confirmation)
+• `/tk <commande>` : une commande TAME, exécutée telle quelle (ex. `/tk next`, `/tk 3 done`) ; ses questions s'affichent avec Oui / Non, sa sortie n'est jamais envoyée au modèle
 Tapez `/` dans la zone de saisie pour voir les commandes : ↑ ↓ pour choisir, Tab ou Entrée pour compléter.
 Vous pouvez aussi simplement demander : « sois plus bref », « vouvoie-moi »… je proposerai le changement."""
 show = "Personnalité actuelle (modifiable avec /perso <dimension> <valeur>) :"
@@ -360,6 +370,7 @@ bad_preset = "Profil inconnu. Profils possibles : {names}."
 off_state = "Style désactivé"
 
 [commands.suggest]
+tame = "une commande tk, exécutée telle quelle (ex. /tk next, /tk 3 done)"
 memory = "ce que je retiens de vous ; /memoire oublier <n> pour en effacer un"
 style = "apprentissage du style : état, /apprendre oui ou /apprendre non"
 energy_low = "énergie basse aujourd'hui : une seule priorité"
@@ -384,6 +395,7 @@ apply_preset = "appliquer ce profil"
 set_dimension = "régler : {dimension}"
 
 [commands.names]
+tame = "tk"
 memory = "memoire mémoire memory souvenirs"
 style = "apprendre apprentissage"
 energy = "energie énergie energy"
@@ -591,6 +603,8 @@ en = "English"
 restart = "La nouvelle langue sera utilisée au prochain démarrage de Tancrède."
 
 [ui.chat]
+yes = "Oui"
+no = "Non"
 dump_notes = "{count} note(s) ou idée(s) à garder : confirmez celles que vous voulez enregistrer."
 worries = "Ce qui vous préoccupe (rien n'est enregistré ; le nommer aide souvent à y voir plus clair) :"
 trimmed = "Messages plus anciens masqués pour garder la fenêtre légère : ils restent enregistrés."

@@ -33,7 +33,14 @@ from tancrede.domain.errors import TancredeError
 from tancrede.domain.strong_actions import STRONG_ACTIONS
 from tancrede.domain.text import normalize
 from tancrede.i18n import t
-from tancrede.services.agent_service import AgentPlan, AgentReply, AgentService, Card, Decision
+from tancrede.services.agent_service import (
+    AgentPlan,
+    AgentReply,
+    AgentService,
+    Card,
+    CardKind,
+    Decision,
+)
 from tancrede.services.chat_commands import Suggestion, suggest
 from tancrede.services.project_service import ProjectService
 from tancrede.ui.appearance import mix
@@ -249,10 +256,10 @@ class ActionCard(QFrame):
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.strong = card.proposal is not None and card.proposal.action.kind in STRONG_ACTIONS
-        self.confirm_button = QPushButton(
-            t("ui.proposals.prepare" if self.strong else "ui.proposals.confirm")
-        )
-        self.reject_button = QPushButton(t("ui.proposals.reject"))
+        question = card.kind is CardKind.TAME  # tk's own yes/no question
+        confirm = "ui.proposals.prepare" if self.strong else "ui.proposals.confirm"
+        self.confirm_button = QPushButton(t("ui.chat.yes" if question else confirm))
+        self.reject_button = QPushButton(t("ui.chat.no" if question else "ui.proposals.reject"))
         self.reject_button.setObjectName("secondary")
         self.status.hide()
         buttons = QHBoxLayout()
@@ -527,6 +534,9 @@ class ChatView(QWidget):
                 self.add_bubble("assistant", _note(decision.status))
             elif decision.replacement is not None:
                 self.add_card(decision.replacement)
+            if decision.then is not None and not self.busy:
+                self._follow = True
+                self.run_plan(decision.then)
         self.changed.emit()
 
     # --- turn -------------------------------------------------------------------
@@ -543,7 +553,10 @@ class ChatView(QWidget):
     def submit(self, message: str) -> None:
         """Run one turn for a message already shown (menu commands use it too)."""
         self._follow = True
-        plan = self._agent.prepare(message)  # local and fast
+        self.run_plan(self._agent.prepare(message))  # `prepare` is local and fast
+
+    def run_plan(self, plan: AgentPlan) -> None:
+        """Finish at once, or run the model or tk on the worker with a pending bubble."""
         if not plan.needs_worker:
             self._show(self._agent.finish(plan, None))
             return
@@ -585,7 +598,7 @@ class ChatView(QWidget):
 
     def _show(self, reply: AgentReply) -> None:
         self.show_reply(reply)
-        if reply.cards:
+        if reply.cards or reply.tame is not None:  # tk may have changed tasks
             self.changed.emit()
 
     def _failed(self, error: Exception) -> None:
