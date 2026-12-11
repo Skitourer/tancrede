@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import httpx
 import pytest
 
 from tancrede.config.settings import parse_settings
-from tancrede.config.template import ConfigAnswers, render_config
+from tancrede.config.template import TEMPLATE_URL, ConfigAnswers, inline_array, render_config
 from tancrede.domain.errors import ModelUnavailable
 from tancrede.models import list_models
 
@@ -73,3 +74,20 @@ def test_list_models_connection_error() -> None:
 
     with pytest.raises(ModelUnavailable, match="connexion impossible"):
         list_models("http://localhost:1/v1", transport=httpx.MockTransport(handler))
+
+
+def test_optional_keys_are_written_commented_with_their_real_defaults() -> None:
+    # Asked by the maintainer: the generated file must show what can be changed.
+    text = render_config(
+        ConfigAnswers(mode="enclave", base_url="http://x/v1", model="m", outlook=True)
+    )
+    settings = parse_settings(tomllib.loads(text))
+    assert settings.outlook.enabled and settings.outlook.actions == []
+    assert TEMPLATE_URL in text and "# actions = []" in text and "# focus = [" in text
+    uncommented = re.sub(r"^# (\w+ = )", r"\1", text, flags=re.MULTILINE)
+    assert parse_settings(tomllib.loads(uncommented)) == settings  # same values as defaults
+
+
+def test_inline_array() -> None:
+    assert inline_array(["send", 'a "b"']) == '["send", "a \\"b\\""]'
+    assert inline_array([]) == "[]"

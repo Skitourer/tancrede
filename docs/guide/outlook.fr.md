@@ -40,7 +40,9 @@ mail_folders = ["inbox", "sent"]   # ou un chemin comme "Projets/Orion"
   envoyé) ou d'ajouter un rendez-vous personnel sans participants ; chacun est une carte que
   vous confirmez.
 - Envoyer, supprimer (vers Éléments supprimés seulement), inviter et répondre aux
-  invitations demandent `"send"`, `"delete"`, `"invite"`, `"respond"` dans `actions`. La
+  invitations demandent `"send"`, `"delete"`, `"invite"`, `"respond"` dans `actions`.
+  Cochez-les dans **Réglages → Outlook**, avec vos domaines de messagerie, plutôt que
+  d'éditer le fichier ; redémarrez pour appliquer. La
   carte ne fait que préparer : une fenêtre montre ensuite exactement ce qu'Outlook
   enverrait (destinataires, avec les adresses externes et jamais vues signalées, texte
   complet, pièces jointes), et son bouton ne fonctionne qu'après quelques secondes. Listez

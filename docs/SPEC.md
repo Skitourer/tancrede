@@ -352,7 +352,7 @@ For the person's classic Outlook (tested target: Outlook 2024 LTSC) on Windows. 
 
 Read by default: properties are read; writing only through the reversible actions below, and sending, deleting or inviting only through the strong confirmation below (§2 prohibitions).
 
-Configuration (`config.toml`, section `[outlook]`):
+Configuration (`config.toml`, section `[outlook]`; `actions` and `internal_domains` also in Settings › Outlook, `real` profile with Outlook connected: saved in place in `config.toml`, copy kept as `config.toml.bak`, applied at the next start; `config init` and connector activation write the other keys commented out with their defaults):
 
 | Key | Default | Meaning |
 |---|---|---|

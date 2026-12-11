@@ -24,6 +24,7 @@ from tancrede.config.connector_offers import (
 )
 from tancrede.config.profiles import Profile
 from tancrede.config.settings import Settings, parse_settings
+from tancrede.config.template import outlook_comments
 from tancrede.domain.errors import ConfigError
 from tancrede.policy.mode_guard import check_settings
 
@@ -53,7 +54,8 @@ def activate_in_config(config_file: Path, offer: Offer) -> Path:
     """Turn the connector on in `config_file`; returns the backup. Invalid → nothing written."""
     text = config_file.read_text(encoding="utf-8")
     section, values = activation(offer)
-    edited = set_section_values(text, section, values)
+    comments = outlook_comments() if offer.connector is Connector.OUTLOOK else ()
+    edited = set_section_values(text, section, values, comments)
     try:
         check_settings(parse_settings(tomllib.loads(edited)))
     except (tomllib.TOMLDecodeError, ValueError) as exc:

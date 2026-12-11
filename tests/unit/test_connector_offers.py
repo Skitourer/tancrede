@@ -66,3 +66,23 @@ def test_missing_section_is_appended() -> None:
 
 def test_tame_without_location_keeps_the_command() -> None:
     assert activation(Offer(Connector.TAME)) == ("tasks", {"store": '"tame"'})
+
+
+def test_a_commented_key_is_set_where_it_stands() -> None:
+    text = "[outlook]\nenabled = true\n# Actions.\n# actions = []\n# internal_domains = []\n"
+    edited = set_section_values(text, "outlook", {"actions": '["send"]'})
+    assert (
+        edited
+        == '[outlook]\nenabled = true\n# Actions.\nactions = ["send"]\n# internal_domains = []\n'
+    )
+
+
+def test_a_value_on_several_lines_is_replaced_whole() -> None:
+    text = '[outlook]\nactions = [\n    "move",\n    "draft",\n]\nskip_private = true\n'
+    edited = set_section_values(text, "outlook", {"actions": '["send"]'})
+    assert edited == '[outlook]\nactions = ["send"]\nskip_private = true\n'
+
+
+def test_a_new_section_gets_its_comments() -> None:
+    edited = set_section_values('mode = "enclave"\n', "outlook", {"enabled": "true"}, ["# x"])
+    assert edited.endswith("[outlook]\nenabled = true\n# x\n")

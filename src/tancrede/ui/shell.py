@@ -23,6 +23,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMenu, QMessage
 from tancrede.app.bootstrap import AppContext
 from tancrede.app.connectors import ConnectorOffers
 from tancrede.app.folders import apply_folders
+from tancrede.app.outlook_settings import save_outlook
 from tancrede.config.profiles import Profile
 from tancrede.domain.errors import ConfigError, TaskStoreError
 from tancrede.i18n import LOCALES, t
@@ -50,6 +51,7 @@ from tancrede.ui.identity import app_icon, load_house_fonts
 from tancrede.ui.load_indicator import LoadIndicator
 from tancrede.ui.mode_indicator import ModeIndicator
 from tancrede.ui.notes_view import NotesView
+from tancrede.ui.outlook_dialog import OutlookDialog
 from tancrede.ui.personality_dialog import PersonalityDialog
 from tancrede.ui.presenters import Theme
 from tancrede.ui.privacy import PRIVACY_GUIDE_PAGE, privacy_lines
@@ -98,6 +100,7 @@ class DesktopShell(QMainWindow):
         self._chooser = chooser
         self._open_url = open_url  # browser and file manager; replaced in tests
         self._index_token: CancelToken | None = None
+        self._outlook: tuple[list[str], list[str]] | None = None  # saved, applied at restart
         # Folders as last saved: `ctx.settings` keeps those read at startup.
         self._folders = (list(ctx.settings.allowed_folders), list(ctx.settings.excluded_paths))
         self.setWindowTitle(t("ui.title"))
@@ -187,6 +190,10 @@ class DesktopShell(QMainWindow):
         editable = self._ctx.profile is Profile.REAL and self._ctx.paths.config_file.is_file()
         self.folders_action.setEnabled(editable)
         settings.addAction(self.folders_action)
+        self.outlook_action = QAction(t("ui.menu.outlook"), self)
+        self.outlook_action.triggered.connect(self.edit_outlook)
+        self.outlook_action.setEnabled(editable and self._ctx.settings.outlook.enabled)
+        settings.addAction(self.outlook_action)
         self.index_action = QAction(t("ui.menu.index_now"), self)
         self.index_action.triggered.connect(self.start_indexing)
         settings.addAction(self.index_action)
@@ -309,6 +316,24 @@ class DesktopShell(QMainWindow):
         if not dialog.exec():
             return
         self.save_folders(dialog.allowed, dialog.excluded)
+
+    def edit_outlook(self) -> None:
+        outlook = self._ctx.settings.outlook
+        actions, domains = self._outlook or (list(outlook.actions), list(outlook.internal_domains))
+        dialog = OutlookDialog(actions, domains, self)
+        if dialog.exec():
+            self.save_outlook(dialog.chosen_actions, dialog.domains)
+
+    def save_outlook(self, actions: list[str], domains: list[str]) -> bool:
+        """Write the Outlook actions and domains; they apply at the next start."""
+        try:
+            save_outlook(self._ctx.paths.config_file, actions, domains)
+        except ConfigError as exc:
+            QMessageBox.warning(self, t("ui.outlook.title"), str(exc))
+            return False
+        self._outlook = (list(actions), list(domains))
+        QMessageBox.information(self, t("ui.outlook.title"), t("ui.outlook.restart"))
+        return True
 
     def save_folders(self, allowed: list[Path], excluded: list[Path]) -> bool:
         """Write the folders, then index them in the background; False if refused."""

@@ -9,6 +9,7 @@ from pathlib import Path
 from tancrede.domain.modes import Mode
 from tancrede.i18n import t
 
+TEMPLATE_URL = "https://github.com/Skitourer/tancrede/blob/main/docs/config.example.toml"
 GATEWAY_NAME = "local"
 DEFAULT_BASE_URL = "http://localhost:11434/v1"  # Ollama's OpenAI-compatible endpoint
 
@@ -37,14 +38,58 @@ def toml_array(values: list[str]) -> str:
     return "[\n" + "".join(f"    {_string(v)},\n" for v in values) + "]"
 
 
-def _comment(key: str) -> str:
-    return f"# {t(f'config.file.{key}')}"
+def inline_array(values: list[str]) -> str:
+    """`["a", "b"]` on one line, for values edited in place by the app."""
+    return "[" + ", ".join(_string(v) for v in values) + "]"
+
+
+def _comment(key: str, **params: object) -> str:
+    return f"# {t(f'config.file.{key}', None, **params)}"
+
+
+# Optional keys written commented out with their default value, so that changing one is
+# removing its "#" (values from `OutlookConfig` and `WorkloadConfig`).
+OUTLOOK_OPTIONS = (
+    ("mail_folders", '["inbox"]'),
+    ("mail_days", "90"),
+    ("mail_max_items", "2000"),
+    ("calendar_days", "7"),
+    ("skip_private", "true"),
+    ("actions", "[]"),
+    ("internal_domains", "[]"),
+)
+WORKLOAD_OPTIONS = (
+    ("day_start", '"09:00"'),
+    ("day_end", '"17:30"'),
+    ("busy", "0.50"),
+    ("saturated", "0.75"),
+    ("focus", '["concentration", "focus", "travail"]'),
+    ("away", '["congés", "déplacement"]'),
+    ("personal", '["perso"]'),
+)
+
+
+def _options(section: str, options: tuple[tuple[str, str], ...]) -> list[str]:
+    lines: list[str] = []
+    for key, value in options:
+        lines += [_comment(f"{section}_{key}"), f"# {key} = {value}"]
+    return lines
+
+
+def outlook_comments() -> list[str]:
+    """The `[outlook]` explanation and its optional keys, commented out."""
+    return [_comment("outlook"), *_options("outlook", OUTLOOK_OPTIONS)]
+
+
+def workload_section() -> list[str]:
+    """`[workload]` with every key commented out: the defaults apply until one is set."""
+    return ["[workload]", _comment("workload"), *_options("workload", WORKLOAD_OPTIONS)]
 
 
 def render_config(answers: ConfigAnswers) -> str:
     """TOML text for `answers`; every label matches its own name."""
     lines = [
-        _comment("header"),
+        _comment("header", url=TEMPLATE_URL),
         "",
         _comment("mode"),
         f"mode = {_string(answers.mode)}",
@@ -82,7 +127,8 @@ def render_config(answers: ConfigAnswers) -> str:
             f"tame_command = {_string(answers.tame_command)}",
         ]
     outlook = "true" if answers.outlook else "false"
-    lines += ["", "[outlook]", _comment("outlook"), f"enabled = {outlook}"]
+    lines += ["", "[outlook]", f"enabled = {outlook}", *outlook_comments()]
+    lines += ["", *workload_section()]
     for label in answers.excluded_labels:
         lines += [
             "",
