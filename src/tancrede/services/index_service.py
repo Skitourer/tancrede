@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import threading
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Protocol
@@ -25,6 +27,9 @@ log = logging.getLogger(__name__)
 
 CHUNK_TARGET_CHARS = 1200
 NOTE_KIND = "note"
+# Reading Outlook over COM takes seconds for a full window (`mail_max_items`): when the
+# agent asks for emails, they are read again only if the last read is this old.
+MAIL_REFRESH_SECONDS = 300
 
 
 @dataclass
@@ -67,6 +72,7 @@ class IndexService:
         mailbox: MailSource | None = None,
         people: Callable[[Iterable[str]], None] | None = None,
         mail_items: MailItemRepository | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._sources = sources
         self._classifier = classifier
@@ -74,6 +80,9 @@ class IndexService:
         self._mailbox = mailbox
         self._people = people  # header names to pseudonymise before any model call
         self._mail_items = mail_items  # short id → EntryID, for confirmed actions (#37)
+        self._clock = clock
+        self._mail_lock = threading.Lock()  # agent turns run on pool threads
+        self._mail_read_at: float | None = None
 
     def refresh(self) -> IndexReport:
         report = IndexReport()
@@ -109,12 +118,21 @@ class IndexService:
         for stale in self._repo.known_paths(exclude_kinds={NOTE_KIND, MAIL_KIND}) - seen:  # R7
             self._repo.remove(stale)
             report.removed += 1
-        self._refresh_mail(report)
+        with self._mail_lock:
+            self._refresh_mail(report)
         log.info(
             "index.refresh",
             extra={"count": report.indexed + report.unchanged, "code": "ok"},
         )
         return report
+
+    def current_emails(self) -> set[str]:
+        """Source names of the indexed emails, read again from Outlook when stale."""
+        with self._mail_lock:
+            now = self._clock()
+            if self._mail_read_at is None or now - self._mail_read_at >= MAIL_REFRESH_SECONDS:
+                self._refresh_mail(IndexReport())
+        return self._repo.known_paths(MAIL_KIND)
 
     def _refresh_mail(self, report: IndexReport) -> None:
         """Emails of the Outlook connector (SPEC §17); connector off = no email kept."""
@@ -125,7 +143,7 @@ class IndexService:
             except SourceUnavailable as exc:
                 log.info("index.mail_unavailable", extra={"code": exc.code})
                 report.mail_unavailable = True
-                return  # a closed Outlook must not empty the index
+                return  # a closed Outlook must not empty the index; asked again next time
         if self._people is not None:
             self._people([field for m in messages for field in (m.sender, m.recipients)])
         seen: set[str] = set()
@@ -155,3 +173,4 @@ class IndexService:
         for stale in self._repo.known_paths(MAIL_KIND) - seen:  # gone or out of the window
             self._repo.remove(stale)
             report.removed += 1
+        self._mail_read_at = self._clock()

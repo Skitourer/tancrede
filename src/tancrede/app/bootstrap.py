@@ -12,7 +12,6 @@ from pathlib import Path
 
 from tancrede import i18n
 from tancrede.adapters.outlook import (
-    MAIL_KIND,
     OutlookConnector,
     outlook_connector,
     outlook_installed,
@@ -289,7 +288,7 @@ def _wire(
         personality=PersonalityRepository(database),
         memory=MemoryRepository(database),
         style=StyleConsentRepository(database),
-        emails=(lambda: index_repository.known_paths(MAIL_KIND)) if outlook is not None else None,
+        emails=index.current_emails if outlook is not None else None,
     )
 
     if resolution.change is not None:  # recorded once startup succeeded (T-MODE-06)

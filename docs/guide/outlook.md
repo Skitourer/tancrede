@@ -11,8 +11,10 @@ enabled = true
 mail_folders = ["inbox", "sent"]   # or a path such as "Projects/Orion"
 ```
 
-- `tancrede index` adds the emails of the last 90 days (`mail_days`, at most
-  `mail_max_items`) to the search, through the same classification filter as documents.
+- Ask the assistant for your emails ("which emails should I handle?"): it reads the emails
+  of the last 90 days (`mail_days`, at most `mail_max_items`) from Outlook, at most every
+  5 minutes, through the same classification filter as documents. `tancrede index` reads
+  them too.
 - The daily brief starts with today's events; the assistant can list the coming ones.
 - Read only by default. With `actions = ["read_state", "move", "draft", "appointment"]`
   (any subset), Tancrède may propose to mark an email read or unread, move it (never to

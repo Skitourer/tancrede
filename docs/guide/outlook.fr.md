@@ -11,8 +11,10 @@ enabled = true
 mail_folders = ["inbox", "sent"]   # ou un chemin comme "Projets/Orion"
 ```
 
-- `tancrede index` ajoute à la recherche les courriels des 90 derniers jours (`mail_days`,
-  au plus `mail_max_items`), à travers le même filtre de classification que les documents.
+- Demandez vos courriels à l'assistant (« quels mails dois-je traiter ? ») : il lit dans
+  Outlook les courriels des 90 derniers jours (`mail_days`, au plus `mail_max_items`), au
+  plus toutes les 5 minutes, à travers le même filtre de classification que les documents.
+  `tancrede index` les lit aussi.
 - Le point du jour commence par les événements du jour ; l'assistant peut lister les
   suivants.
 - Lecture seule par défaut. Avec `actions = ["read_state", "move", "draft", "appointment"]`
