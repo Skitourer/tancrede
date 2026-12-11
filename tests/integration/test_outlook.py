@@ -25,7 +25,7 @@ from tancrede.policy.pseudonyms import Pseudonymizer
 from tancrede.services.agent_service import mail_target
 from tancrede.services.agent_tools import ReadTools, ToolCall, available_tools, check_call
 from tancrede.services.calendar_service import CalendarService
-from tancrede.services.index_service import IndexService
+from tancrede.services.index_service import MAIL_REFRESH_SECONDS, IndexService
 from tancrede.services.project_service import ProjectService
 from tancrede.services.search_service import SearchService
 from tancrede.services.workload_service import WorkloadService
@@ -92,6 +92,35 @@ def test_file_refresh_keeps_emails(repo: IndexRepository, tmp_path: Path) -> Non
     (tmp_path / "plan.md").unlink()
     report = _index(repo, tmp_path, connector(namespace)).refresh()
     assert report.removed == 1 and len(repo.known_paths(MAIL_KIND)) == 1
+
+
+def test_emails_read_from_outlook_when_the_agent_asks(
+    repo: IndexRepository, tmp_path: Path
+) -> None:
+    # Bug: the agent saw no email until the person ran `tancrede index` in a terminal.
+    mailbox = [FakeNamespace(inbox=[_mail(1, "Review on Thursday.")])]
+    seconds = [0.0]
+    index = IndexService(
+        LocalFolderRepository(AllowedFolders([tmp_path])),
+        FILTER,
+        repo,
+        connector(None, connect=lambda: mailbox[0]),
+        clock=lambda: seconds[0],
+    )
+    assert len(index.current_emails()) == 1
+
+    mailbox[0] = FakeNamespace(  # new emails, still classified on the way in
+        inbox=[_mail(1, "Review on Thursday."), _mail(2, "FICTIVE-SECRET."), _mail(3, "Agenda.")]
+    )
+    seconds[0] = MAIL_REFRESH_SECONDS - 1  # read a moment ago: Outlook is left alone
+    assert len(index.current_emails()) == 1
+    seconds[0] = MAIL_REFRESH_SECONDS
+    assert len(index.current_emails()) == 2
+
+
+def test_emails_kept_when_outlook_does_not_answer(repo: IndexRepository, tmp_path: Path) -> None:
+    _index(repo, tmp_path, connector(FakeNamespace(inbox=[_mail(1, "Note.")]))).refresh()
+    assert len(_index(repo, tmp_path, connector(None)).current_emails()) == 1
 
 
 def _calendar() -> FakeNamespace:
@@ -196,7 +225,7 @@ def test_agent_lists_indexed_emails_newest_first(
         lambda text: "FICTIVE-SECRET" not in text,
         emails=lambda days: recent_emails(repo.known_paths(MAIL_KIND), TODAY, days),
     )
-    assert "no email indexed" in tools.run(ToolCall("list_emails", {}))
+    assert "no email received" in tools.run(ToolCall("list_emails", {}))
 
     inbox = [_mail(1, "Review on Thursday."), _mail(3, "Agenda."), _mail(40, "Old news.")]
     _index(repo, tmp_path, connector(FakeNamespace(inbox=inbox))).refresh()

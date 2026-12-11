@@ -378,8 +378,7 @@ class ReadTools:
         count = days if isinstance(days, int) else DEFAULT_EMAIL_DAYS
         names = self._emails(max(1, min(count, MAX_EMAIL_DAYS)))
         if not names:
-            # Emails are read by `tancrede index` only (SPEC §17): say how to get them.
-            return "no email indexed for these days; the person runs `tancrede index` to read them"
+            return "no email received in these days, or Outlook is not answering"
         return self._keep([f"email {name}" for name in names])
 
 

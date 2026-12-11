@@ -362,11 +362,11 @@ The dialog shows what code read back from Outlook, never model text: the item is
 Emails are designated by the short id at the end of their source name (`#ab12cd34`); a table of the profile database maps it to the Outlook EntryID for the emails in the index only, so an email excluded by classification can never be acted upon. Card arguments go through the classification filter. Log: action kind and count, never content or address.
 
 Emails:
-- read by `tancrede index`, newest first, until the window or the cap;
+- read by `tancrede index`, and again when the agent lists them (`list_emails`) if the last read is 5 minutes old or more (`MAIL_REFRESH_SECONDS`, a full read over COM takes seconds), newest first, until the window or the cap;
 - each email = headers (subject, sender, recipients, date) + body, cut at 20 000 characters;
 - classified (§5), then indexed with kind `email` and a readable reference `outlook: <date> <sender> — <subject> #<hash>`;
 - meeting requests, reports and unreadable (encrypted) items are skipped.
-- listed to the agent by `list_emails` (source names of the indexed emails, newest first, up to 90 days); with none indexed, the tool says to run `tancrede index`.
+- listed to the agent by `list_emails` (source names of the indexed emails, newest first, up to 90 days); with none, the tool says none was received or Outlook is not answering.
 
 Calendar:
 - read live, recurring meetings expanded by Outlook;
