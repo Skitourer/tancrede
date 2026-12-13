@@ -40,6 +40,7 @@ from tancrede.domain.personality import (
     PersonalityProfile,
     check_value,
 )
+from tancrede.domain.prompt_history import HISTORY_LIMIT, PromptHistory
 from tancrede.domain.proposals import (
     EVENT_TARGET,
     MAIL_TARGET,
@@ -388,6 +389,12 @@ class AgentService:
         if plan.reply is not None:
             return plan.reply
         return self.finish(plan, self.run(plan))
+
+    def prompt_history(self) -> PromptHistory:
+        """The person's past messages for Up / Down and Ctrl+R (UI thread); labelled ones
+        were never stored (T-CHAT-03), nor `/tk` commands."""
+        stored = self._conversations.person_messages(HISTORY_LIMIT)
+        return PromptHistory(m for m in stored if self.allowed(m))
 
     # --- prepare (UI thread) --------------------------------------------------------
 

@@ -2,6 +2,13 @@
 
 - Entrée envoie, Maj+Entrée ajoute une ligne, Échap annule ; trois points indiquent qu'une
   réponse est en cours d'écriture.
+- Les flèches Haut et Bas rappellent vos 100 derniers messages, comme dans un terminal
+  (sur la première ou la dernière ligne d'un long message, elles déplacent d'abord le
+  curseur) ; Échap rend ce que vous étiez en train d'écrire. Ctrl+R (Conversation ›
+  Rechercher dans mes messages) retrouve un message par ses mots : Ctrl+R ou Haut pour un
+  résultat plus ancien, Bas pour un plus récent, Entrée pour le reprendre, Échap pour
+  annuler. Un message refusé pour son label n'est jamais gardé ; les commandes `/tk` le
+  sont jusqu'à la fermeture de l'application.
 - Avec un modèle, Tancrède travaille en agent : il lit vos documents, tâches, projets et
   votre charge par des outils et propose les changements sous forme de cartes. Sans modèle
   capable de converser, il se rabat sur des phrases simples : « Note : … », « Ajoute une

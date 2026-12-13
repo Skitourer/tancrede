@@ -10,7 +10,7 @@ Security level = personal tool. Only non-negotiable safeguards: §4, §5 and §1
 
 ## 2. Scope
 MVP:
-1. Single conversation window: chat thread kept for the session, Enter sends, Shift+Enter adds a line, Escape cancels; notes, projects and proposals views reachable from a menu and the keyboard.
+1. Single conversation window: chat thread kept for the session, Enter sends, Shift+Enter adds a line, Escape cancels, Up / Down recall the person's last 100 messages and Ctrl+R searches them (labelled messages never kept); notes, projects and proposals views reachable from a menu and the keyboard.
 2. Versioned free notes: original never rewritten, history kept.
 3. Project memory: projects, tasks, deadlines, versioned events.
 4. Lexical search (SQLite FTS5) across notes and documents in allowed folders.
