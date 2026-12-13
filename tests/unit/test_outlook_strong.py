@@ -19,6 +19,7 @@ from tancrede.adapters.outlook import (
 )
 from tancrede.adapters.outlook_actions import FOLDER_DELETED, FOLDER_DRAFTS, OutlookWriter
 from tancrede.adapters.outlook_strong import OutlookStrongWriter
+from tancrede.domain.calendar import CalendarEvent
 from tancrede.domain.errors import InvalidInput, StaleVersion
 from tancrede.domain.proposals import NEW_APPOINTMENT, NEW_MAIL, Action, ActionKind, ProposalState
 from tancrede.persistence.draft_repository import DraftRepository
@@ -27,6 +28,7 @@ from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.services.mail_actions import CONFIG_NAMES, MailActions
 from tancrede.services.proposal_service import ProposalService
+from tancrede.ui.presenters import describe_proposal
 from tests.helpers_outlook import FakeComError
 
 ALL = frozenset(CONFIG_NAMES)
@@ -218,10 +220,11 @@ class Namespace:
         )
         self.deleted = Folder("deleted-folder", "Deleted Items")
         self.Application = Application()
+        self.events = [self.invitation]
 
     def GetDefaultFolder(self, number: int) -> Any:
         if number == FOLDER_CALENDAR:
-            return Calendar(Items([self.invitation]))
+            return Calendar(Items(self.events))
         folders = {FOLDER_INBOX: Folder("inbox-folder"), FOLDER_DELETED: self.deleted}
         return {**folders, FOLDER_DRAFTS: DRAFTS}[number]
 
@@ -235,6 +238,27 @@ class Namespace:
 @pytest.fixture
 def outlook() -> Namespace:
     return Namespace()
+
+
+def _calendar_lookup(outlook: Namespace) -> Any:
+    """What the calendar service gives for a short id: allowed, non-private events."""
+
+    def find(ref: str) -> CalendarEvent | None:
+        for item in outlook.events:
+            if occurrence_ref(item.EntryID, item.Start) == ref:
+                invitation = item.MeetingStatus == MEETING_RECEIVED
+                organizer = item.Organizer if invitation else ""
+                return CalendarEvent(
+                    item.Subject,
+                    item.Start,
+                    item.End,
+                    ref=ref,
+                    invitation=invitation,
+                    organizer=organizer,
+                )
+        return None
+
+    return find
 
 
 def _service(
@@ -252,6 +276,7 @@ def _service(
         strong,
         frozenset({"orion.example"}),
         drafts=DraftRepository(db),
+        event=_calendar_lookup(outlook),
     )
     return ProposalService(db, ProposalRepository(db), ProjectRepository(db), mail)
 
@@ -370,6 +395,14 @@ def test_answer_an_invitation_received(memory_db: sqlite3.Connection, outlook: N
     proposal = service.propose(
         f"event:{ref}", Action(ActionKind.MEETING_RESPOND, {"response": "accept"})
     )
+    # Bug: the card showed the invitation's short id, meant for the tools only.
+    card = describe_proposal(proposal, lambda _: None, lambda _: None)
+    assert "Orion prototype review" in card and "Alex Martin" in card and ref not in card
+    assert "11/03/2027" in card and "14:00" in card
+    with pytest.raises(InvalidInput):  # an event the calendar does not list gets no card
+        service.propose(
+            "event:00000000", Action(ActionKind.MEETING_RESPOND, {"response": "accept"})
+        )
     preview = service.strong_preview(proposal.id)
     assert ("organizer", "Alex Martin") in preview.details and not preview.recipients
     service.confirm_strong(proposal.id, preview.fingerprint, accepted_unknown=False)
