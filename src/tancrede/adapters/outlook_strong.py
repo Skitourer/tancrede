@@ -30,6 +30,7 @@ from tancrede.adapters.outlook import (
 )
 from tancrede.adapters.outlook_actions import (
     FOLDER_DELETED,
+    FOLDER_DRAFTS,
     ITEM_APPOINTMENT,
     ITEM_MAIL,
     Draft,
@@ -106,10 +107,22 @@ class OutlookStrongWriter:
 
     # --- send ---------------------------------------------------------------------------
 
-    def send_mail(self, draft: Draft, original: str | None, check: Check | None) -> StrongPreview:
-        """Preview (`check` None) or send: saved in Drafts, read back, sent if accepted."""
+    def send_mail(
+        self,
+        draft: Draft,
+        original: str | None,
+        check: Check | None,
+        saved_draft: str | None = None,
+    ) -> StrongPreview:
+        """Preview (`check` None) or send: saved in Drafts, read back, sent if accepted.
+        `saved_draft`: EntryID of the same mail saved as a draft by a card; still unsent in
+        Drafts, it is the item previewed and sent, as it is now in Outlook."""
 
         def build(namespace: Any) -> Any:
+            existing = self._unsent_draft(namespace, saved_draft) if saved_draft else None
+            if existing is not None:
+                existing.Recipients.ResolveAll()
+                return existing
             if draft.mode == "new":
                 item = namespace.Application.CreateItem(ITEM_MAIL)
             else:
@@ -121,6 +134,17 @@ class OutlookStrongWriter:
             return item
 
         return self._run(ActionKind.MAIL_SEND, build, self._describe_mail, check)
+
+    def _unsent_draft(self, namespace: Any, entry_id: str) -> Any | None:
+        """The draft if it is still unsent in Drafts; moved, sent or gone: None."""
+        try:
+            item = namespace.GetItemFromID(entry_id)
+            drafts = namespace.GetDefaultFolder(FOLDER_DRAFTS)
+            if item.Parent.EntryID == drafts.EntryID and not item.Sent:
+                return item
+        except self._com_errors:
+            pass  # deleted by the person: a new mail is built instead
+        return None
 
     def _describe_mail(self, item: Any) -> StrongPreview:
         return StrongPreview(

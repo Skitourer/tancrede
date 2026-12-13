@@ -153,7 +153,8 @@ TOOLS: dict[str, Tool] = {
             "propose_send",
             ToolKind.PROPOSE,
             "card to send an email; the person checks the exact email in a strong"
-            " confirmation, nothing leaves before; same arguments as propose_draft",
+            " confirmation, nothing leaves before; same arguments as propose_draft; to send a"
+            " draft saved by a card, repeat that card's arguments exactly",
             {"body": str},
             {"mode": str, "mail": str, "to": str, "cc": str, "subject": str},
         ),

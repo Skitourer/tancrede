@@ -17,10 +17,11 @@ from tancrede.adapters.outlook import (
     MEETING_RECEIVED,
     occurrence_ref,
 )
-from tancrede.adapters.outlook_actions import FOLDER_DELETED, OutlookWriter
+from tancrede.adapters.outlook_actions import FOLDER_DELETED, FOLDER_DRAFTS, OutlookWriter
 from tancrede.adapters.outlook_strong import OutlookStrongWriter
 from tancrede.domain.errors import InvalidInput, StaleVersion
 from tancrede.domain.proposals import NEW_APPOINTMENT, NEW_MAIL, Action, ActionKind, ProposalState
+from tancrede.persistence.draft_repository import DraftRepository
 from tancrede.persistence.mail_item_repository import MailItemRepository
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
@@ -89,6 +90,9 @@ class Folder:
     FolderPath: str = ""
 
 
+DRAFTS = Folder("drafts-folder", "Drafts")
+
+
 @dataclass
 class Item:
     """A mail or appointment; `To`/`CC` strings become recipients, as Outlook does."""
@@ -113,6 +117,7 @@ class Item:
     Start: datetime = MEETING_START
     End: datetime = datetime(2027, 3, 11, 15, 0)
     Location: str = ""
+    Sent: bool = False
     log: list[str] = field(default_factory=list[str])
     answer: Item | None = None
 
@@ -125,12 +130,16 @@ class Item:
 
     def Save(self) -> None:
         self.log.append("save")
+        if not self.EntryID:  # a new item gets its id and lands in Drafts, as in Outlook
+            self.EntryID = f"draft-{len(self.log)}-{id(self)}"
+            self.Parent = DRAFTS
 
     def Close(self, mode: int) -> None:
         self.log.append(f"close:{mode}")
 
     def Send(self) -> None:
         self.log.append("send")
+        self.Sent = True
 
     def Move(self, folder: Folder) -> Item:
         self.log.append(f"move:{folder.EntryID}")
@@ -213,12 +222,14 @@ class Namespace:
     def GetDefaultFolder(self, number: int) -> Any:
         if number == FOLDER_CALENDAR:
             return Calendar(Items([self.invitation]))
-        return {FOLDER_INBOX: Folder("inbox-folder"), FOLDER_DELETED: self.deleted}[number]
+        folders = {FOLDER_INBOX: Folder("inbox-folder"), FOLDER_DELETED: self.deleted}
+        return {**folders, FOLDER_DRAFTS: DRAFTS}[number]
 
     def GetItemFromID(self, entry_id: str) -> Item:
-        if entry_id != self.mail.EntryID:
-            raise FakeComError(entry_id)
-        return self.mail
+        for item in (self.mail, *self.Application.created):
+            if entry_id and item.EntryID == entry_id:
+                return item
+        raise FakeComError(entry_id)
 
 
 @pytest.fixture
@@ -234,7 +245,13 @@ def _service(
     writer = OutlookWriter(lambda: outlook, (FakeComError,))
     strong = OutlookStrongWriter(lambda: outlook, (FakeComError,), str, lambda: NOW)
     mail = MailActions(
-        writer, items, enabled, lambda a: a in KNOWN, strong, frozenset({"orion.example"})
+        writer,
+        items,
+        enabled,
+        lambda a: a in KNOWN,
+        strong,
+        frozenset({"orion.example"}),
+        drafts=DraftRepository(db),
     )
     return ProposalService(db, ProposalRepository(db), ProjectRepository(db), mail)
 
@@ -266,6 +283,31 @@ def test_send_previews_then_sends_the_confirmed_mail(
     sent = outlook.Application.created[-1]
     assert sent.log[-2:] == ["save", "send"]  # saved in Drafts, then sent
     assert service.pending() == []
+
+
+def test_sending_a_saved_draft_sends_that_draft(
+    memory_db: sqlite3.Connection, outlook: Namespace
+) -> None:
+    # Bug: a draft card, then "send it": a second mail was built and sent, the draft
+    # stayed in Drafts.
+    service = _service(memory_db, outlook)
+    params = {"to": "sam.durand@orion.example", "subject": "Orion", "body": "Hello"}
+    draft = service.propose(NEW_MAIL, Action(ActionKind.MAIL_DRAFT, params))
+    assert service.confirm(draft.id).applied
+    [saved] = outlook.Application.created
+    assert saved.Parent is DRAFTS and not saved.Sent
+
+    saved.Body = "Hello, edited in Outlook"  # the preview shows the draft as it is now
+    proposal = service.propose(NEW_MAIL, Action(ActionKind.MAIL_SEND, params))
+    preview = service.strong_preview(proposal.id)
+    assert preview.body == "Hello, edited in Outlook"
+    service.confirm_strong(proposal.id, preview.fingerprint, accepted_unknown=False)
+    assert outlook.Application.created == [saved]  # no second mail
+    assert saved.Sent and saved.log[-2:] == ["save", "send"]
+
+    again = service.propose(NEW_MAIL, Action(ActionKind.MAIL_SEND, params))
+    service.strong_preview(again.id)
+    assert len(outlook.Application.created) == 2  # sent drafts are not reused
 
 
 def test_a_changed_preview_needs_a_new_confirmation(
