@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from tancrede.adapters.extraction import ExtractedDocument
-from tancrede.adapters.outlook import recent_emails
+from tancrede.adapters.outlook import email_lines
 from tancrede.domain.calendar import CalendarEvent
 from tancrede.domain.dates import parse_due
 from tancrede.domain.errors import (
@@ -326,7 +326,7 @@ class AgentService:
         personality: PersonalityRepository,
         memory: MemoryRepository,
         style: StyleConsentRepository,
-        emails: Callable[[], set[str]] | None = None,
+        emails: Callable[[], dict[str, bool]] | None = None,
         tame: TameShell | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now().astimezone(),
     ) -> None:
@@ -344,7 +344,7 @@ class AgentService:
         self._personality = personality
         self._memory = memory
         self._style = style
-        self._emails = emails  # source names of the indexed emails; None: Outlook off
+        self._emails = emails  # indexed emails → unread; None: Outlook off
         self._conversation = conversations.latest() or conversations.start()
         self._fallback_noticed = False
 
@@ -558,7 +558,7 @@ class AgentService:
 
     def _recent_emails(self, days: int) -> list[str]:
         assert self._emails is not None
-        return recent_emails(self._emails(), self._workload.today(), days)
+        return email_lines(self._emails(), self._workload.today(), days)
 
     def _context(self, message: str) -> str:
         today = self._workload.today()

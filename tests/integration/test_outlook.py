@@ -10,7 +10,13 @@ from typing import Any
 
 import pytest
 
-from tancrede.adapters.outlook import MAIL_KIND, MAIL_PREFIX, mail_digest, recent_emails
+from tancrede.adapters.outlook import (
+    MAIL_KIND,
+    MAIL_PREFIX,
+    email_lines,
+    mail_digest,
+    recent_emails,
+)
 from tancrede.adapters.sources import LocalFolderRepository
 from tancrede.config.settings import LabelRule
 from tancrede.domain.errors import InvalidInput
@@ -325,6 +331,30 @@ def test_agent_lists_indexed_emails_newest_first(
     listed = tools.run(ToolCall("list_emails", {"days": 7})).splitlines()
     assert [line.split(" — ")[1].split(" #")[0] for line in listed] == ["Orion 1", "Orion 3"]
     assert "Orion 40" in tools.run(ToolCall("list_emails", {"days": 90}))
+
+
+def test_agent_sees_which_emails_are_unread(
+    memory_db: sqlite3.Connection, repo: IndexRepository, tmp_path: Path
+) -> None:
+    # Bug: Tancrède never read the unread state, so the agent made it up.
+    unread = _mail(1, "Review on Thursday.")
+    unread.UnRead = True
+    index = _index(repo, tmp_path, connector(FakeNamespace(inbox=[unread, _mail(2, "Agenda.")])))
+    tools = ReadTools(
+        SearchService(repo),
+        ProjectService(ProjectRepository(memory_db)),
+        _workload(memory_db, None).assess,
+        lambda text: "FICTIVE-SECRET" not in text,
+        emails=lambda days: email_lines(index.current_emails(), TODAY, days),
+    )
+    listed = tools.run(ToolCall("list_emails", {})).splitlines()
+    assert [line.rsplit(" | ", 1)[1] for line in listed] == ["unread", "read"]
+    assert "Orion 1" in listed[0]
+
+    index.mail_changed()  # a confirmed action changed the mailbox: read it again
+    unread.UnRead = False
+    listed = tools.run(ToolCall("list_emails", {})).splitlines()
+    assert [line.rsplit(" | ", 1)[1] for line in listed] == ["read", "read"]
 
 
 def test_t_pseudo_02_email_people_never_reach_the_model(

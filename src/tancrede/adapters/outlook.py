@@ -16,7 +16,7 @@ import logging
 import re
 import sys
 import unicodedata
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -68,6 +68,7 @@ class MailMessage:
     received: datetime
     body: str
     categories: str = ""
+    unread: bool = False
 
 
 def occurrence_ref(entry_id: str, start: datetime) -> str:
@@ -101,6 +102,15 @@ def recent_emails(references: Iterable[str], today: date, days: int) -> list[str
     since = datetime.combine(today - timedelta(days=days - 1), datetime.min.time())
     dated = [(received, ref) for ref in references if (received := mail_received(ref))]
     return [ref for received, ref in sorted(dated, reverse=True) if received >= since]
+
+
+def email_lines(states: Mapping[str, bool], today: date, days: int) -> list[str]:
+    """Recent emails for the agent, newest first, each with its read state (`states`:
+    source name → unread)."""
+    return [
+        f"{ref} | {'unread' if states[ref] else 'read'}"
+        for ref in recent_emails(states, today, days)
+    ]
 
 
 def mail_document(message: MailMessage) -> ExtractedDocument:
@@ -233,6 +243,7 @@ class OutlookConnector:
             received=local_time(item.ReceivedTime),
             body=str(item.Body or ""),
             categories=_text(item.Categories),
+            unread=bool(item.UnRead),
         )
 
     def events(self, start: datetime, end: datetime) -> list[CalendarEvent]:

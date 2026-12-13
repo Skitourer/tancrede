@@ -82,8 +82,8 @@ TOOLS: dict[str, Tool] = {
             "list_emails",
             ToolKind.READ,
             "emails received from today back (days: 1 to 90, default 7), newest first, as read"
-            " from Outlook at the last indexing: date, sender, subject, #id; read one with"
-            " search_sources",
+            " from Outlook at most 5 minutes ago: date, sender, subject, #id, then read or"
+            " unread; read one with search_sources",
             optional={"days": int},
         ),
         Tool(
