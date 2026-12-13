@@ -355,3 +355,38 @@ def test_strong_actions_off_are_refused(memory_db: sqlite3.Connection, outlook: 
     writer = OutlookWriter(lambda: outlook, (FakeComError,))
     without = MailActions(writer, items, ALL, lambda _: True)  # no strong writer: none on
     assert ActionKind.MAIL_SEND not in without.enabled
+
+
+def test_agent_knows_what_it_cannot_do_and_which_cards_wait(
+    tmp_path: Any, outlook: Namespace
+) -> None:
+    # Bug: with no tool to delete an appointment, the agent said it "launched" the
+    # deletion; "yes" and "go" in the chat were taken as confirmations.
+    from tests.helpers_agent import ScriptedGateway, build_agent, say
+    from tests.helpers_app import open_app, write_config
+
+    home = tmp_path / "home"
+    write_config(home)
+    ctx = open_app(home)
+    try:
+        call: tuple[str, dict[str, object]] = (
+            "propose_send",
+            {"to": "sam.durand@orion.example", "subject": "Orion", "body": "Hello"},
+        )
+        model = ScriptedGateway([say("Je propose d'envoyer.", call), say("Cliquez sur Envoyer.")])
+        agent = build_agent(ctx, model, _service(ctx.database, outlook))
+        [card] = agent.turn("Écris à Sam : Hello").cards
+        agent.turn("go")
+        system = model.calls[0].system or ""
+        assert "confirms nothing" in system and "calendar event" in system
+        assert "You cannot send" not in system  # sending is offered, through a card
+        waiting = model.calls[-1].prompt.split("Cards waiting for the person's click")[1]
+        assert "mail_send" in waiting and "sam.durand@orion.example" in waiting
+
+        agent.decide(card, accept=False)
+        plain = ScriptedGateway([say("Bonjour.")])
+        build_agent(ctx, plain).turn("Bonjour")
+        assert "You cannot send messages" in (plain.calls[0].system or "")
+        assert "Cards waiting" not in plain.calls[0].prompt
+    finally:
+        ctx.close()
