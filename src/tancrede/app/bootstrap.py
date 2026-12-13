@@ -255,8 +255,13 @@ def _wire(
         people=pseudonyms.register_headers,
         mail_items=mail_items,
     )
-    search = SearchService(index_repository)
-    notes = NoteService(NoteRepository(database), index_repository, classifier, search)
+    # The notes view searches on every keystroke in the UI thread: it never reads Outlook.
+    notes = NoteService(
+        NoteRepository(database), index_repository, classifier, SearchService(index_repository)
+    )
+    search = SearchService(
+        index_repository, before_search=index.current_emails if outlook is not None else None
+    )
     project_repository = task_store(settings, database)
     proposal_repository = ProposalRepository(database)
     actions = frozenset(settings.outlook.actions)

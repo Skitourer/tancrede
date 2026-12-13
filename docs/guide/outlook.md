@@ -11,10 +11,10 @@ enabled = true
 mail_folders = ["inbox", "sent"]   # or a path such as "Projects/Orion"
 ```
 
-- Ask the assistant for your emails ("which emails should I handle?"): it reads the emails
-  of the last 90 days (`mail_days`, at most `mail_max_items`) from Outlook, at most every
-  5 minutes, through the same classification filter as documents. `tancrede index` reads
-  them too.
+- Ask the assistant for your emails ("which emails should I handle?") or search them: it
+  reads the emails of the last 90 days (`mail_days`, at most `mail_max_items`) from
+  Outlook, at most every 5 minutes, through the same classification filter as documents.
+  `tancrede index` reads them too.
 - The daily brief starts with today's events; the assistant can list the coming ones.
 - Meetings count in your load: the brief shows today's meeting time and free slots
   between 09:00 and 17:30 (`[workload]` in `config.toml`). A day with meetings on 75 % of

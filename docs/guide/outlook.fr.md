@@ -11,10 +11,10 @@ enabled = true
 mail_folders = ["inbox", "sent"]   # ou un chemin comme "Projets/Orion"
 ```
 
-- Demandez vos courriels à l'assistant (« quels mails dois-je traiter ? ») : il lit dans
-  Outlook les courriels des 90 derniers jours (`mail_days`, au plus `mail_max_items`), au
-  plus toutes les 5 minutes, à travers le même filtre de classification que les documents.
-  `tancrede index` les lit aussi.
+- Demandez vos courriels à l'assistant (« quels mails dois-je traiter ? ») ou faites-y
+  une recherche : il lit dans Outlook les courriels des 90 derniers jours (`mail_days`, au
+  plus `mail_max_items`), au plus toutes les 5 minutes, à travers le même filtre de
+  classification que les documents. `tancrede index` les lit aussi.
 - Le point du jour commence par les événements du jour ; l'assistant peut lister les
   suivants.
 - Les réunions comptent dans votre charge : le point du jour indique le temps de réunion et
