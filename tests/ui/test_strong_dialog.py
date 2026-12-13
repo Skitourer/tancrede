@@ -93,7 +93,8 @@ def test_card_prepares_and_dialog_sends(
     [card] = agent.turn("Réponds merci à Alex").cards
     widget = ActionCard(card, agent, ctx.projects)
     qtbot.addWidget(widget)
-    assert widget.confirm_button.text() == t("ui.proposals.prepare")
+    # The button names the action and opens the strong confirmation (SPEC §17).
+    assert widget.confirm_button.text() == t("ui.proposals.prepare_mail_send") == "Envoyer…"
     assert agent.decide(card, accept=True).status == "ui.strong.use_dialog"
     assert "send" not in outlook.mail.log
 
@@ -105,7 +106,7 @@ def test_card_prepares_and_dialog_sends(
     widget.confirm()
     assert outlook.mail.log[-2:] == ["save", "send"]
     assert widget.status.text() == t("ui.strong.done")
-    assert not widget.confirm_button.isEnabled()
+    assert widget.confirm_button.isHidden() and widget.reject_button.isHidden()
 
 
 def _forward_card(ctx: AppContext, outlook: Namespace) -> tuple[AgentService, ActionCard]:

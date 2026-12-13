@@ -128,7 +128,9 @@ def test_proposal_card_confirm_and_reject(shell: DesktopShell, ctx: AppContext) 
     assert "Orion (nouveau projet)" in card.label.text()
     assert ctx.projects.projects() == []
     card.confirm()
-    assert card.status.text() == t("ui.chat.applied") and not card.confirm_button.isEnabled()
+    assert card.status.text() == t("ui.chat.applied")
+    # Bug: the buttons stayed on a decided card and looked clickable.
+    assert card.confirm_button.isHidden() and card.reject_button.isHidden()
     [project] = ctx.projects.projects()
     assert [task.title for task in ctx.projects.tasks(project.id)] == ["réserver le banc"]
     assert shell.projects.project_list.count() == 1  # other views refreshed
