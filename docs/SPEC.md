@@ -383,7 +383,7 @@ Emails:
 - each email = headers (subject, sender, recipients, date) + body, cut at 20 000 characters;
 - classified (§5), then indexed with kind `email` and a readable reference `outlook: <date> <sender> — <subject> #<hash>`;
 - meeting requests, reports and unreadable (encrypted) items are skipped.
-- listed to the agent by `list_emails` (source names of the indexed emails, newest first, up to 90 days); with none, the tool says none was received or Outlook is not answering.
+- listed to the agent by `list_emails` (source names of the indexed emails, newest first, up to 90 days, each marked read or unread as at the last read; a confirmed Outlook action makes the next listing read Outlook again); with none, the tool says none was received or Outlook is not answering.
 
 Calendar:
 - read live, recurring meetings expanded by Outlook;

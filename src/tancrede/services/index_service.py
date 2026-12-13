@@ -84,6 +84,9 @@ class IndexService:
         self._clock = clock
         self._mail_lock = threading.Lock()  # agent turns run on pool threads
         self._mail_read_at: float | None = None
+        # Unread state of the indexed emails at the last read; kept in memory only, since
+        # every start reads Outlook again before the first listing.
+        self._unread: set[str] = set()
 
     def refresh(self, progress: Callable[[int, Path], None] | None = None) -> IndexReport:
         """Read the allowed folders and the emails; `progress` hears of each file first."""
@@ -130,13 +133,19 @@ class IndexService:
         )
         return report
 
-    def current_emails(self) -> set[str]:
-        """Source names of the indexed emails, read again from Outlook when stale."""
+    def current_emails(self) -> dict[str, bool]:
+        """Source names of the indexed emails → unread, read again from Outlook when stale."""
         with self._mail_lock:
             now = self._clock()
             if self._mail_read_at is None or now - self._mail_read_at >= MAIL_REFRESH_SECONDS:
                 self._refresh_mail(IndexReport())
-        return self._repo.known_paths(MAIL_KIND)
+            unread = set(self._unread)
+        return {ref: ref in unread for ref in self._repo.known_paths(MAIL_KIND)}
+
+    def mail_changed(self) -> None:
+        """A confirmed action changed the mailbox: the next listing reads Outlook again."""
+        with self._mail_lock:
+            self._mail_read_at = None
 
     def _refresh_mail(self, report: IndexReport) -> None:
         """Emails of the Outlook connector (SPEC §17); connector off = no email kept."""
@@ -151,6 +160,7 @@ class IndexService:
         if self._people is not None:
             self._people([field for m in messages for field in (m.sender, m.recipients)])
         seen: set[str] = set()
+        unread: set[str] = set()
         actionable: dict[str, tuple[str, str]] = {}
         for message in messages:
             key = mail_reference(message)
@@ -162,6 +172,8 @@ class IndexService:
                 report.excluded += 1
                 continue
             actionable[mail_digest(message.entry_id)] = (message.entry_id, key)
+            if message.unread:
+                unread.add(key)
             fingerprint = mail_fingerprint(document)
             existing = self._repo.get(key)
             report.emails += 1
@@ -177,4 +189,5 @@ class IndexService:
         for stale in self._repo.known_paths(MAIL_KIND) - seen:  # gone or out of the window
             self._repo.remove(stale)
             report.removed += 1
+        self._unread = unread
         self._mail_read_at = self._clock()

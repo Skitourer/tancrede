@@ -274,6 +274,7 @@ def _wire(
             # Send, delete, invite, respond: strong confirmation only (#38).
             outlook_strong_writer() if actions & STRONG_NAMES else None,
             frozenset(settings.outlook.internal_domains),
+            changed=index.mail_changed,
         )
         if outlook is not None and actions
         else None

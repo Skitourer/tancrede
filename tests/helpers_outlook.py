@@ -35,6 +35,7 @@ class FakeMail:
     Categories: str = ""
     Sensitivity: int = 0
     Class: int = CLASS_MAIL
+    UnRead: bool = False
 
 
 @dataclass

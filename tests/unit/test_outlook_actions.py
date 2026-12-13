@@ -170,6 +170,31 @@ def test_mark_read_only_after_confirmation(
     assert not outlook.mail.UnRead and outlook.mail.saved == 1
 
 
+def test_a_confirmed_action_makes_the_emails_read_again(
+    memory_db: sqlite3.Connection, outlook: Namespace
+) -> None:
+    # Marked read in Outlook, an email must not stay "unread" for the agent until the
+    # next 5-minute read.
+    items = MailItemRepository(memory_db)
+    items.replace_all({"ab12cd34": ("entry-1", SOURCE)})
+    changes: list[str] = []
+    mail = MailActions(
+        OutlookWriter(lambda: outlook, (FakeComError,)),
+        items,
+        ALL,
+        lambda address: address in KNOWN,
+        changed=lambda: changes.append("read again"),
+    )
+    service = ProposalService(
+        memory_db, ProposalRepository(memory_db), ProjectRepository(memory_db), mail
+    )
+    proposal = service.propose("mail:ab12cd34", Action(ActionKind.MAIL_READ, {"read": True}))
+    service.reject(proposal.id)
+    assert changes == []
+    _confirm(service, "mail:ab12cd34", ActionKind.MAIL_READ, read=True)
+    assert changes == ["read again"]
+
+
 def test_changed_email_blocks_the_write(memory_db: sqlite3.Connection, outlook: Namespace) -> None:
     service = _service(memory_db, outlook)
     proposal = service.propose("mail:ab12cd34", Action(ActionKind.MAIL_READ, {"read": True}))

@@ -100,8 +100,10 @@ class MailActions:
         known_address: Callable[[str], bool],
         strong: OutlookStrongWriter | None = None,
         internal_domains: frozenset[str] = frozenset(),
+        changed: Callable[[], None] = lambda: None,
     ) -> None:
         self._writer = writer
+        self._changed = changed  # the emails listed to the agent are read again
         self._items = items
         names = enabled if strong is not None else enabled - STRONG_NAMES
         self._enabled = frozenset(CONFIG_NAMES[name] for name in names)
@@ -230,6 +232,7 @@ class MailActions:
                 )
             case _:
                 raise InvalidInput("action_target", action=checked.kind, target=target)
+        self._changed()
         # Local action log: kind and count only, never content or address.
         log.info("outlook.action", extra={"code": checked.kind.value, "count": 1})
 
@@ -250,6 +253,7 @@ class MailActions:
         if current.unknown and not accepted_unknown:
             raise InvalidInput("unknown_not_accepted")
         done = self._strong_run(checked, target, lambda seen: seen.fingerprint == fingerprint)
+        self._changed()
         return self._flag(done)
 
     def _strong_run(self, checked: Action, target: str, check: Check | None) -> StrongPreview:
