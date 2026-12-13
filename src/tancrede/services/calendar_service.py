@@ -21,6 +21,7 @@ from tancrede.domain.calendar import (
 from tancrede.policy.classification import ClassificationFilter
 
 CACHE_SECONDS = 60.0  # the agent asks at every turn; Outlook is slow to query
+FIND_DAYS = 61  # yesterday + EVENT_DAYS_AHEAD of the strong writer (outlook_strong.py)
 
 
 class CalendarSource(Protocol):
@@ -37,7 +38,9 @@ class CalendarService:
         monotonic: Callable[[], float] = time.monotonic,
         rules: TimeRules | None = None,
         people: Callable[[Iterable[str]], None] | None = None,
+        today: Callable[[], date] = date.today,
     ) -> None:
+        self._today = today
         self._source = source
         self._classifier = classifier
         self._rules = rules or TimeRules()
@@ -82,6 +85,13 @@ class CalendarService:
     def coming(self, today: date, days: int) -> list[CalendarEvent]:
         start, _ = day_bounds(today)
         return self.between(start, start + timedelta(days=days))
+
+    def find(self, ref: str) -> CalendarEvent | None:
+        """The listed event with this short id, from yesterday to two months ahead (the
+        span the strong actions search); labelled and private events have none."""
+        start, _ = day_bounds(self._today() - timedelta(days=1))
+        found = self.between(start, start + timedelta(days=FIND_DAYS))
+        return next((e for e in found if e.ref and e.ref == ref), None)
 
     def _allowed(self, event: CalendarEvent) -> bool:
         if event.private:

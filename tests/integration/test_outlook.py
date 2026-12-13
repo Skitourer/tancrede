@@ -517,3 +517,13 @@ def _workload_with(db: sqlite3.Connection, calendar: CalendarService) -> Workloa
     return WorkloadService(
         ProjectRepository(db), ProposalRepository(db), lambda: TODAY, calendar=calendar
     )
+
+
+def test_calendar_finds_a_listed_event_by_its_short_id() -> None:
+    calendar = CalendarService(connector(_calendar()), FILTER, today=lambda: TODAY)
+    listed = {e.subject: e for e in calendar.coming(TODAY, 3)}
+    review = listed["Orion review"]
+    assert calendar.find(review.ref) == review
+    assert calendar.find("00000000") is None
+    [private] = [e for e in calendar.coming(TODAY, 3) if e.private]
+    assert not private.ref  # no short id, so no card can target it
