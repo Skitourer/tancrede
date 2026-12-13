@@ -535,3 +535,42 @@ def test_recurring_events_and_unlisted_ones_are_refused(
     off = _service(memory_db, outlook, ALL - {"delete_event"})
     with pytest.raises(InvalidInput):
         _event_card(off, weekly)
+
+
+def test_a_refused_card_is_told_to_the_model_which_can_fix_it(
+    tmp_path: Any, outlook: Namespace
+) -> None:
+    # Bug: "supprime-la" gave no card and no reason: the model passed the subject instead
+    # of the event's #id, and the refused card was dropped silently after the turn.
+    from tests.helpers_agent import ScriptedGateway, build_agent, say
+    from tests.helpers_app import open_app, write_config
+
+    home = tmp_path / "home"
+    write_config(home)
+    ctx = open_app(home)
+    try:
+        ref = occurrence_ref("meeting-1", MEETING_START)
+        model = ScriptedGateway(
+            [
+                say("Je propose.", ("propose_delete_event", {"event": "Test"})),
+                say("Voici la carte.", ("propose_delete_event", {"event": f"#{ref}"})),
+            ]
+        )
+        service = _service(ctx.database, outlook)
+        agent = build_agent(ctx, model, service)
+        reply = agent.turn("Supprime la réunion")
+        assert "card refused" in model.calls[1].prompt and "list_events" in model.calls[1].prompt
+        [card] = reply.cards
+        assert card.proposal is not None and card.proposal.target == f"event:{ref}"
+        assert len(service.pending()) == 1  # the refused try left nothing behind
+
+        offline = ScriptedGateway(
+            [
+                say("Je propose.", ("propose_mail_move", {"mail": "x", "folder": "Orion"})),
+                say("Ok."),
+            ]
+        )
+        build_agent(ctx, offline).turn("Range le mail")  # Outlook actions not offered here
+        assert "not available" in offline.calls[1].prompt
+    finally:
+        ctx.close()

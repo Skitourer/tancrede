@@ -132,6 +132,12 @@ class ProposalService:
             raise InvalidInput("unknown_target", target=target)
         return self._proposals.add(target, version, checked)
 
+    def check(self, target: str, action: Action) -> None:
+        """What `propose` would refuse, without recording anything (worker thread)."""
+        self._validate(action, target)
+        if self.target_version(target) is None:
+            raise InvalidInput("unknown_target", target=target)
+
     def reject(self, proposal_id: int) -> Proposal:
         proposal = self._pending(proposal_id)
         self._proposals.set_state(proposal.id, ProposalState.REJECTED)
