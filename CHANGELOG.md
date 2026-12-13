@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/Skitourer/tancrede/compare/v0.10.0...v0.10.1) (2026-12-13)
+
+
+### Bug fixes
+
+* **w4:** tell the model why a card was refused, during the turn ([#112](https://github.com/Skitourer/tancrede/issues/112)) ([c7caf2d](https://github.com/Skitourer/tancrede/commit/c7caf2df26c5984f76ecd4a36eab7adaac404e40))
+
 ## [0.10.0](https://github.com/Skitourer/tancrede/compare/v0.9.0...v0.10.0) (2026-12-13)
 
 
