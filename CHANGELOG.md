@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.10.0](https://github.com/Skitourer/tancrede/compare/v0.9.0...v0.10.0) (2026-12-13)
+
+
+### Features
+
+* **w4:** delete calendar events under the strong confirmation ([#109](https://github.com/Skitourer/tancrede/issues/109)) ([3fa1383](https://github.com/Skitourer/tancrede/commit/3fa1383ace1880613ee768747e916e8c64342fc9))
+
+
+### Bug fixes
+
+* **w4:** flag a reply that speaks of a card when none was made ([#110](https://github.com/Skitourer/tancrede/issues/110)) ([3e14f83](https://github.com/Skitourer/tancrede/commit/3e14f83356b61dc92481e356b31d7f6ae29db80e))
+* **w4:** name the invitation on its card instead of its id ([#108](https://github.com/Skitourer/tancrede/issues/108)) ([2db2008](https://github.com/Skitourer/tancrede/commit/2db20081454b11057442027aa7d9c61562bee335))
+
 ## [0.9.0](https://github.com/Skitourer/tancrede/compare/v0.8.2...v0.9.0) (2026-12-13)
 
 
