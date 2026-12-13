@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.0](https://github.com/Skitourer/tancrede/compare/v0.8.2...v0.9.0) (2026-12-13)
+
+
+### Features
+
+* **w4:** recall past messages with Up / Down and search them with Ctrl+R ([#107](https://github.com/Skitourer/tancrede/issues/107)) ([122a830](https://github.com/Skitourer/tancrede/commit/122a830bab5284bc939f78f63967cde67a3c6d3f))
+* **w4:** send the draft a card saved instead of a second mail ([#105](https://github.com/Skitourer/tancrede/issues/105)) ([e01a0cb](https://github.com/Skitourer/tancrede/commit/e01a0cb04f118124f3193d7e19b0ac344aa5bee4))
+
+
+### Bug fixes
+
+* **w4:** hide the buttons of decided cards and name strong actions ([#104](https://github.com/Skitourer/tancrede/issues/104)) ([8b1d827](https://github.com/Skitourer/tancrede/commit/8b1d827272132940008e11f4c9415f1321b6ae12))
+* **w4:** keep the agent from claiming actions it cannot do ([#106](https://github.com/Skitourer/tancrede/issues/106)) ([6976c5b](https://github.com/Skitourer/tancrede/commit/6976c5b94efafe92856e81c347d5f34dd4569fdc))
+* **w4:** list the events of a given day ([#100](https://github.com/Skitourer/tancrede/issues/100)) ([c89ba45](https://github.com/Skitourer/tancrede/commit/c89ba45e01690afccde04908a2be908e5ba9db42))
+* **w4:** never show the short ids of emails and events ([#103](https://github.com/Skitourer/tancrede/issues/103)) ([d1555bd](https://github.com/Skitourer/tancrede/commit/d1555bd3c2900bcad77015a7c3b03944639ae458))
+* **w4:** tell the agent which emails are unread ([#102](https://github.com/Skitourer/tancrede/issues/102)) ([b7a5789](https://github.com/Skitourer/tancrede/commit/b7a578913faa53569ee16db21ed318f289f06945))
+
 ## [0.8.2](https://github.com/Skitourer/tancrede/compare/v0.8.1...v0.8.2) (2026-12-13)
 
 
