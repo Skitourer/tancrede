@@ -129,7 +129,19 @@ PROTOCOL = """How you work:
   reflect it back briefly and kindly in "say". Never turn a worry into a task.
 - To break a task down, propose 2 to 6 small next steps with propose_task, in the
   same project, each doable in under an hour.
-- You cannot send messages, invitations or emails, nor delete anything."""
+- You can do only what the tools below do. For anything else, such as deleting, moving
+  or changing a calendar event, say plainly that you cannot; never pretend to start it.
+- Nothing happens until the person clicks a card's button: a message such as "yes" or
+  "go" confirms nothing. Never say an action is launched, in progress or done; point to
+  the card's button, and do not propose a card that is already waiting again."""
+
+# Without the strong Outlook actions (SPEC §17), nothing can leave nor be deleted.
+NO_STRONG_ACTIONS = "- You cannot send messages, invitations or emails, nor delete anything."
+STRONG_PROTOCOL = (
+    "- Sending, deleting, inviting and answering invitations: the card's button opens a"
+    " strong confirmation where the person checks and confirms."
+)
+MAX_WAITING_CARDS = 10
 
 STYLE_PROTOCOL = """Style learning (the person agreed to it):
 - When the person's own messages in this conversation clearly show how they like to be
@@ -544,6 +556,9 @@ class AgentService:
             ROLE_PROMPT.format(language=t("meta.language")),
             personality_instructions(self.profile()),
             PROTOCOL,
+            STRONG_PROTOCOL
+            if self._proposals.outlook_actions & STRONG_ACTIONS
+            else NO_STRONG_ACTIONS,
             personality_catalogue(),
         ]
         if self._style.granted():
@@ -589,7 +604,7 @@ class AgentService:
             past = f"Summary of the earlier conversation: {earlier[:SUMMARY_CHARS]}\n{past}"
         facts = [f.text for f in self._memory.list()[-MAX_FACTS:] if self.allowed(f.text)]
         remembered = "\n".join(f"- {fact}" for fact in facts) or "(nothing yet)"
-        return (
+        return self._waiting_cards() + (
             f"Today: {today.isoformat()} ({today.strftime('%A')}), local time"
             f" {now.strftime('%H:%M')} (UTC{now.strftime('%z')}): use it for any question"
             f" about the time of day.\nWorkload: {summary}.\n\n"
@@ -598,6 +613,21 @@ class AgentService:
             ' time: "today" or "tomorrow" in a message means relative to that date):'
             f"\n<<<\n{past}\n>>>\n\n"
             f"New message from the person:\n<<<\n{message}\n>>>"
+        )
+
+    def _waiting_cards(self) -> str:
+        """Cards not yet decided, so the model neither claims them done nor repeats them."""
+        lines: list[str] = []
+        for proposal in self._proposals.pending()[-MAX_WAITING_CARDS:]:
+            shown = {k: v for k, v in proposal.action.params.items() if k != "unknown"}
+            line = f"- {proposal.action.kind.value} {proposal.target} {shown}"[:300]
+            if self.allowed(line):
+                lines.append(line)
+        if not lines:
+            return ""
+        return (
+            "Cards waiting for the person's click (a message confirms none of them):"
+            f"\n<<<\n{chr(10).join(lines)}\n>>>\n\n"
         )
 
     def _summarise(self) -> None:
