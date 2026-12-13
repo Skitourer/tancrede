@@ -125,6 +125,35 @@ def test_emails_read_from_outlook_when_the_agent_asks(
     assert len(index.current_emails()) == 2
 
 
+def test_search_reads_stale_emails_again(repo: IndexRepository, tmp_path: Path) -> None:
+    # Bug: a search alone used the emails of the last read, so it missed a new email
+    # that `list_emails` would have shown (GAPS, "Email refresh").
+    mailbox = [FakeNamespace(inbox=[_mail(1, "Review on Thursday.")])]
+    seconds = [0.0]
+    index = IndexService(
+        LocalFolderRepository(AllowedFolders([tmp_path])),
+        FILTER,
+        repo,
+        connector(None, connect=lambda: mailbox[0]),
+        clock=lambda: seconds[0],
+    )
+    search = SearchService(repo, before_search=index.current_emails)
+    assert search.search("budget workshop") == []
+
+    mailbox[0] = FakeNamespace(
+        inbox=[
+            _mail(1, "Review on Thursday."),
+            _mail(2, "Budget workshop FICTIVE-SECRET."),
+            _mail(3, "Budget workshop moved to Friday."),
+        ]
+    )
+    seconds[0] = MAIL_REFRESH_SECONDS - 1  # read a moment ago: Outlook is left alone
+    assert search.search("budget workshop") == []
+    seconds[0] = MAIL_REFRESH_SECONDS
+    found = search.search("budget workshop")
+    assert len(found) == 1 and found[0].text.endswith("Budget workshop moved to Friday.")
+
+
 def test_emails_kept_when_outlook_does_not_answer(repo: IndexRepository, tmp_path: Path) -> None:
     _index(repo, tmp_path, connector(FakeNamespace(inbox=[_mail(1, "Note.")]))).refresh()
     assert len(_index(repo, tmp_path, connector(None)).current_emails()) == 1
