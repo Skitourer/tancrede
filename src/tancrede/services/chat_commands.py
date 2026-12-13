@@ -28,6 +28,7 @@ class CommandKind(StrEnum):
     HISTORY = "history"
     NEW = "new"
     CLEAR = "clear"
+    QUIT = "quit"  # close the window (W4-37)
     FORGET = "forget"
     RITUAL = "ritual"  # morning plan, evening review, weekly review
     ENERGY = "energy"  # energy check-in (T-ENERGY-01)
@@ -151,6 +152,8 @@ def parse_command(message: str) -> Command | None:
         return Command(CommandKind.NEW)
     if _is(name, "commands.names.clear"):
         return Command(CommandKind.CLEAR)
+    if _is(name, "commands.names.quit"):
+        return Command(CommandKind.QUIT)
     if _is(name, "commands.names.forget"):
         return Command(CommandKind.FORGET)
     if _is(name, "commands.names.memory"):
@@ -196,6 +199,7 @@ class Suggestion:
 SIMPLE_COMMANDS = (
     ("help", ""),
     ("clear", ""),
+    ("quit", ""),
     ("new", ""),
     ("forget", ""),
     ("memory", ""),

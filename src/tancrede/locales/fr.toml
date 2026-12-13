@@ -361,6 +361,7 @@ help = """## Commandes directes (sans passer par le modèle)
 • `/memoire` : ce que je retiens de vous ; `/memoire oublier <n>` pour en effacer un
 • `/apprendre`, `/apprendre oui | non` : apprentissage du style (désactivé par défaut ; hypothèses en cartes, à confirmer)
 • `/effacer` : vider l'écran ; la conversation continue et je m'en souviens
+• `/quitter` : fermer Tancrède
 • `/nouvelle` : commencer une nouvelle conversation (je repars de zéro, l'ancienne reste enregistrée)
 • `/oublier` : supprimer la conversation en cours (après confirmation)
 • `/tk <commande>` : une commande TAME, exécutée telle quelle (ex. `/tk next`, `/tk 3 done`) ; ses questions s'affichent avec Oui / Non, sa sortie n'est jamais envoyée au modèle
@@ -374,6 +375,7 @@ nothing_to_undo = "Il n'y a pas de version précédente."
 history = "Dernières versions de la personnalité :"
 history_item = "{date} — {source}"
 cleared = "Écran effacé. La conversation continue et je m'en souviens ; `/nouvelle` pour repartir de zéro, `/oublier` pour la supprimer."
+quitting = "À bientôt !"
 new_conversation = "Nouvelle conversation : l'ancienne reste en mémoire, sans être reprise ici."
 forget_card = "Voulez-vous vraiment oublier cette conversation ?"
 forgotten = "Conversation oubliée : ses messages sont supprimés."
@@ -395,6 +397,7 @@ evening = "bilan du soir : fait aujourd'hui, reste ouvert"
 weekly = "revue de la semaine"
 help = "voir toutes les commandes"
 clear = "vider l'écran, la conversation continue"
+quit = "fermer Tancrède"
 new = "commencer une nouvelle conversation"
 forget = "supprimer la conversation en cours (après confirmation)"
 personality = "afficher la personnalité de Tancrède"
@@ -420,6 +423,7 @@ help = "aide help ?"
 personality = "perso personnalite personality style"
 new = "nouvelle nouveau new"
 clear = "effacer clear cls"
+quit = "quitter quit exit"
 forget = "oublier forget"
 
 [commands.energy]

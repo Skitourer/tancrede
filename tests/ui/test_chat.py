@@ -16,6 +16,7 @@ from pytestqt.qtbot import QtBot
 
 from tancrede.app.bootstrap import AppContext
 from tancrede.i18n import t
+from tancrede.services.chat_commands import suggest
 from tancrede.ui.appearance import (
     FILE_NAME,
     HOUSE_FONT,
@@ -332,3 +333,10 @@ def test_startup_notice_shown_after_the_brief(ctx: AppContext, qtbot: QtBot) -> 
     qtbot.addWidget(view)
     last = view.transcript().splitlines()[-1]
     assert last.startswith("assistant:") and "outlook.enabled = false" in last
+
+
+def test_quit_command_closes_the_window(shell: DesktopShell, qtbot: QtBot) -> None:
+    assert any(entry.usage == "/quitter" for entry in suggest("/qu"))
+    _type(shell, "/quitter")
+    shell.chat.send()
+    qtbot.waitUntil(lambda: not shell.isVisible(), timeout=2000)
