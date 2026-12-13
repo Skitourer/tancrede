@@ -87,16 +87,20 @@ def outlook_action_text(kind: ActionKind, params: dict[str, Any]) -> str:
     match kind:
         case ActionKind.MAIL_READ:
             key = "mail_read" if params["read"] else "mail_unread"
-            return t(f"ui.proposals.{key}", mail=params["mail"])
+            return t(f"ui.proposals.{key}", mail=hide_short_ids(params["mail"]))
         case ActionKind.MAIL_MOVE:
-            return t("ui.proposals.mail_move", mail=params["mail"], folder=params["folder"])
+            return t(
+                "ui.proposals.mail_move",
+                mail=hide_short_ids(params["mail"]),
+                folder=params["folder"],
+            )
         case ActionKind.MAIL_DRAFT:
             return _draft_text(params)
         case ActionKind.MAIL_SEND:
             return t("ui.proposals.strong_prefix") + _draft_text(params, "send")
         case ActionKind.MAIL_DELETE:
             return t("ui.proposals.strong_prefix") + t(
-                "ui.proposals.mail_delete", mail=params["mail"]
+                "ui.proposals.mail_delete", mail=hide_short_ids(params["mail"])
             )
         case ActionKind.MEETING_INVITE:
             attendees = "; ".join(params["attendees"])
@@ -433,9 +437,19 @@ def reply_html(reply: Reply) -> str:
             return ritual_html(reply.ritual, reply.text)
 
 
+# Short ids of emails and events (`#ab12cd34`, SPEC §17) are for the tools only: the
+# model is told not to show them, and the display removes those it shows anyway.
+SHORT_ID = re.compile(r"\s*\(\s*#[0-9a-f]{8}\s*\)|\s*(?<![\w&])#[0-9a-f]{8}(?!\w)")
+
+
+def hide_short_ids(text: str) -> str:
+    return SHORT_ID.sub("", text)
+
+
 def model_text_html(text: str) -> str:
-    """Model text escaped first, then light markdown: `#` headings, **bold**, *italic*,
-    `code`, /commands, bullet and numbered lists."""
+    """Model text without short ids, escaped first, then light markdown: `#` headings,
+    **bold**, *italic*, `code`, /commands, bullet and numbered lists."""
+    text = hide_short_ids(text)
     parts: list[str] = []
     items: list[str] = []
     list_tag = ""

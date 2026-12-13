@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from tancrede.domain.personality import DEFAULT, Dimension
+from tancrede.domain.proposals import ActionKind
 from tancrede.services.agent_service import (
     AgentReply,
     Card,
@@ -19,6 +20,7 @@ from tancrede.ui.presenters import (
     describe_card,
     message_time,
     model_text_html,
+    outlook_action_text,
     themed_html,
 )
 
@@ -104,3 +106,19 @@ def test_message_time_today_and_older() -> None:
     now = datetime(2026, 12, 9, 18, 0)
     assert message_time(datetime(2026, 12, 9, 14, 32), now) == "14:32"
     assert message_time(datetime(2026, 12, 7, 9, 5), now) == "07/12/2026 09:05"
+
+
+def test_short_ids_are_never_shown_to_the_person() -> None:
+    # Bug: replies showed "(#9c168411)" after an email, an id meant for the tools only.
+    html = model_text_html(
+        "**2027-03-08** : Alex Martin — Revue Orion (#9c1684aa)\n- Agenda #ab12cd34, lu"
+    )
+    assert "#" not in html
+    assert "Revue Orion</p>" in html or "Revue Orion<" in html
+    assert "Agenda, lu" in html
+    assert "#1 de la liste" in model_text_html("Le #1 de la liste")  # not an id
+    card = outlook_action_text(
+        ActionKind.MAIL_READ,
+        {"read": True, "mail": "outlook: 2027-03-08 Alex Martin — Revue Orion #9c1684aa"},
+    )
+    assert "#9c1684aa" not in card and "Revue Orion" in card

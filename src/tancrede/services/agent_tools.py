@@ -83,7 +83,8 @@ TOOLS: dict[str, Tool] = {
             ToolKind.READ,
             "emails received from today back (days: 1 to 90, default 7), newest first, as read"
             " from Outlook at most 5 minutes ago: date, sender, subject, #id, then read or"
-            " unread; read one with search_sources",
+            " unread; read one with search_sources; the #id is only for the propose_* tools,"
+            " never shown to the person",
             optional={"days": int},
         ),
         Tool(
