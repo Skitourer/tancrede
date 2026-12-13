@@ -20,6 +20,7 @@
 | `/aide` (`/help`) | list the commands |
 | `/effacer` (`/clear`, Ctrl+L) | clear the screen; the conversation goes on and is remembered |
 | `/nouvelle` | start a new conversation (the previous one stays stored) |
+| `/quitter` (`/quit`, `/exit`) | close Tancrède |
 | `/oublier` | delete the current conversation, after confirmation |
 | `/perso` | show Tancrède's personality |
 | `/perso humour 2`, `/perso tutoiement vous`, `/perso concision bref` | change one dimension |

@@ -358,6 +358,7 @@ class ActionCard(QFrame):
 
 class ChatView(QWidget):
     changed = Signal()  # a card was decided: other views refresh
+    quit_requested = Signal()  # `/quitter`
 
     def __init__(
         self,
@@ -522,6 +523,8 @@ class ChatView(QWidget):
             self._pending = None
         else:
             self.add_bubble("assistant", html)
+        if reply.quit:
+            self.quit_requested.emit()
         for card in reply.cards:
             self.add_card(card)
 

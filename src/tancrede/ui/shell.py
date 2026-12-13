@@ -118,6 +118,7 @@ class DesktopShell(QMainWindow):
         self.projects.proposal_created.connect(self.proposals.refresh)
         self.proposals.changed.connect(self.projects.refresh)
         self.chat.changed.connect(self.projects.refresh)
+        self.chat.quit_requested.connect(self.close)  # `/quitter`
         self.chat.changed.connect(self.proposals.refresh)
 
         self.stack = QStackedWidget()

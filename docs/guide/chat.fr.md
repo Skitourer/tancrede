@@ -21,6 +21,7 @@
 | `/aide` (`/help`) | liste les commandes |
 | `/effacer` (`/clear`, Ctrl+L) | efface l'écran ; la conversation continue et reste mémorisée |
 | `/nouvelle` | commence une nouvelle conversation (la précédente reste enregistrée) |
+| `/quitter` (`/quit`, `/exit`) | ferme Tancrède |
 | `/oublier` | supprime la conversation en cours, après confirmation |
 | `/perso` | montre la personnalité de Tancrède |
 | `/perso humour 2`, `/perso tutoiement vous`, `/perso concision bref` | change une dimension |

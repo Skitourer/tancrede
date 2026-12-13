@@ -361,6 +361,7 @@ help = """## Direct commands (without the model)
 • `/memory`: what I remember about you; `/memory forget <n>` to erase one
 • `/learn`, `/learn on | off`: style learning (off by default; hypotheses as cards, to confirm)
 • `/clear`: clear the screen; the conversation goes on and I remember it
+• `/quit`: close Tancrède
 • `/new`: start a new conversation (I start from scratch, the previous one stays stored)
 • `/forget`: delete the current conversation (after confirmation)
 • `/tk <command>`: a TAME command, run as typed (e.g. `/tk next`, `/tk 3 done`); its questions show Yes / No, its output is never sent to the model
@@ -374,6 +375,7 @@ nothing_to_undo = "There is no previous version."
 history = "Latest versions of the personality:"
 history_item = "{date} — {source}"
 cleared = "Screen cleared. The conversation goes on and I remember it; `/new` to start from scratch, `/forget` to delete it."
+quitting = "See you soon!"
 new_conversation = "New conversation: the previous one stays stored, but is not used here."
 forget_card = "Do you really want to forget this conversation?"
 forgotten = "Conversation forgotten: its messages are deleted."
@@ -395,6 +397,7 @@ evening = "evening review: done today, still open"
 weekly = "weekly review"
 help = "see every command"
 clear = "clear the screen, the conversation goes on"
+quit = "close Tancrède"
 new = "start a new conversation"
 forget = "delete the current conversation (after confirmation)"
 personality = "show Tancrède's personality"
@@ -420,6 +423,7 @@ help = "help aide ?"
 personality = "style perso personality personnalite"
 new = "new nouvelle nouveau"
 clear = "clear effacer cls"
+quit = "quit quitter exit"
 forget = "forget oublier"
 
 [commands.energy]

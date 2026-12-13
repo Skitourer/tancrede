@@ -241,6 +241,7 @@ class AgentReply:
     facts: tuple[MemoryFact, ...] = ()  # `/memoire`: what Tancrède remembers
     tame: TkResult | None = None  # `/tk`: what tk printed, shown only (never to a model)
     no_card: bool = False  # the text speaks of a card, but none was made: said in code
+    quit: bool = False  # `/quitter`: the window closes
 
 
 @dataclass(frozen=True)
@@ -941,6 +942,8 @@ class AgentService:
             case CommandKind.CLEAR:
                 self._conversations.clear_screen(self._conversation)
                 return AgentReply(local="commands.cleared", reset=True)
+            case CommandKind.QUIT:
+                return AgentReply(local="commands.quitting", quit=True)
             case CommandKind.FORGET:
                 return AgentReply(local="commands.forget_card", cards=(Card(CardKind.FORGET),))
             case CommandKind.RITUAL:
