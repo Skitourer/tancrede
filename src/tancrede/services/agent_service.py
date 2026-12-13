@@ -160,6 +160,20 @@ READ_STATES = frozenset({"read", "lu", "yes", "oui", "true", "1"})
 CARD_WORDS = re.compile(r"\b(cartes?|cards?|cliquez|clique|click)\b")
 
 
+REFUSED_HINT = (
+    "No card was made. For an event or an email, give the #id from list_events or"
+    " list_emails (call it in this answer if needed); otherwise tell the person why."
+)
+
+
+def dropped_note(raw: object, offered: Mapping[str, object]) -> str:
+    """Why a call was dropped, said to the model, which tells the person."""
+    name = str(raw.get("name", "")) if isinstance(raw, dict) else ""  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+    if name in offered:
+        return f"{name}: invalid or missing arguments; nothing was done."
+    return f"{name or 'tool'}: not available (not a tool, or not enabled in the settings)."
+
+
 def claims_a_card(text: str) -> bool:
     """The model speaks of a card to click; checked in code because models say so even
     when they made none (maintainer report, W4-35)."""
@@ -486,13 +500,26 @@ class AgentService:
             if dropped:
                 log.info("agent.calls_dropped", extra={"count": dropped})
             say = text or say
-            proposals += [c for c in calls if TOOLS[c.name].kind is ToolKind.PROPOSE]
+            proposed = [c for c in calls if TOOLS[c.name].kind is ToolKind.PROPOSE]
+            refused = self._refusals(proposed)
+            proposals += [c for i, c in enumerate(proposed) if i not in refused]
             reads = [c for c in calls if TOOLS[c.name].kind is ToolKind.READ]
-            if not reads or step == MAX_STEPS - 1:
+            notes = [
+                dropped_note(raw, offered) for raw in raw_calls if check_call(raw, offered) is None
+            ]
+            notes += [
+                f"{proposed[i].name}({json.dumps(proposed[i].args, ensure_ascii=False)}):"
+                f" card refused: {reason}. {REFUSED_HINT}"
+                for i, reason in refused.items()
+            ]
+            if not (reads or notes) or step == MAX_STEPS - 1:
                 return AgentRun(say, tuple(tools.evidence), tuple(proposals), steps=step + 1)
             results = "\n".join(
-                f"{c.name}({json.dumps(c.args, ensure_ascii=False)}):\n<<<\n{tools.run(c)}\n>>>"
-                for c in reads[:MAX_READS_PER_STEP]
+                [
+                    f"{c.name}({json.dumps(c.args, ensure_ascii=False)}):\n<<<\n{tools.run(c)}\n>>>"
+                    for c in reads[:MAX_READS_PER_STEP]
+                ]
+                + notes
             )
             echoes.append(
                 f"\n\nYour answer at step {step + 1}:\n{response.text[:STEP_ECHO_CHARS]}\n"
@@ -709,25 +736,27 @@ class AgentService:
             found = parse_due(text, self._workload.today())
             return found.isoformat() if found else None
 
-    def _card(self, call: ToolCall) -> Card | None:
+    def _card(self, call: ToolCall, check_only: bool = False) -> Card | None:
+        """The card for a propose call; `check_only` validates it and records nothing."""
         args = call.args
+        propose = self._checked if check_only else self._proposal
         match call.name:
             case "propose_task":
                 target, extra = self._projects.target_for(args.get("project"))
                 params = {"title": args["title"], "due": self._due(args.get("due")), **extra}
-                return self._proposal(target, Action(ActionKind.ADD_TASK, params))
+                return propose(target, Action(ActionKind.ADD_TASK, params))
             case "propose_task_update":
                 changes = {k: args[k] for k in ("title", "status") if k in args}
                 if "due" in args:
                     changes["due"] = self._due(args["due"])
                 action = Action(ActionKind.SET_TASK, changes)
-                return self._proposal(f"task:{args['task_id']}", action)
+                return propose(f"task:{args['task_id']}", action)
             case "propose_project":
                 action = Action(ActionKind.CREATE_PROJECT, {"title": args["title"]})
-                return self._proposal(NEW_PROJECT, action)
+                return propose(NEW_PROJECT, action)
             case "propose_project_status":
                 action = Action(ActionKind.SET_PROJECT_STATUS, {"status": args["status"]})
-                return self._proposal(f"project:{args['project_id']}", action)
+                return propose(f"project:{args['project_id']}", action)
             case "propose_note":
                 return Card(CardKind.NOTE, text=str(args["text"]))
             case "propose_memory":
@@ -736,33 +765,33 @@ class AgentService:
                 return self._personality_card(str(args["dimension"]), str(args["value"]))
             case "propose_mail_read":
                 read = str(args["state"]).strip().casefold() in READ_STATES
-                return self._proposal(
+                return propose(
                     mail_target(args["mail"]), Action(ActionKind.MAIL_READ, {"read": read})
                 )
             case "propose_mail_move":
                 action = Action(ActionKind.MAIL_MOVE, {"folder": args["folder"]})
-                return self._proposal(mail_target(args["mail"]), action)
+                return propose(mail_target(args["mail"]), action)
             case "propose_draft":
                 mode = str(args.get("mode") or "new")
                 target = NEW_MAIL if mode == "new" else mail_target(args.get("mail", ""))
-                return self._proposal(target, Action(ActionKind.MAIL_DRAFT, dict(args)))
+                return propose(target, Action(ActionKind.MAIL_DRAFT, dict(args)))
             case "propose_appointment":
-                return self._proposal(NEW_APPOINTMENT, Action(ActionKind.APPOINTMENT, dict(args)))
+                return propose(NEW_APPOINTMENT, Action(ActionKind.APPOINTMENT, dict(args)))
             case "propose_send":
                 mode = str(args.get("mode") or "new")
                 target = NEW_MAIL if mode == "new" else mail_target(args.get("mail", ""))
-                return self._proposal(target, Action(ActionKind.MAIL_SEND, dict(args)))
+                return propose(target, Action(ActionKind.MAIL_SEND, dict(args)))
             case "propose_delete":
-                return self._proposal(mail_target(args["mail"]), Action(ActionKind.MAIL_DELETE, {}))
+                return propose(mail_target(args["mail"]), Action(ActionKind.MAIL_DELETE, {}))
             case "propose_meeting":
                 action = Action(ActionKind.MEETING_INVITE, dict(args))
-                return self._proposal(NEW_APPOINTMENT, action)
+                return propose(NEW_APPOINTMENT, action)
             case "propose_meeting_response":
                 action = Action(ActionKind.MEETING_RESPOND, {"response": args["response"]})
-                return self._proposal(event_target(args["event"]), action)
+                return propose(event_target(args["event"]), action)
             case "propose_delete_event":
                 action = Action(ActionKind.EVENT_DELETE, {})
-                return self._proposal(event_target(args["event"]), action)
+                return propose(event_target(args["event"]), action)
             case "propose_style":
                 card = self._personality_card(str(args["dimension"]), str(args["value"]))
                 if card is None or card.dimension is None:
@@ -775,6 +804,21 @@ class AgentService:
 
     def _proposal(self, target: str, action: Action) -> Card:
         return Card(CardKind.PROPOSAL, proposal=self._proposals.propose(target, action))
+
+    def _checked(self, target: str, action: Action) -> Card:
+        self._proposals.check(target, action)
+        return Card(CardKind.PROPOSAL)
+
+    def _refusals(self, calls: list[ToolCall]) -> dict[int, str]:
+        """Propose calls that would give no card (index → reason), told to the model so
+        it can fix them in the same turn instead of the card vanishing (W4-36)."""
+        refused: dict[int, str] = {}
+        for index, call in enumerate(calls):
+            try:
+                self._card(call, check_only=True)
+            except (InvalidInput, StaleVersion, SourceUnavailable) as error:
+                refused[index] = str(error)
+        return refused
 
     def _personality_card(self, name: str, raw: str) -> Card | None:
         dimension = find_dimension(name) or next((d for d in Dimension if d.value == name), None)
