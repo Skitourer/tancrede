@@ -388,6 +388,7 @@ Emails:
 Calendar:
 - read live, recurring meetings expanded by Outlook;
 - results are kept 60 s, because the agent asks at every turn;
+- listed to the agent by `list_events` from a first day (`start`, default today) over a number of days, the result naming the days covered;
 - every event is classified on subject, place and body; labelled events are dropped, with nothing shown about them.
 
 States:

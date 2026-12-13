@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
+from datetime import date, timedelta
 from enum import StrEnum
 from typing import Any
 
@@ -71,10 +72,11 @@ TOOLS: dict[str, Tool] = {
         Tool(
             "list_events",
             ToolKind.READ,
-            "calendar events from today on (days: 1 to 31, default 7), read from Outlook;"
-            " an invitation's #id is only for propose_meeting_response, never shown to the"
-            " person",
-            optional={"days": int},
+            "calendar events read from Outlook, from start (YYYY-MM-DD, default today; for"
+            " tomorrow give tomorrow's date) over days (1 to 31, default 7); the first line"
+            " gives the days covered; an invitation's #id is only for"
+            " propose_meeting_response, never shown to the person",
+            optional={"start": str, "days": int},
         ),
         Tool(
             "list_emails",
@@ -277,14 +279,17 @@ class ReadTools:
         projects: ProjectService,
         workload: Callable[[], Workload],
         allowed: Callable[[str], bool],
-        events: Callable[[int], list[CalendarEvent]] | None = None,
+        events: Callable[[date, int], list[CalendarEvent]] | None = None,
         emails: Callable[[int], list[str]] | None = None,
+        *,
+        today: Callable[[], date] = date.today,
     ) -> None:
         self._search = search
         self._projects = projects
         self._workload = workload
         self._allowed = allowed
-        self._events = events  # None: no calendar connected
+        self._events = events  # (first day, day count); None: no calendar connected
+        self._today = today
         self._emails = emails  # source names of indexed emails; None: no mailbox connected
         self.evidence: list[Evidence] = []  # every excerpt shown to the model in this turn
 
@@ -307,7 +312,7 @@ class ReadTools:
             case "get_workload":
                 return self._get_workload()
             case "list_events":
-                return self._list_events(call.args.get("days"))
+                return self._list_events(call.args.get("start"), call.args.get("days"))
             case "list_emails":
                 return self._list_emails(call.args.get("days"))
             case _:
@@ -370,11 +375,23 @@ class ReadTools:
         head += "".join(f"\n{day_line(d)}" for d in workload.days)
         return head + "\n" + self._keep(lines)
 
-    def _list_events(self, days: object) -> str:
+    def _list_events(self, start: object, days: object) -> str:
         if self._events is None:
             return "no calendar connected"
-        count = days if isinstance(days, int) else DEFAULT_EVENT_DAYS
-        return self._keep([event_line(e) for e in self._events(max(1, min(count, MAX_EVENT_DAYS)))])
+        try:
+            first = date.fromisoformat(str(start)) if start is not None else self._today()
+        except ValueError:
+            return "invalid start, give a date as YYYY-MM-DD"
+        count = max(1, min(days if isinstance(days, int) else DEFAULT_EVENT_DAYS, MAX_EVENT_DAYS))
+        # The covered days are stated so that "nothing tomorrow" cannot be read from a
+        # list of today's events.
+        period = f"{_day(first)} to {_day(first + timedelta(days=count - 1))}"
+        lines = [
+            line for line in map(event_line, self._events(first, count)) if self._allowed(line)
+        ]
+        if not lines:
+            return f"no event from {period}"
+        return "\n".join([f"events from {period}:", *lines[:MAX_LISTED]])
 
     def _list_emails(self, days: object) -> str:
         if self._emails is None:
@@ -384,6 +401,14 @@ class ReadTools:
         if not names:
             return "no email received in these days, or Outlook is not answering"
         return self._keep([f"email {name}" for name in names])
+
+
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+def _day(day: date) -> str:
+    """English weekday whatever the system locale (`%A` follows it)."""
+    return f"{WEEKDAYS[day.weekday()]} {day.isoformat()}"
 
 
 def event_line(event: CalendarEvent) -> str:
