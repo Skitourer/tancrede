@@ -42,6 +42,9 @@ def confirm_label(preview: StrongPreview) -> str:
             return t("ui.strong.invite").format(count=count)
         case ActionKind.MEETING_RESPOND:
             return t("ui.strong.respond").format(response=_response(preview))
+        case ActionKind.EVENT_DELETE:
+            effect = dict(preview.details).get("effect", "delete")
+            return t(f"ui.strong.event_{effect}").format(count=count)
         case _:
             return t("ui.strong.delete")
 
@@ -100,7 +103,12 @@ class StrongConfirmDialog(QDialog):
         if self.preview.subject:
             form.addRow(t("ui.strong.subject"), _plain(self.preview.subject))
         for key, value in self.preview.details:
-            shown = _response(self.preview) if key == "response" else value
+            if key == "response":
+                shown = _response(self.preview)
+            elif key == "effect":
+                shown = t(f"ui.strong.effect_{value}")
+            else:
+                shown = value
             form.addRow(t(f"ui.strong.detail_{key}"), _plain(shown))
         if self.preview.kind is ActionKind.MAIL_SEND:
             files = ", ".join(self.preview.attachments) or t("ui.strong.none")

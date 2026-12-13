@@ -45,6 +45,8 @@ log = logging.getLogger(__name__)
 # Outlook object model constants (OlMailRecipientType, OlMeetingStatus, OlMeetingResponse).
 RECIPIENT_FIELDS = {1: "to", 2: "cc", 3: "bcc"}
 MEETING = 1
+MEETING_CANCELED = 5  # olMeetingCanceled: Send then tells the attendees
+DECLINE = 4  # olMeetingDeclined
 RESPONSE_CODES = {"tentative": 2, "accept": 3, "decline": 4}
 DISCARD = 1  # olDiscard: an item built for a preview is never kept
 EVENT_DAYS_BACK, EVENT_DAYS_AHEAD = 1, 60
@@ -260,6 +262,62 @@ class OutlookStrongWriter:
         self._call(answer.Send)
         log.info("outlook.strong", extra={"code": ActionKind.MEETING_RESPOND.value, "count": 1})
         return preview
+
+    # --- delete an event ----------------------------------------------------------------
+
+    def delete_event(self, ref: str, check: Check | None) -> StrongPreview:
+        """To Deleted Items; an own meeting is cancelled first (the attendees are told), an
+        invitation received is declined first (the organiser is told). An occurrence of a
+        recurring series is refused: Outlook cannot move it, only delete it for good."""
+        namespace = self._namespace()
+        item = self._occurrence(ref)
+        if self._call(lambda: bool(item.IsRecurring)):
+            raise InvalidInput("event_recurring")
+        preview = self._call(lambda: self._describe_event(item))
+        if check is None:
+            return preview
+        if not check(preview):
+            raise StaleVersion("strong_changed")
+        effect = dict(preview.details)["effect"]
+        deleted = self._call(lambda: namespace.GetDefaultFolder(FOLDER_DELETED))
+        remaining: Any | None = item
+        if effect == "cancel":
+
+            def cancel() -> None:
+                item.MeetingStatus = MEETING_CANCELED
+                item.Send()
+
+            self._call(cancel)
+        elif effect == "decline":
+            entry_id = self._call(lambda: _text(item.EntryID))
+            answer = self._call(lambda: item.Respond(DECLINE, True))
+            self._call(answer.Send)
+            remaining = self._present(namespace, entry_id)
+        if remaining is not None:
+            self._call(lambda: remaining.Move(deleted))
+        log.info("outlook.strong", extra={"code": ActionKind.EVENT_DELETE.value, "count": 1})
+        return preview
+
+    def _present(self, namespace: Any, entry_id: str) -> Any | None:
+        """The item if still in the store: Outlook may remove a declined invitation itself."""
+        try:
+            return namespace.GetItemFromID(entry_id)
+        except self._com_errors:
+            log.info("outlook.declined_removed", extra={"code": "already_removed"})
+            return None
+
+    def _describe_event(self, item: Any) -> StrongPreview:
+        status = int(item.MeetingStatus or 0)
+        effect = {MEETING: "cancel", MEETING_RECEIVED: "decline"}.get(status, "delete")
+        organizer = (("organizer", _text(item.Organizer)),) if effect == "decline" else ()
+        return StrongPreview(
+            kind=ActionKind.EVENT_DELETE,
+            # Only an own meeting tells people: they are the recipients to vet.
+            recipients=_recipients(item) if effect == "cancel" else (),
+            subject=_text(item.Subject),
+            details=(("effect", effect), *organizer, *_times(item)),
+            version=local_time(item.LastModificationTime).isoformat(),
+        )
 
     def _describe_invitation(self, item: Any, response: str) -> StrongPreview:
         # The organiser sent the invitation: a detail, not a recipient to vet.

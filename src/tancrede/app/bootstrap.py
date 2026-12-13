@@ -282,7 +282,7 @@ def _wire(
             mail_items,
             actions,
             pseudonyms.known_address,
-            # Send, delete, invite, respond: strong confirmation only (#38).
+            # Send, delete, invite, respond, delete an event: strong confirmation only (#38).
             outlook_strong_writer() if actions & STRONG_NAMES else None,
             frozenset(settings.outlook.internal_domains),
             changed=index.mail_changed,

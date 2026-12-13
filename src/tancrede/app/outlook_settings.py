@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 
 # Order shown in the dialog: reversible actions first, then the strong confirmation ones.
 REVERSIBLE_ACTIONS = ("read_state", "move", "draft", "appointment")
-STRONG_ACTIONS = ("send", "delete", "invite", "respond")
+STRONG_ACTIONS = ("send", "delete", "invite", "respond", "delete_event")
 DOMAIN = re.compile(r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$")
 
 

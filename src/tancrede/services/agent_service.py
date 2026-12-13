@@ -129,8 +129,8 @@ PROTOCOL = """How you work:
   reflect it back briefly and kindly in "say". Never turn a worry into a task.
 - To break a task down, propose 2 to 6 small next steps with propose_task, in the
   same project, each doable in under an hour.
-- You can do only what the tools below do. For anything else, such as deleting, moving
-  or changing a calendar event, say plainly that you cannot; never pretend to start it.
+- You can do only what the tools below do. For anything else, such as moving or
+  changing a calendar event, say plainly that you cannot; never pretend to start it.
 - Nothing happens until the person clicks a card's button: a message such as "yes" or
   "go" confirms nothing. Never say an action is launched, in progress or done; point to
   the card's button, and do not propose a card that is already waiting again."""
@@ -156,7 +156,7 @@ READ_STATES = frozenset({"read", "lu", "yes", "oui", "true", "1"})
 
 
 def event_target(reference: object) -> str:
-    """`event:<id>` from the `#id` of an invitation shown by `list_events`."""
+    """`event:<id>` from the `#id` of an event shown by `list_events`."""
     found = MAIL_ID.findall(str(reference).lower())
     if not found:
         raise InvalidInput("unknown_target", target=str(reference))
@@ -739,6 +739,9 @@ class AgentService:
                 return self._proposal(NEW_APPOINTMENT, action)
             case "propose_meeting_response":
                 action = Action(ActionKind.MEETING_RESPOND, {"response": args["response"]})
+                return self._proposal(event_target(args["event"]), action)
+            case "propose_delete_event":
+                action = Action(ActionKind.EVENT_DELETE, {})
                 return self._proposal(event_target(args["event"]), action)
             case "propose_style":
                 card = self._personality_card(str(args["dimension"]), str(args["value"]))
