@@ -225,6 +225,7 @@ class ProposalService:
                 | ActionKind.MAIL_DELETE
                 | ActionKind.MEETING_INVITE
                 | ActionKind.MEETING_RESPOND
+                | ActionKind.EVENT_DELETE
             ):
                 if self._mail is None:
                     raise InvalidInput("outlook_action_off", action=proposal.action.kind.value)

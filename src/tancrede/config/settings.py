@@ -94,7 +94,15 @@ class WorkloadConfig(_Strict):
 
 
 type OutlookAction = Literal[
-    "read_state", "move", "draft", "appointment", "send", "delete", "invite", "respond"
+    "read_state",
+    "move",
+    "draft",
+    "appointment",
+    "send",
+    "delete",
+    "invite",
+    "respond",
+    "delete_event",
 ]
 
 
@@ -110,7 +118,8 @@ class OutlookConfig(_Strict):
     # Items marked Private or Confidential in Outlook: emails skipped, events kept as times only.
     skip_private: bool = True
     # Actions Tancrède may propose; none by default. Reversible ones are confirmed on their
-    # card (#37); send, delete, invite and respond need the strong confirmation (#38).
+    # card (#37); send, delete, invite, respond and delete_event need the strong
+    # confirmation (#38).
     actions: list[OutlookAction] = Field(default_factory=list[OutlookAction])
     # Your own email domains: other addresses are shown as external before sending.
     internal_domains: list[str] = Field(default_factory=list[str])

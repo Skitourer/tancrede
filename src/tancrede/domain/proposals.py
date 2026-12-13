@@ -27,6 +27,8 @@ class ActionKind(StrEnum):
     MAIL_DELETE = "mail_delete"  # to Deleted Items only; strong confirmation
     MEETING_INVITE = "meeting_invite"  # appointment with attendees; strong confirmation
     MEETING_RESPOND = "meeting_respond"  # answer to the organiser; strong confirmation
+    # Calendar event to Deleted Items; an own meeting is cancelled, an invitation declined.
+    EVENT_DELETE = "event_delete"
 
 
 OUTLOOK_ACTIONS = frozenset(
@@ -39,6 +41,7 @@ OUTLOOK_ACTIONS = frozenset(
         ActionKind.MAIL_DELETE,
         ActionKind.MEETING_INVITE,
         ActionKind.MEETING_RESPOND,
+        ActionKind.EVENT_DELETE,
     }
 )
 

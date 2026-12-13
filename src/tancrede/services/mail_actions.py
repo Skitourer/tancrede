@@ -49,12 +49,13 @@ CONFIG_NAMES: dict[str, ActionKind] = {
     "delete": ActionKind.MAIL_DELETE,
     "invite": ActionKind.MEETING_INVITE,
     "respond": ActionKind.MEETING_RESPOND,
+    "delete_event": ActionKind.EVENT_DELETE,
 }
 # Folder names that mean deleting; the writer also compares the real folder.
 DELETED_NAMES = frozenset(
     {"deleted items", "éléments supprimés", "elements supprimes", "corbeille", "trash"}
 )
-STRONG_NAMES = frozenset({"send", "delete", "invite", "respond"})
+STRONG_NAMES = frozenset({"send", "delete", "invite", "respond", "delete_event"})
 MIN_MINUTES, MAX_MINUTES, DEFAULT_MINUTES = 5, 24 * 60, 60
 ATTENDEE_KEYS = frozenset({"attendees", "to", "cc", "bcc", "recipients"})
 
@@ -138,6 +139,8 @@ class MailActions:
                 return Action(action.kind, self._meeting(p, target))
             case ActionKind.MEETING_RESPOND:
                 return Action(action.kind, self._response(p, target))
+            case ActionKind.EVENT_DELETE:
+                return Action(action.kind, self._calendar_event(target, "event_delete"))
             case _:
                 raise InvalidInput("action_target", action=action.kind, target=target)
 
@@ -305,6 +308,8 @@ class MailActions:
                     p["title"], start, p["minutes"], tuple(p["attendees"]), p["location"], p["body"]
                 )
                 return self._strong.invite(meeting, check)
+            case ActionKind.EVENT_DELETE:
+                return self._strong.delete_event(p["event"], check)
             case _:
                 return self._strong.respond(p["event"], p["response"], check)
 

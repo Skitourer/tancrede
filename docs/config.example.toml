@@ -52,7 +52,8 @@ skip_private = true        # Private/Confidential: emails skipped, events show t
 # Actions Tancrède may propose. Reversible, confirmed on a card: "read_state", "move",
 # "draft" (saved in Drafts, never sent), "appointment" (no attendees). Strong, confirmed
 # in a dialog showing the exact item: "send", "delete" (to Deleted Items only), "invite",
-# "respond" (answer an invitation). None by default.
+# "respond" (answer an invitation), "delete_event" (an event to Deleted Items; an own
+# meeting is cancelled, an invitation declined). None by default.
 actions = []
 internal_domains = []      # your own mail domains, e.g. ["example.org"]; others are external
 

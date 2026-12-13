@@ -34,8 +34,12 @@ mail_folders = ["inbox", "sent"]   # or a path such as "Projects/Orion"
   (any subset), Tancrède may propose to mark an email read or unread, move it (never to
   Deleted Items), save a draft (never sent) or add a personal appointment without
   attendees; each one is a card you confirm.
-- Sending, deleting (to Deleted Items only), inviting and answering invitations need
-  `"send"`, `"delete"`, `"invite"`, `"respond"` in `actions`. Tick them in
+- Sending, deleting (to Deleted Items only), inviting, answering invitations and deleting
+  calendar events need `"send"`, `"delete"`, `"invite"`, `"respond"`, `"delete_event"` in
+  `actions`. Deleting an event moves it to Deleted Items; a meeting you organise is
+  cancelled first (each attendee gets the cancellation), an invitation you received is
+  declined first (the organiser is told); an occurrence of a recurring series is refused,
+  since Outlook could only delete it for good. Tick them in
   **Settings → Outlook**, with your mail domains, rather than editing the file; restart to
   apply. The card only prepares: a
   dialog then shows exactly what Outlook would send (recipients, with external and

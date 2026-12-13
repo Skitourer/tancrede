@@ -29,6 +29,7 @@ from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.services.mail_actions import CONFIG_NAMES, MailActions
 from tancrede.services.proposal_service import ProposalService
 from tancrede.ui.presenters import describe_proposal
+from tancrede.ui.strong_dialog import confirm_label
 from tests.helpers_outlook import FakeComError
 
 ALL = frozenset(CONFIG_NAMES)
@@ -120,6 +121,7 @@ class Item:
     End: datetime = datetime(2027, 3, 11, 15, 0)
     Location: str = ""
     Sent: bool = False
+    IsRecurring: bool = False
     log: list[str] = field(default_factory=list[str])
     answer: Item | None = None
 
@@ -229,7 +231,7 @@ class Namespace:
         return {**folders, FOLDER_DRAFTS: DRAFTS}[number]
 
     def GetItemFromID(self, entry_id: str) -> Item:
-        for item in (self.mail, *self.Application.created):
+        for item in (self.mail, *self.events, *self.Application.created):
             if entry_id and item.EntryID == entry_id:
                 return item
         raise FakeComError(entry_id)
@@ -465,3 +467,71 @@ def test_agent_knows_what_it_cannot_do_and_which_cards_wait(
         assert "Cards waiting" not in plain.calls[0].prompt
     finally:
         ctx.close()
+
+
+def _event_card(service: ProposalService, item: Item) -> Any:
+    target = f"event:{occurrence_ref(item.EntryID, item.Start)}"
+    return service.propose(target, Action(ActionKind.EVENT_DELETE, {}))
+
+
+def test_delete_an_appointment_to_deleted_items(
+    memory_db: sqlite3.Connection, outlook: Namespace
+) -> None:
+    appointment = Item(EntryID="appointment-1", Subject="Test", Start=MEETING_START)
+    outlook.events.append(appointment)
+    service = _service(memory_db, outlook)
+    proposal = _event_card(service, appointment)
+    card = describe_proposal(proposal, lambda _: None, lambda _: None)
+    assert "« Test » le 11/03/2027 à 14:00" in card and "#" not in card
+    assert appointment.log == []  # a card only
+    preview = service.strong_preview(proposal.id)
+    assert ("effect", "delete") in preview.details and not preview.recipients
+    assert confirm_label(preview) == "Mettre à la corbeille"
+    service.confirm_strong(proposal.id, preview.fingerprint, accepted_unknown=False)
+    assert appointment.log == ["move:deleted-folder"]  # never deleted for good
+
+
+def test_delete_an_own_meeting_cancels_it_for_the_attendees(
+    memory_db: sqlite3.Connection, outlook: Namespace
+) -> None:
+    meeting = Item(EntryID="meeting-own", Subject="Orion sync", MeetingStatus=1)
+    meeting.To = "sam.durand@orion.example"
+    outlook.events.append(meeting)
+    service = _service(memory_db, outlook)
+    proposal = _event_card(service, meeting)
+    preview = service.strong_preview(proposal.id)
+    assert ("effect", "cancel") in preview.details
+    assert [r.address for r in preview.recipients] == ["sam.durand@orion.example"]
+    assert confirm_label(preview) == "Envoyer l'annulation à 1 personne(s)"  # not "Annuler"
+    service.confirm_strong(proposal.id, preview.fingerprint, accepted_unknown=False)
+    assert meeting.MeetingStatus == 5  # olMeetingCanceled: the attendees are told
+    assert meeting.log == ["send", "move:deleted-folder"]
+
+
+def test_delete_an_invitation_received_declines_it(
+    memory_db: sqlite3.Connection, outlook: Namespace
+) -> None:
+    service = _service(memory_db, outlook)
+    proposal = _event_card(service, outlook.invitation)
+    preview = service.strong_preview(proposal.id)
+    assert ("effect", "decline") in preview.details
+    assert ("organizer", "Alex Martin") in preview.details
+    service.confirm_strong(proposal.id, preview.fingerprint, accepted_unknown=False)
+    assert outlook.invitation.log == ["respond:4:True", "send", "move:deleted-folder"]
+
+
+def test_recurring_events_and_unlisted_ones_are_refused(
+    memory_db: sqlite3.Connection, outlook: Namespace
+) -> None:
+    weekly = Item(EntryID="weekly-1", Subject="Weekly", IsRecurring=True)
+    outlook.events.append(weekly)
+    service = _service(memory_db, outlook)
+    proposal = _event_card(service, weekly)
+    with pytest.raises(InvalidInput, match="série"):
+        service.strong_preview(proposal.id)
+    assert weekly.log == []
+    with pytest.raises(InvalidInput):
+        service.propose("event:00000000", Action(ActionKind.EVENT_DELETE, {}))
+    off = _service(memory_db, outlook, ALL - {"delete_event"})
+    with pytest.raises(InvalidInput):
+        _event_card(off, weekly)

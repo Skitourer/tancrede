@@ -111,6 +111,10 @@ def outlook_action_text(kind: ActionKind, params: dict[str, Any]) -> str:
                     "ui.proposals.draft_unknown", addresses="; ".join(params["unknown"])
                 )
             return t("ui.proposals.strong_prefix") + text
+        case ActionKind.EVENT_DELETE:
+            return t("ui.proposals.strong_prefix") + t(
+                "ui.proposals.event_delete", event=_event_text(params)
+            )
         case ActionKind.MEETING_RESPOND:
             response = t(f"ui.strong.response_{params['response']}")
             return t("ui.proposals.strong_prefix") + t(
@@ -211,6 +215,7 @@ def describe_proposal(
             | ActionKind.MAIL_DELETE
             | ActionKind.MEETING_INVITE
             | ActionKind.MEETING_RESPOND
+            | ActionKind.EVENT_DELETE
         ):
             return outlook_action_text(proposal.action.kind, params)  # its version is a time
     if not with_version:

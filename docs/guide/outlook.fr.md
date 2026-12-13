@@ -39,8 +39,13 @@ mail_folders = ["inbox", "sent"]   # ou un chemin comme "Projets/Orion"
   lu, de le déplacer (jamais vers Éléments supprimés), d'enregistrer un brouillon (jamais
   envoyé) ou d'ajouter un rendez-vous personnel sans participants ; chacun est une carte que
   vous confirmez.
-- Envoyer, supprimer (vers Éléments supprimés seulement), inviter et répondre aux
-  invitations demandent `"send"`, `"delete"`, `"invite"`, `"respond"` dans `actions`.
+- Envoyer, supprimer (vers Éléments supprimés seulement), inviter, répondre aux
+  invitations et supprimer des événements du calendrier demandent `"send"`, `"delete"`,
+  `"invite"`, `"respond"`, `"delete_event"` dans `actions`. Supprimer un événement le met
+  dans Éléments supprimés ; une réunion que vous organisez est d'abord annulée (chaque
+  participant reçoit l'annulation), une invitation reçue est d'abord refusée
+  (l'organisateur est prévenu) ; une occurrence d'une série est refusée, car Outlook ne
+  pourrait que la supprimer définitivement.
   Cochez-les dans **Réglages → Outlook**, avec vos domaines de messagerie, plutôt que
   d'éditer le fichier ; redémarrez pour appliquer. La
   carte ne fait que préparer : une fenêtre montre ensuite exactement ce qu'Outlook
