@@ -601,6 +601,7 @@ forget_conversation = "Oublier cette conversation…"
 terminal = "Style terminal"
 timestamps = "Afficher l'heure des messages"
 clear_screen = "Effacer l'écran"
+search_history = "Rechercher dans mes messages…"
 commands = "Commandes disponibles"
 
 [ui.language]
@@ -610,6 +611,9 @@ en = "English"
 restart = "La nouvelle langue sera utilisée au prochain démarrage de Tancrède."
 
 [ui.chat]
+search_label = "Rechercher :"
+search_placeholder = "mots d'un message envoyé (Ctrl+R ou ↑ : plus ancien, ↓ : plus récent, Entrée : reprendre, Échap : annuler)"
+search_none = "Aucun message trouvé."
 yes = "Oui"
 no = "Non"
 dump_notes = "{count} note(s) ou idée(s) à garder : confirmez celles que vous voulez enregistrer."

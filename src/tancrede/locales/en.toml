@@ -601,6 +601,7 @@ forget_conversation = "Forget this conversation…"
 terminal = "Terminal style"
 timestamps = "Show message times"
 clear_screen = "Clear the screen"
+search_history = "Search my messages…"
 commands = "Available commands"
 
 [ui.language]
@@ -610,6 +611,9 @@ en = "English"
 restart = "The new language will be used at the next start of Tancrède."
 
 [ui.chat]
+search_label = "Search:"
+search_placeholder = "words of a sent message (Ctrl+R or ↑: older, ↓: newer, Enter: take it, Escape: cancel)"
+search_none = "No message found."
 yes = "Yes"
 no = "No"
 dump_notes = "{count} note(s) or idea(s) to keep: confirm the ones you want to save."

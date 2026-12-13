@@ -2,6 +2,12 @@
 
 - Enter sends, Shift+Enter adds a line, Escape cancels; three dots show that a reply is
   being written.
+- Up and Down bring back your last 100 messages, as in a terminal (on the first or last
+  line of a long message they move the cursor first); Escape gives back what you were
+  typing. Ctrl+R (Conversation › Search my messages) finds a message by its words: Ctrl+R
+  or Up for an older match, Down for a newer one, Enter to take it, Escape to cancel. A
+  message refused for its label is never kept; `/tk` commands are kept until you close
+  the app.
 - With a model, Tancrède works as an agent: it reads your documents, tasks, projects and
   workload through tools and proposes changes as cards. Without a model able to converse,
   it falls back to simple phrases: « Note : … », « Ajoute une tâche … au projet … pour

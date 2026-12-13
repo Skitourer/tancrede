@@ -33,6 +33,13 @@ class ConversationRepository:
             (conversation_id, role, content, utc_now()),
         )
 
+    def person_messages(self, limit: int) -> list[str]:
+        """The person's last `limit` messages, every conversation, oldest first."""
+        rows = self._conn.execute(
+            "SELECT content FROM messages WHERE role = 'user' ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+        return [str(row["content"]) for row in reversed(rows)]
+
     def recent(self, conversation_id: int, limit: int) -> list[StoredMessage]:
         """The last `limit` messages, oldest first."""
         rows = self._conn.execute(

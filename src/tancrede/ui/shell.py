@@ -213,6 +213,11 @@ class DesktopShell(QMainWindow):
         clear.triggered.connect(partial(self.run_command, "/effacer"))
         conversation.addAction(clear)
         self.addAction(clear)
+        search = QAction(t("ui.menu.search_history"), self)
+        search.setShortcut(QKeySequence("Ctrl+R"))
+        search.triggered.connect(self.search_history)
+        conversation.addAction(search)
+        self.addAction(search)
         for key, command in (
             ("new_conversation", "/nouvelle"),
             ("forget_conversation", "/oublier"),
@@ -294,6 +299,10 @@ class DesktopShell(QMainWindow):
             self.projects.refresh()
         elif current is self.chat:
             self.chat.prompt.setFocus()
+
+    def search_history(self) -> None:
+        self.show_view(0)
+        self.chat.open_history_search()
 
     def run_command(self, command: str) -> None:
         """Menu entries run the matching chat command, so both stay identical."""

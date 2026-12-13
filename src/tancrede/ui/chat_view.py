@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 
 from tancrede.app.connectors import ConnectorOffers
 from tancrede.domain.errors import TancredeError
+from tancrede.domain.prompt_history import HistorySearch, PromptHistory
 from tancrede.domain.strong_actions import STRONG_ACTIONS
 from tancrede.domain.text import normalize
 from tancrede.i18n import t
@@ -45,6 +46,7 @@ from tancrede.services.chat_commands import Suggestion, suggest
 from tancrede.services.project_service import ProjectService
 from tancrede.ui.appearance import mix
 from tancrede.ui.connector_card import ConnectorCard
+from tancrede.ui.history_search import HistorySearchBar
 from tancrede.ui.presenters import (
     Theme,
     agent_reply_html,
@@ -57,6 +59,8 @@ from tancrede.ui.strong_dialog import StrongConfirmDialog
 from tancrede.ui.worker import CancelToken, run_in_background
 
 SEND_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+# Arrow keys may carry the keypad flag; with Shift or Ctrl they keep their usual role.
+PLAIN_ARROWS = (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.KeypadModifier)
 USER_INDENT = 140  # pixels: user messages on the right, as in usual chat apps
 ASSISTANT_INDENT = 40
 FOLLOW_MARGIN = 8  # pixels from the bottom still counted as "at the bottom"
@@ -114,6 +118,7 @@ class PromptEdit(QPlainTextEdit):
     """Enter sends; Shift+Enter inserts a new line (T-UI-01).
 
     While commands are proposed, Up/Down choose, Tab or Enter completes, Escape closes.
+    Otherwise Up on the first line and Down on the last one walk the past messages.
     """
 
     submitted = Signal()
@@ -122,6 +127,13 @@ class PromptEdit(QPlainTextEdit):
         super().__init__()
         self.commands = CommandList()
         self.commands.chosen.connect(self.complete_with)
+        self.history = PromptHistory()
+
+    def recall(self, text: str) -> None:
+        """Show a past message (or the draft), cursor at the end, no command list."""
+        self.setPlainText(text)
+        self.moveCursor(QTextCursor.MoveOperation.End)
+        self.commands.hide()
 
     def complete_with(self, entry: Suggestion) -> None:
         self.setPlainText(entry.usage)
@@ -129,6 +141,9 @@ class PromptEdit(QPlainTextEdit):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt override
         if self._command_key(event):
+            event.accept()
+            return
+        if self._history_key(event):
             event.accept()
             return
         if event.key() in SEND_KEYS:
@@ -139,6 +154,23 @@ class PromptEdit(QPlainTextEdit):
             event.accept()
             return
         super().keyPressEvent(event)
+
+    def _history_key(self, event: QKeyEvent) -> bool:
+        key = event.key()
+        if key not in (Qt.Key.Key_Up, Qt.Key.Key_Down) or event.modifiers() not in PLAIN_ARROWS:
+            return False
+        # Only at the edge: inside a long message the arrows move the cursor first.
+        probe = self.textCursor()
+        up = key == Qt.Key.Key_Up
+        if probe.movePosition(
+            QTextCursor.MoveOperation.Up if up else QTextCursor.MoveOperation.Down
+        ):
+            return False
+        text = self.history.older(self.toPlainText()) if up else self.history.newer()
+        if text is None:
+            return False
+        self.recall(text)
+        return True
 
     def _command_key(self, event: QKeyEvent) -> bool:
         entry = self.commands.current()
@@ -386,6 +418,9 @@ class ChatView(QWidget):
         composer_layout = QVBoxLayout(composer)
         composer_layout.setContentsMargins(0, 0, 0, 0)
         composer_layout.addWidget(self.prompt.commands)
+        self.search_bar = HistorySearchBar()
+        self._search: HistorySearch | None = None
+        composer_layout.addWidget(self.search_bar)
         composer_layout.addLayout(row)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 8, 16, 12)
@@ -402,8 +437,15 @@ class ChatView(QWidget):
         )
         self.send_button.clicked.connect(self.send)
         self.cancel_button.clicked.connect(self.cancel)
-        QShortcut(QKeySequence("Escape"), self, self.cancel)
+        QShortcut(QKeySequence("Escape"), self, self._escape)
         self.prompt.installEventFilter(self)
+        self.prompt.history = agent.prompt_history()
+        search = self.search_bar.edit
+        search.textChanged.connect(self._search_changed)
+        search.older.connect(lambda: self._show_match(self._step(older=True), keep=True))
+        search.newer.connect(lambda: self._show_match(self._step(older=False), keep=True))
+        search.accepted.connect(self._close_search)
+        search.cancelled.connect(lambda: self._close_search(restore=True))
 
         self._restore()
         self.add_bubble("assistant", _note("ui.chat.welcome"))
@@ -555,6 +597,8 @@ class ChatView(QWidget):
         if not message or self.busy:
             return
         self.prompt.clear()
+        if self._agent.allowed(message):  # a labelled message is never kept (T-CHAT-03)
+            self.prompt.history.add(message)
         self._follow = True  # a new message always shows the end of the thread
         self.add_bubble("user", _escape_lines(message))
         self.submit(message)
@@ -629,12 +673,56 @@ class ChatView(QWidget):
             and isinstance(event, QKeyEvent)
             and event.key() == Qt.Key.Key_Escape
         ):
-            if self.prompt.commands.isVisible():
-                self.prompt.commands.hide()  # first Escape closes the command list
-            else:
-                self.cancel()
+            self._escape()
             return True
         return super().eventFilter(watched, event)
+
+    def _escape(self) -> None:
+        """Closes the command list, else leaves the history for the draft, else cancels."""
+        if self.prompt.commands.isVisible():
+            self.prompt.commands.hide()
+        elif self.prompt.history.browsing:
+            self.prompt.recall(self.prompt.history.restore())
+        else:
+            self.cancel()
+
+    # --- history search (Ctrl+R) ---------------------------------------------------
+
+    def open_history_search(self) -> None:
+        """Ctrl+R: opens the search bar, or shows an older match when it is open."""
+        if self._search is not None:
+            self._show_match(self._step(older=True), keep=True)
+            return
+        self._search = self.prompt.history.search_session(self.prompt.toPlainText())
+        self.search_bar.edit.clear()
+        self.search_bar.show_status(found=True)
+        self.search_bar.show()
+        self.search_bar.edit.setFocus()
+
+    def _search_changed(self, query: str) -> None:
+        if self._search is not None:
+            self._show_match(self._search.find(query))
+
+    def _step(self, older: bool) -> str | None:
+        if self._search is None:
+            return None
+        return self._search.older() if older else self._search.newer()
+
+    def _show_match(self, match: str | None, keep: bool = False) -> None:
+        """The match in the prompt; no match: the draft (or, when stepping, the current)."""
+        if self._search is None or (match is None and keep):
+            return
+        self.prompt.recall(match if match is not None else self._search.draft)
+        self.search_bar.show_status(found=match is not None)
+
+    def _close_search(self, restore: bool = False) -> None:
+        if self._search is None:
+            return
+        if restore:
+            self.prompt.recall(self._search.draft)
+        self._search = None
+        self.search_bar.hide()
+        self.prompt.setFocus()
 
 
 def _delete_layout(layout: QLayout) -> None:
