@@ -120,4 +120,5 @@ def test_irreversible_kinds_are_all_strong() -> None:
         ActionKind.MAIL_DELETE,
         ActionKind.MEETING_INVITE,
         ActionKind.MEETING_RESPOND,
+        ActionKind.EVENT_DELETE,
     } == STRONG_ACTIONS

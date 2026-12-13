@@ -1,7 +1,7 @@
 """Actions that leave the mailbox or cannot be undone (issue #38), pure.
 
-Send, delete (to Deleted Items only), invite, answer an invitation. The chat card only
-prepares them; a dialog built by code shows a `StrongPreview` read from Outlook, and
+Send, delete (to Deleted Items only), invite, answer an invitation, delete an event. The
+chat card only prepares them; a dialog built by code shows a `StrongPreview` read from Outlook, and
 the action runs only if the preview read again just before execution has the same
 fingerprint: what is confirmed is what is executed.
 """
@@ -20,6 +20,7 @@ STRONG_ACTIONS = frozenset(
         ActionKind.MAIL_DELETE,
         ActionKind.MEETING_INVITE,
         ActionKind.MEETING_RESPOND,
+        ActionKind.EVENT_DELETE,
     }
 )
 RESPONSES = ("accept", "tentative", "decline")

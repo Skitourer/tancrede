@@ -74,8 +74,8 @@ TOOLS: dict[str, Tool] = {
             ToolKind.READ,
             "calendar events read from Outlook, from start (YYYY-MM-DD, default today; for"
             " tomorrow give tomorrow's date) over days (1 to 31, default 7); the first line"
-            " gives the days covered; an invitation's #id is only for"
-            " propose_meeting_response, never shown to the person",
+            " gives the days covered; an event's #id is only for propose_meeting_response and"
+            " propose_delete_event, never shown to the person",
             optional={"start": str, "days": int},
         ),
         Tool(
@@ -180,6 +180,15 @@ TOOLS: dict[str, Tool] = {
             {"event": str, "response": str},
         ),
         Tool(
+            "propose_delete_event",
+            ToolKind.PROPOSE,
+            "card to delete a calendar event (strong confirmation); event = its #id from"
+            " list_events; an appointment goes to Deleted Items, a meeting the person"
+            " organises is cancelled for its attendees, an invitation received is declined;"
+            " occurrences of a recurring series are refused",
+            {"event": str},
+        ),
+        Tool(
             "propose_style",
             ToolKind.PROPOSE,
             "card with a style hypothesis drawn from the person's own messages",
@@ -223,6 +232,7 @@ MAIL_TOOLS: dict[str, ActionKind] = {
     "propose_delete": ActionKind.MAIL_DELETE,
     "propose_meeting": ActionKind.MEETING_INVITE,
     "propose_meeting_response": ActionKind.MEETING_RESPOND,
+    "propose_delete_event": ActionKind.EVENT_DELETE,
 }
 
 
@@ -424,10 +434,10 @@ def event_line(event: CalendarEvent) -> str:
     invitation = ""
     if event.invitation:
         sender = f" from {event.organizer}" if event.organizer else ""
-        reference = f" #{event.ref}" if event.ref else ""
-        invitation = f" | invitation{sender}{reference}"
+        invitation = f" | invitation{sender}"
+    reference = f" #{event.ref}" if event.ref else ""  # to answer or delete it
     kind = "" if event.kind is TimeKind.MEETING else f" | {KIND_NOTES[event.kind]}"
-    return f"event {when} | {subject}{place}{invitation}{kind}"
+    return f"event {when} | {subject}{place}{invitation}{kind}{reference}"
 
 
 KIND_NOTES = {

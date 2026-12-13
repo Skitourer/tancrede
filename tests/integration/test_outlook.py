@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from datetime import datetime, timedelta
 from html import unescape
@@ -244,6 +245,11 @@ def test_t_load_04_meetings_count_in_the_brief_and_for_the_agent(
     assert "FICTIVE" not in answer and "board" not in answer
 
 
+def _without_ids(listed: str) -> list[str]:
+    """Event lines without their short id (`#…`, for propose_* tools)."""
+    return [re.sub(r" #[0-9a-f]{8}$", "", line) for line in listed.splitlines()]
+
+
 def test_agent_lists_coming_events(memory_db: sqlite3.Connection) -> None:
     workload = _workload(memory_db, _calendar())
     calendar = workload.calendar
@@ -257,7 +263,7 @@ def test_agent_lists_coming_events(memory_db: sqlite3.Connection) -> None:
         today=lambda: TODAY,
     )
     listed = tools.run(ToolCall("list_events", {"days": 3}))
-    assert listed.splitlines() == [
+    assert _without_ids(listed) == [
         "events from Wednesday 2027-03-10 to Friday 2027-03-12:",
         "event 2027-03-10 08:00-09:00 | private event",
         "event 2027-03-10 14:00-15:00 | Orion review | Room 2",
@@ -288,7 +294,7 @@ def test_agent_lists_the_events_of_a_given_day(memory_db: sqlite3.Connection) ->
         today=lambda: TODAY,
     )
     friday = tools.run(ToolCall("list_events", {"start": "2027-03-12", "days": 1}))
-    assert friday.splitlines() == [
+    assert _without_ids(friday) == [
         "events from Friday 2027-03-12 to Friday 2027-03-12:",
         "event 2027-03-12 09:00-12:00 | Workshop",
     ]
