@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/Skitourer/tancrede/compare/v0.10.1...v0.11.0) (2026-12-13)
+
+
+### Features
+
+* **w4:** close Tancrède with /quitter ([#114](https://github.com/Skitourer/tancrede/issues/114)) ([86f9b33](https://github.com/Skitourer/tancrede/commit/86f9b33464e7eac2cbf82067011f30e81c5180b4))
+
 ## [0.10.1](https://github.com/Skitourer/tancrede/compare/v0.10.0...v0.10.1) (2026-12-13)
 
 
