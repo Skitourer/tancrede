@@ -422,6 +422,7 @@ class AgentService:
             self.allowed,
             self._coming_events if self._workload.calendar is not None else None,
             self._recent_emails if self._emails is not None else None,
+            today=self._workload.today,
         )
         system = self._system_prompt()
         self._summarise()
@@ -551,9 +552,9 @@ class AgentService:
             mail=self._proposals.outlook_actions,
         )
 
-    def _coming_events(self, days: int) -> list[CalendarEvent]:
+    def _coming_events(self, start: date, days: int) -> list[CalendarEvent]:
         assert self._workload.calendar is not None
-        return self._workload.calendar.coming(self._workload.today(), days)
+        return self._workload.calendar.coming(start, days)
 
     def _recent_emails(self, days: int) -> list[str]:
         assert self._emails is not None

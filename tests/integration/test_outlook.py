@@ -247,10 +247,12 @@ def test_agent_lists_coming_events(memory_db: sqlite3.Connection) -> None:
         ProjectService(ProjectRepository(memory_db)),
         workload.assess,
         lambda text: "FICTIVE-SECRET" not in text,
-        lambda days: calendar.coming(TODAY, days),
+        calendar.coming,
+        today=lambda: TODAY,
     )
     listed = tools.run(ToolCall("list_events", {"days": 3}))
     assert listed.splitlines() == [
+        "events from Wednesday 2027-03-10 to Friday 2027-03-12:",
         "event 2027-03-10 08:00-09:00 | private event",
         "event 2027-03-10 14:00-15:00 | Orion review | Room 2",
         "event 2027-03-12 09:00-12:00 | Workshop",
@@ -264,6 +266,29 @@ def test_agent_lists_coming_events(memory_db: sqlite3.Connection) -> None:
         lambda text: True,
     )
     assert without.run(ToolCall("list_events", {})) == "no calendar connected"
+
+
+def test_agent_lists_the_events_of_a_given_day(memory_db: sqlite3.Connection) -> None:
+    # Bug: asked for tomorrow, the agent could only list from today on, so `days: 1`
+    # showed today and the agent said tomorrow was empty.
+    calendar = _workload(memory_db, _calendar()).calendar
+    assert calendar is not None
+    tools = ReadTools(
+        SearchService(IndexRepository(memory_db)),
+        ProjectService(ProjectRepository(memory_db)),
+        _workload(memory_db, None).assess,
+        lambda text: "FICTIVE-SECRET" not in text,
+        calendar.coming,
+        today=lambda: TODAY,
+    )
+    friday = tools.run(ToolCall("list_events", {"start": "2027-03-12", "days": 1}))
+    assert friday.splitlines() == [
+        "events from Friday 2027-03-12 to Friday 2027-03-12:",
+        "event 2027-03-12 09:00-12:00 | Workshop",
+    ]
+    thursday = tools.run(ToolCall("list_events", {"start": "2027-03-11", "days": 1}))
+    assert thursday == "no event from Thursday 2027-03-11 to Thursday 2027-03-11"
+    assert tools.run(ToolCall("list_events", {"start": "next week"})).startswith("invalid start")
 
 
 def test_events_tool_offered_only_with_a_calendar() -> None:
