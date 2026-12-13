@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.2](https://github.com/Skitourer/tancrede/compare/v0.8.1...v0.8.2) (2026-12-13)
+
+
+### Bug fixes
+
+* **w4:** read stale emails again before a search ([#98](https://github.com/Skitourer/tancrede/issues/98)) ([f41fba6](https://github.com/Skitourer/tancrede/commit/f41fba60f3fbd5d857a195535fef7e8d55dfb2bc))
+
 ## [0.8.1](https://github.com/Skitourer/tancrede/compare/v0.8.0...v0.8.1) (2026-12-11)
 
 
