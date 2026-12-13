@@ -265,6 +265,16 @@ def _wire(
     )
     project_repository = task_store(settings, database)
     proposal_repository = ProposalRepository(database)
+    calendar = (
+        CalendarService(
+            outlook,
+            classifier,
+            rules=settings.workload.rules,
+            people=pseudonyms.register_headers,
+        )
+        if outlook is not None
+        else None
+    )
     actions = frozenset(settings.outlook.actions)
     mail = (
         MailActions(
@@ -277,22 +287,13 @@ def _wire(
             frozenset(settings.outlook.internal_domains),
             changed=index.mail_changed,
             drafts=DraftRepository(database),
+            event=calendar.find if calendar is not None else None,
         )
         if outlook is not None and actions
         else None
     )  # Outlook actions, each one confirmed (issues #37, #38)
     proposals = ProposalService(database, proposal_repository, project_repository, mail)
     projects = ProjectService(project_repository)
-    calendar = (
-        CalendarService(
-            outlook,
-            classifier,
-            rules=settings.workload.rules,
-            people=pseudonyms.register_headers,
-        )
-        if outlook is not None
-        else None
-    )
     hours = WorkHours(
         settings.workload.day_start,
         settings.workload.day_end,

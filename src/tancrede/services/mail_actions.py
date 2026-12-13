@@ -21,6 +21,7 @@ from typing import Any
 
 from tancrede.adapters.outlook_actions import DRAFT_MODES, Appointment, Draft, OutlookWriter
 from tancrede.adapters.outlook_strong import Check, Meeting, OutlookStrongWriter
+from tancrede.domain.calendar import CalendarEvent
 from tancrede.domain.errors import InvalidInput, StaleVersion
 from tancrede.domain.proposals import (
     EVENT_TARGET,
@@ -77,16 +78,6 @@ def _addresses(params: dict[str, Any], key: str) -> list[str]:
     return addresses
 
 
-def _response(p: dict[str, Any], target: str) -> dict[str, str]:
-    ref = target.removeprefix(EVENT_TARGET)
-    if not target.startswith(EVENT_TARGET) or not ref:
-        raise InvalidInput("action_target", action="meeting_respond", target=target)
-    response = _text(p, "response", required=True)
-    if response not in RESPONSES:
-        raise InvalidInput("invalid_value", field="response", value=response)
-    return {"event": ref, "response": response}
-
-
 def _digest(target: str) -> str:
     digest = target.removeprefix(MAIL_TARGET)
     if not target.startswith(MAIL_TARGET) or target == NEW_MAIL or not digest:
@@ -105,11 +96,15 @@ class MailActions:
         internal_domains: frozenset[str] = frozenset(),
         changed: Callable[[], None] = lambda: None,
         drafts: DraftRepository | None = None,
+        event: Callable[[str], CalendarEvent | None] | None = None,
     ) -> None:
         self._writer = writer
         self._changed = changed  # the emails listed to the agent are read again
         self._drafts = drafts  # drafts saved by a card, sent as such by a send card
         self._items = items
+        # Short id → the event as the calendar lists it (classified, private ones without
+        # id), so a card names the event instead of its id.
+        self._event = event
         names = enabled if strong is not None else enabled - STRONG_NAMES
         self._enabled = frozenset(CONFIG_NAMES[name] for name in names)
         self._known = known_address
@@ -142,9 +137,32 @@ class MailActions:
             case ActionKind.MEETING_INVITE:
                 return Action(action.kind, self._meeting(p, target))
             case ActionKind.MEETING_RESPOND:
-                return Action(action.kind, _response(p, target))
+                return Action(action.kind, self._response(p, target))
             case _:
                 raise InvalidInput("action_target", action=action.kind, target=target)
+
+    def _response(self, p: dict[str, Any], target: str) -> dict[str, str]:
+        response = _text(p, "response", required=True)
+        if response not in RESPONSES:
+            raise InvalidInput("invalid_value", field="response", value=response)
+        return {"response": response, **self._calendar_event(target, "meeting_respond")}
+
+    def _calendar_event(self, target: str, action: str) -> dict[str, str]:
+        """Short id, subject, organiser and start of a listed event; others get no card."""
+        ref = target.removeprefix(EVENT_TARGET)
+        if not target.startswith(EVENT_TARGET) or not ref:
+            raise InvalidInput("action_target", action=action, target=target)
+        if self._event is None:
+            return {"event": ref}
+        found = self._event(ref)
+        if found is None:
+            raise InvalidInput("unknown_target", target=target)
+        return {
+            "event": ref,
+            "subject": found.subject,
+            "organizer": found.organizer,
+            "start": found.start.isoformat(timespec="minutes"),
+        }
 
     def _draft(self, p: dict[str, Any], target: str) -> dict[str, Any]:
         mode = _text(p, "mode") or "new"

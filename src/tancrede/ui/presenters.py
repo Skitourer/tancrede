@@ -114,10 +114,24 @@ def outlook_action_text(kind: ActionKind, params: dict[str, Any]) -> str:
         case ActionKind.MEETING_RESPOND:
             response = t(f"ui.strong.response_{params['response']}")
             return t("ui.proposals.strong_prefix") + t(
-                "ui.proposals.meeting_respond", response=response, event=params["event"]
+                "ui.proposals.meeting_respond", response=response, event=_event_text(params)
             )
         case _:
             return _appointment_text(params)
+
+
+def _event_text(params: dict[str, Any]) -> str:
+    """An event by subject, organiser and time, never by its short id (SPEC §17)."""
+    if not params.get("start"):  # card made before W4-33: nothing else is known
+        return t("ui.proposals.event_unnamed")
+    start = datetime.fromisoformat(params["start"])
+    when = t(
+        "ui.proposals.event_when", day=_day_text(start.date().isoformat()), time=f"{start:%H:%M}"
+    )
+    subject = params.get("subject") or t("ui.proposals.event_private")
+    organizer = params.get("organizer") or ""
+    by = t("ui.proposals.event_organizer", organizer=organizer) if organizer else ""
+    return t("ui.proposals.event", subject=subject, when=when, organizer=by)
 
 
 def _appointment_text(params: dict[str, Any], key: str = "appointment") -> str:
