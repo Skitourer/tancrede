@@ -257,7 +257,13 @@ class ActionCard(QFrame):
         self.status.setWordWrap(True)
         self.strong = card.proposal is not None and card.proposal.action.kind in STRONG_ACTIONS
         question = card.kind is CardKind.TAME  # tk's own yes/no question
-        confirm = "ui.proposals.prepare" if self.strong else "ui.proposals.confirm"
+        # A strong card's button names its action and opens the strong confirmation, the
+        # only way to run it (SPEC §17): there is no direct confirm.
+        confirm = (
+            f"ui.proposals.prepare_{card.proposal.action.kind.value}"
+            if self.strong and card.proposal is not None
+            else "ui.proposals.confirm"
+        )
         self.confirm_button = QPushButton(t("ui.chat.yes" if question else confirm))
         self.reject_button = QPushButton(t("ui.chat.no" if question else "ui.proposals.reject"))
         self.reject_button.setObjectName("secondary")
@@ -296,8 +302,7 @@ class ActionCard(QFrame):
         )
         self._set_status(t(decision.status).format(**decision.params))
         if decision.status != "ui.strong.changed":  # changed: a new preview may be confirmed
-            self.confirm_button.setEnabled(False)
-            self.reject_button.setEnabled(False)
+            self._settle()
         self.decided.emit(decision)
 
     def reject(self) -> None:
@@ -310,9 +315,13 @@ class ActionCard(QFrame):
     def _decide(self, accept: bool) -> None:
         decision = self._agent.decide(self.card, accept)
         self._set_status(t(decision.status).format(**decision.params))
-        self.confirm_button.setEnabled(False)
-        self.reject_button.setEnabled(False)
+        self._settle()
         self.decided.emit(decision)
+
+    def _settle(self) -> None:
+        """A decided card keeps its status only: disabled buttons still looked clickable."""
+        self.confirm_button.hide()
+        self.reject_button.hide()
 
 
 class ChatView(QWidget):
