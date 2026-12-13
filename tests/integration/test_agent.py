@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import datetime
+from html import escape
 from pathlib import Path
 
 import pytest
@@ -11,11 +12,13 @@ import pytest
 from tancrede.app.bootstrap import AppContext
 from tancrede.domain.personality import DEFAULT, NEUTRAL, Dimension
 from tancrede.domain.proposals import ProposalState
+from tancrede.i18n import t
 from tancrede.models.types import ModelRequest, ModelResponse, StreamSink
 from tancrede.persistence.conversation_repository import ConversationRepository
 from tancrede.persistence.project_repository import ProjectRepository
 from tancrede.persistence.proposal_repository import ProposalRepository
 from tancrede.services.agent_service import MAX_STEPS, AgentRun, CardKind
+from tancrede.ui.presenters import agent_reply_html
 from tests.conftest import SYNTHETIC
 from tests.helpers_agent import ScriptedGateway, Setup, build_agent, say
 from tests.helpers_app import open_app, write_config
@@ -202,6 +205,20 @@ def test_history_is_sent_and_kept_across_restarts(ctx: AppContext) -> None:
     again = build_agent(ctx, ScriptedGateway([]))
     contents = [m.content for m in again.recent_messages()]
     assert contents[:2] == ["Je m'appelle Camille", "Bonjour Camille."]
+
+
+def test_a_card_claimed_without_a_card_is_flagged(ctx: AppContext) -> None:
+    # Bug: the model kept saying "click the card to confirm" when it had made no card.
+    s = scripted(
+        ctx,
+        say("Je te propose la suppression du rendez-vous Test. Clique sur la carte."),
+        say("Le banc est réservé jeudi d'après vos notes."),
+    )
+    reply = s.agent.turn("supprime le rdv test")
+    assert not reply.cards and reply.no_card
+    assert escape(t("agent.no_card")) in agent_reply_html(reply)
+    s.agent.turn("et le banc ?")  # the model sees the notice in the history
+    assert t("agent.no_card") in s.model.calls[1].prompt
 
 
 def test_the_model_knows_the_local_time(ctx: AppContext) -> None:

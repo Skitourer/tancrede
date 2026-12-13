@@ -306,6 +306,7 @@ removed = "Citations non vérifiables retirées : {ids}"
 sources = "Sources consultées"
 legacy_summary = "(réponse en mode simple)"
 cards_suffix = " [{count} carte(s) proposée(s)]"
+no_card = "Aucune carte n'a été créée : rien ne sera fait. Tancrède ne peut peut-être pas faire cette action ; reformulez la demande si elle devrait être possible."
 
 [agent.card]
 tame = "tk demande une confirmation pour « {command} ». Répondre oui exécute à nouveau cette commande en répondant oui."
