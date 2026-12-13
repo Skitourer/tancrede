@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 
 # Outlook object model constants (OlDefaultFolders, OlItemType, OlBodyFormat).
 FOLDER_DELETED = 3
+FOLDER_DRAFTS = 16  # olFolderDrafts
 ITEM_MAIL = 0
 ITEM_APPOINTMENT = 1
 FORMAT_HTML = 2
@@ -85,8 +86,8 @@ class OutlookWriter:
             raise InvalidInput("outlook_move_deleted")
         self._call(lambda: item.Move(folder))
 
-    def create_draft(self, draft: Draft, entry_id: str | None = None) -> None:
-        """Saved in Drafts; never sent."""
+    def create_draft(self, draft: Draft, entry_id: str | None = None) -> str:
+        """Saved in Drafts, never sent; returns the draft's EntryID."""
         namespace = self._namespace()
         if draft.mode == "new":
             message = self._call(lambda: namespace.Application.CreateItem(ITEM_MAIL))
@@ -95,6 +96,7 @@ class OutlookWriter:
             create = {"reply": "Reply", "reply_all": "ReplyAll", "forward": "Forward"}[draft.mode]
             message = self._call(lambda: getattr(original, create)())
         self._call(lambda: fill_draft(message, draft))
+        return str(self._call(lambda: message.EntryID) or "")
 
     def create_appointment(self, appointment: Appointment) -> None:
         """Personal appointment: no recipient is ever added, so no invitation can leave."""

@@ -10,6 +10,8 @@ the strong dialog.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import re
 from collections.abc import Callable
@@ -29,6 +31,7 @@ from tancrede.domain.proposals import (
     ActionKind,
 )
 from tancrede.domain.strong_actions import RESPONSES, STRONG_ACTIONS, StrongPreview, is_external
+from tancrede.persistence.draft_repository import DraftRepository
 from tancrede.persistence.mail_item_repository import MailItemRepository
 from tancrede.policy.pseudonyms import EMAIL_PATTERN
 
@@ -101,9 +104,11 @@ class MailActions:
         strong: OutlookStrongWriter | None = None,
         internal_domains: frozenset[str] = frozenset(),
         changed: Callable[[], None] = lambda: None,
+        drafts: DraftRepository | None = None,
     ) -> None:
         self._writer = writer
         self._changed = changed  # the emails listed to the agent are read again
+        self._drafts = drafts  # drafts saved by a card, sent as such by a send card
         self._items = items
         names = enabled if strong is not None else enabled - STRONG_NAMES
         self._enabled = frozenset(CONFIG_NAMES[name] for name in names)
@@ -224,7 +229,9 @@ class MailActions:
             case ActionKind.MAIL_DRAFT:
                 draft = Draft(p["mode"], p["body"], p["subject"], tuple(p["to"]), tuple(p["cc"]))
                 original = None if p["mode"] == "new" else self._entry(target)
-                self._writer.create_draft(draft, original)
+                saved = self._writer.create_draft(draft, original)
+                if self._drafts is not None and saved:
+                    self._drafts.remember(draft_fingerprint(draft, original), saved)
             case ActionKind.APPOINTMENT:
                 start = datetime.fromisoformat(p["start"])
                 self._writer.create_appointment(
@@ -264,7 +271,14 @@ class MailActions:
             case ActionKind.MAIL_SEND:
                 draft = Draft(p["mode"], p["body"], p["subject"], tuple(p["to"]), tuple(p["cc"]))
                 original = None if p["mode"] == "new" else self._entry(target)
-                return self._strong.send_mail(draft, original, check)
+                if self._drafts is None:
+                    return self._strong.send_mail(draft, original, check)
+                fingerprint = draft_fingerprint(draft, original)
+                saved = self._drafts.find(fingerprint)
+                sent = self._strong.send_mail(draft, original, check, saved)
+                if check is not None:  # sent: that draft is gone from Drafts
+                    self._drafts.forget(fingerprint)
+                return sent
             case ActionKind.MAIL_DELETE:
                 return self._strong.delete(self._entry(target), check)
             case ActionKind.MEETING_INVITE:
@@ -292,3 +306,9 @@ class MailActions:
         if entry_id is None:
             raise InvalidInput("unknown_target", target=target)
         return entry_id
+
+
+def draft_fingerprint(draft: Draft, original: str | None) -> str:
+    """Same mail, same hash: a send card with a draft card's arguments finds its draft."""
+    content = [draft.mode, original or "", *draft.to, "|", *draft.cc, draft.subject, draft.body]
+    return hashlib.sha256(json.dumps(content).encode()).hexdigest()

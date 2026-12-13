@@ -48,6 +48,7 @@ from tancrede.models.factory import build_router
 from tancrede.models.plugins import GatewayFactory, discover_gateway_factories
 from tancrede.persistence.conversation_repository import ConversationRepository
 from tancrede.persistence.database import open_database
+from tancrede.persistence.draft_repository import DraftRepository
 from tancrede.persistence.eval_repository import EvalRepository
 from tancrede.persistence.index_repository import IndexRepository
 from tancrede.persistence.mail_item_repository import MailItemRepository
@@ -275,6 +276,7 @@ def _wire(
             outlook_strong_writer() if actions & STRONG_NAMES else None,
             frozenset(settings.outlook.internal_domains),
             changed=index.mail_changed,
+            drafts=DraftRepository(database),
         )
         if outlook is not None and actions
         else None
