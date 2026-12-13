@@ -314,6 +314,7 @@ removed = "Unverifiable citations removed: {ids}"
 sources = "Sources consulted"
 legacy_summary = "(answer in simple mode)"
 cards_suffix = " [{count} card(s) proposed]"
+no_card = "No card was made: nothing will be done. Tancrède may not be able to do this; rephrase the request if it should be possible."
 
 [agent.card]
 tame = "tk asks for confirmation of “{command}”. Yes runs this command again, answering yes."

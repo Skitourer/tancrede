@@ -610,6 +610,8 @@ def agent_reply_html(reply: AgentReply) -> str:
             parts.append(f"<p><i>{escape(t('agent.removed', ids=ids))}</i></p>")
         if reply.sources:
             parts.append(sources_html(reply.sources))
+        if reply.no_card:
+            parts.append(f"<p><b>{escape(t('agent.no_card'))}</b></p>")
     if reply.profile is not None:
         parts.append(profile_html(reply.profile))
     if reply.history:

@@ -53,6 +53,7 @@ from tancrede.domain.proposals import (
 )
 from tancrede.domain.strong_actions import STRONG_ACTIONS, StrongPreview
 from tancrede.domain.task_kind import TaskKind
+from tancrede.domain.text import normalize
 from tancrede.i18n import t
 from tancrede.models import ModelRequest, ModelResponse, ModelRouter
 from tancrede.persistence.conversation_repository import ConversationRepository, StoredMessage
@@ -155,6 +156,16 @@ MAIL_ID = re.compile(r"(?<![0-9a-f])([0-9a-f]{8})(?![0-9a-f])")
 READ_STATES = frozenset({"read", "lu", "yes", "oui", "true", "1"})
 
 
+# Words of a reply pointing to a card or its button (French and English).
+CARD_WORDS = re.compile(r"\b(cartes?|cards?|cliquez|clique|click)\b")
+
+
+def claims_a_card(text: str) -> bool:
+    """The model speaks of a card to click; checked in code because models say so even
+    when they made none (maintainer report, W4-35)."""
+    return CARD_WORDS.search(normalize(text)) is not None
+
+
 def event_target(reference: object) -> str:
     """`event:<id>` from the `#id` of an event shown by `list_events`."""
     found = MAIL_ID.findall(str(reference).lower())
@@ -215,6 +226,7 @@ class AgentReply:
     reset: bool = False
     facts: tuple[MemoryFact, ...] = ()  # `/memoire`: what Tancrède remembers
     tame: TkResult | None = None  # `/tk`: what tk printed, shown only (never to a model)
+    no_card: bool = False  # the text speaks of a card, but none was made: said in code
 
 
 @dataclass(frozen=True)
@@ -534,7 +546,13 @@ class AgentService:
         cards = self._cards(result.proposals)
         if not text and not cards:
             return AgentReply(local="agent.empty")
-        return AgentReply(text=text, sources=cited, removed=removed, cards=cards)
+        return AgentReply(
+            text=text,
+            sources=cited,
+            removed=removed,
+            cards=cards,
+            no_card=not cards and claims_a_card(text),
+        )
 
     def _remember(self, reply: AgentReply) -> None:
         """Store a readable French summary: shown again at the next start, sent as history."""
@@ -548,6 +566,8 @@ class AgentService:
             content = t(reply.local).format(**reply.params)
         if reply.cards:
             content += t("agent.cards_suffix", count=len(reply.cards))
+        if reply.no_card:  # sent back as history: the model learns no card exists
+            content += f" [{t('agent.no_card')}]"
         self._conversations.add(self._conversation, "assistant", content)
 
     def _system_prompt(self) -> str:
