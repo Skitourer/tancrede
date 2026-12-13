@@ -371,7 +371,7 @@ Reversible actions (issue #37), off until listed in `actions`; the matching agen
 - `draft`: new message, reply, reply all or forward saved in Drafts, never sent (no code path calls `Send`); a reply keeps the email's own recipients; an address never seen in an email or a conversation so far is flagged on the card;
 - `appointment`: personal appointment (title, start, duration, place) without attendees, so no invitation can leave.
 Strong actions (issue #38), off until listed in `actions`. The card only prepares; its button, named after the action ("Send…", "Delete…", "Invite…", "Respond…"), opens a strong confirmation dialog, the only code path that runs them; there is no direct confirm on the card:
-- `send`: a new message, reply, reply all or forward (same arguments as `draft`);
+- `send`: a new message, reply, reply all or forward (same arguments as `draft`); when a draft card with the same arguments was confirmed and that draft is still unsent in Drafts, that draft is previewed as it is now and sent, instead of a second mail;
 - `delete`: move an email to Deleted Items; an email already there is refused, so nothing is ever deleted for good;
 - `invite`: a meeting with attendees, sent as an invitation;
 - `respond`: accept, tentative or decline an invitation received (`event:<short id>` from `list_events`, which marks invitations with their organiser; the short id is for the tool only, never shown to the person; the brief shows "— invitation from <organiser>").

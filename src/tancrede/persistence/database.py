@@ -178,6 +178,14 @@ MIGRATIONS: tuple[str, ...] = (
         reference TEXT NOT NULL
     );
     """,
+    # 13 — drafts saved by a confirmed card, by content hash → EntryID, so that sending
+    # the same mail sends that draft (W4-30).
+    """
+    CREATE TABLE saved_drafts (
+        fingerprint TEXT PRIMARY KEY,
+        entry_id TEXT NOT NULL
+    );
+    """,
 )
 
 
